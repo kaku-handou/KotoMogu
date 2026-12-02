@@ -19,12 +19,25 @@ public class CommandReceiver : MonoBehaviour
 
     private void Start()
     {
-        client = new UdpClient(new IPEndPoint(IPAddress.Loopback, port));
-        Debug.Log($"[CommandReceiver] ポート {port} で待機中");
+        try
+        {
+            client = new UdpClient(new IPEndPoint(IPAddress.Loopback, port));
+            Debug.Log($"[CommandReceiver] ポート {port} で待機中 ({gameObject.name})", this);
+        }
+        catch (SocketException e)
+        {
+            Debug.LogError(
+                $"[CommandReceiver] ポート {port} を開けません ({gameObject.name}): {e.Message}\n" +
+                "CommandReceiver がシーンに複数あるか、別の Unity / アプリが同じポートを使っています。",
+                this);
+            enabled = false;
+        }
     }
 
     private void Update()
     {
+        if (client == null) return;
+
         while (client.Available > 0)
         {
             IPEndPoint sender = null;
