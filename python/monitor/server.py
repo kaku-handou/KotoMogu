@@ -14,7 +14,7 @@ class Handler(SimpleHTTPRequestHandler):
 
             data = {
                 "affection": kotoha.affection,
-                "curiosity": kotoha.curiosity,
+                "tension": kotoha.tension,
                 "energy": kotoha.energy,
                 "fullness": kotoha.fullness,
                 "state": kotoha.state,

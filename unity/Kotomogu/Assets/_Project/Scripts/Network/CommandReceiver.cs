@@ -3,13 +3,22 @@ using System.Net.Sockets;
 using System.Text;
 using UnityEngine;
 
+// Python（brain）から UDP で届く命令を受け取って、ActionPlayer に頼む係。
+// Python の unity_link.py の「受け取る側」。命令の形は shared/protocol.md のとおり。
+//
+//   {"type": "play", "action": "greet"}                     → 動きを再生する
+//   {"type": "bool", "name": "sleeping", "value": true}     → スイッチを ON / OFF する
 public class CommandReceiver : MonoBehaviour
 {
+    // 届く JSON の形。Python の dataclass と同じで、欄の名前を JSON のキーとそろえる。
+    // 使わない欄は、届かなければ空（"" や false）のままになる。
     [System.Serializable]
     private class Command
     {
-        public string type;
-        public string action;
+        public string type;    // 命令の種類（"play" / "bool"）
+        public string action;  // play のとき：動きの名前
+        public string name;    // bool のとき：スイッチの名前
+        public bool value;     // bool のとき：ON(true) / OFF(false)
     }
 
     [SerializeField] private ActionPlayer player;
@@ -17,6 +26,7 @@ public class CommandReceiver : MonoBehaviour
 
     private UdpClient client;
 
+    // Unity が最初に1回だけ呼ぶ。ポートを開いて待ち始める
     private void Start()
     {
         try
@@ -34,6 +44,7 @@ public class CommandReceiver : MonoBehaviour
         }
     }
 
+    // Unity が毎フレーム呼ぶ。届いている命令を全部取り出して処理する（待たない）
     private void Update()
     {
         if (client == null) return;
@@ -47,6 +58,7 @@ public class CommandReceiver : MonoBehaviour
         }
     }
 
+    // 1つの命令を読んで、種類ごとに ActionPlayer に頼む
     private void Handle(string json)
     {
         Command cmd;
@@ -60,16 +72,26 @@ public class CommandReceiver : MonoBehaviour
             return;
         }
 
-        if (cmd.type == "play")
+        if (cmd == null)
+        {
+            Debug.LogWarning($"[CommandReceiver] 空の命令: {json}");
+        }
+        else if (cmd.type == "play")
         {
             player.Play(cmd.action);
         }
+        else if (cmd.type == "bool")
+        {
+            player.SetBool(cmd.name, cmd.value);
+        }
         else
         {
+            // 知らない命令が来ても止まらない（protocol.md の約束）
             Debug.LogWarning($"[CommandReceiver] 知らない type: {cmd.type}");
         }
     }
 
+    // オブジェクトが消えるとき（Play を止めたときなど）にポートを閉じる
     private void OnDestroy()
     {
         client?.Close();

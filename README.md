@@ -48,3 +48,11 @@ pip install mediapipe opencv-python
 python tools\send_test.py
 python -m perception.face
 python -m perception.hand
+
+## perception 担当者と決めること
+- 送り方：UDP で JSON を送るか。ポート番号は何番か（Unity が 5005 を使っているので、それ以外）
+- 出来事の名前："smile"、"pet"、"loud" など、どんな名前で送るか。events.py と variable.py の表にそろえる
+- 送るタイミング：笑顔は「笑った瞬間に1回だけ」送るか、「笑っている間ずっと」送るか。これで variable.py の数字の大きさが変わります
+- 顔の位置：コトハがその人のほうを向くために、顔の位置（x, y）をどのくらいの頻度で送れるか
+- 声：話し始めた瞬間に知らせられるか（「きいてる…」の表示用）。言語（ja, en など）も送れるか
+- ばいばい：「コトハばいばい」の判定は、perception がやるか、brain がことばを見てやるか
