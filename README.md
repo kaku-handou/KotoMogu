@@ -1,14 +1,20 @@
+# KOTOHA｜食语兽
+
+
 ## 企画
 100年後のペットKOTOHA
 ペッパーズゴーストで出力
 手、声、顔を読み取りコミュニケーションが取れる
 
-## python/brain
-# variable.py
+
+## フォルダ構成
+python/brain
+brain.py
+variable.py
 性格の3軸(なつき度,好奇心,眠気)+満腹度を制御するファイル
 満腹度によって性格の3軸にも影響を及ぼす
 
-# unity_link.py
+└unity_link.py
 unity間でplay/cryを送信、finishedを受信
 
 ## 瞬き
