@@ -12,9 +12,10 @@ def decrease(value, amount):
 
 class Variable: #KOTOHAのステータスの設計図
     def __init__(self): #コンストラクタ
-        self.fullness = 0.5
         self.affection = 0.5
+        self.curiosity = 0.5
         self.energy = 1.0
+        self.fullness = 0.5
         self.state = "awake"
         self.sleep_time = 0.0
         self.time = 0.0
@@ -32,7 +33,6 @@ class Variable: #KOTOHAのステータスの設計図
             self.energy = decrease(self.energy, speed * dt) #decrease while waking
             if self.energy <= 0:
                 self.energy = 0
-                self.sleep_time = 0
                 self.state = "sleeping"
 
         elif self.state == "sleeping":
@@ -44,10 +44,5 @@ class Variable: #KOTOHAのステータスの設計図
             self.energy = increase(self.energy, 0.1 * dt)
             if self.energy >= 1.0:
                 self.energy = 1.0
+                self.sleep_time = 0.0
                 self.state = "awake"
-
-v = Variable()
-
-while v.time < 600:
-    v.update(1)
-    print(v.sleep_time, v.energy, v.state)
