@@ -1795,30 +1795,67 @@ Animator:
   m_CorrespondingSourceObject: {fileID: 6323952115077536420, guid: 3dedc353193fc46459d18b34bacfcd65, type: 3}
   m_PrefabInstance: {fileID: 4912902239941990142}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &2004614182
+--- !u!114 &2004614201
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2004614176}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ff44c863b31944847af993427f679d60, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Blinker
-  animator: {fileID: 0}
-  defaultMode: 0
-  stateRules: []
-  blendShapeName: EyeBlinking
-  targetRenderer: {fileID: 0}
-  closedWeight: 100
-  minInterval: 2
-  maxInterval: 6
-  doubleBlinkChance: 0.2
-  closeSeconds: 0.06
-  holdSeconds: 0.04
-  openSeconds: 0.12
+  m_Script: {fileID: 11500000, guid: 2b6effe379364d24813544586b781cf6, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::KotoMoguController
+  saveKey: Kotoha.Logic.v1
+  loadSavedData: 1
+  autoSave: 1
+  autonomousBehavior: 1
+  idleMinSeconds: 5
+  idleMaxSeconds: 9
+--- !u!114 &2004614202
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2004614176}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 43e0637058bb487cb5e05c15c3c3fdd5, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::KotoMoguVoiceInput
+  serverUrl: http://127.0.0.1:8765
+  showVoiceControls: 0
+  autoExecute: 1
+  automaticListening: 1
+  pauseWhenUnfocused: 0
+--- !u!114 &2004614203
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2004614176}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf0906f22b2a48848cc44f90487ce1f9, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::KotoMogu.InputPreview.PreviewLeapReceiver
+  port: 8767
+  logOncePerSecond: 0
+--- !u!114 &2004614204
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2004614176}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 51b9f7b5d2824e79b198a671bae9517c, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::KotohaInteraction
 --- !u!1001 &4912902239941990142
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1966,7 +2003,16 @@ PrefabInstance:
       addedObject: {fileID: 2004614177}
     - targetCorrespondingSourceObject: {fileID: 750074228820892260, guid: 3dedc353193fc46459d18b34bacfcd65, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 2004614182}
+      addedObject: {fileID: 2004614201}
+    - targetCorrespondingSourceObject: {fileID: 750074228820892260, guid: 3dedc353193fc46459d18b34bacfcd65, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2004614202}
+    - targetCorrespondingSourceObject: {fileID: 750074228820892260, guid: 3dedc353193fc46459d18b34bacfcd65, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2004614203}
+    - targetCorrespondingSourceObject: {fileID: 750074228820892260, guid: 3dedc353193fc46459d18b34bacfcd65, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2004614204}
   m_SourcePrefab: {fileID: 100100000, guid: 3dedc353193fc46459d18b34bacfcd65, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:

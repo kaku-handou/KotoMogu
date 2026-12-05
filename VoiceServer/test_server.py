@@ -5,12 +5,13 @@ import math
 import struct
 import threading
 import unittest
+from unittest.mock import patch
 import urllib.error
 import urllib.request
 import wave
 from http.server import ThreadingHTTPServer
 
-from server import Monitor, OpenAIRecognizer, make_handler, validate_wav, _codes
+from server import Monitor, Recognizer, inspect_wav, language_codes, make_handler
 
 
 def audio(silent=False):
@@ -57,6 +58,10 @@ class ServerChecks(unittest.TestCase):
         cls.worker.join()
 
     def setUp(self):
+        # The synthetic sine wave exercises HTTP and WAV handling, not speech detection.
+        vad = patch("server.voice_metrics", return_value=(1.0, 1000))
+        vad.start()
+        self.addCleanup(vad.stop)
         self.recognizer.text = "ジャンプして"
         self.recognizer.languages = ["ja"]
         self.recognizer.fail = False
@@ -73,7 +78,8 @@ class ServerChecks(unittest.TestCase):
         code, result = self.request("/health")
         self.assertEqual(code, 200)
         self.assertEqual(result["model"], "gpt-transcribe")
-        self.assertEqual(result["device"], "OpenAI API")
+        self.assertEqual(result["vad"], "WebRTC")
+        self.assertEqual(result["language_mode"], "auto")
 
     def test_original_language_and_unity_compatibility(self):
         for language, text in [("ja", "ジャンプして"), ("zh", "请跳一下"),
@@ -128,7 +134,7 @@ class ServerChecks(unittest.TestCase):
     def test_language_object_normalization(self):
         class Lang:
             code = "ja"
-        self.assertEqual(_codes([Lang(), {"code": "zh"}, {"code": "ja"}]), ["ja", "zh"])
+        self.assertEqual(language_codes([Lang(), {"code": "zh"}, {"code": "ja"}]), ["ja", "zh"])
 
     def test_sdk_adapter_parameters_no_network(self):
         from types import SimpleNamespace
@@ -140,16 +146,18 @@ class ServerChecks(unittest.TestCase):
 
         endpoint = Endpoint()
         client = SimpleNamespace(audio=SimpleNamespace(transcriptions=endpoint))
-        recognizer = OpenAIRecognizer(client)
+        recognizer = Recognizer(client)
         result = recognizer.transcribe(audio())
         self.assertEqual(result, {"text": "你好", "languages": ["zh"]})
         self.assertEqual(endpoint.kwargs["model"], "gpt-transcribe")
         self.assertEqual(endpoint.kwargs["file"].name, "visitor.wav")
-        self.assertEqual(endpoint.kwargs["extra_body"]["languages"][:2], ["ja", "zh"])
+        self.assertTrue(endpoint.kwargs["extra_body"]["keywords"])
+        self.assertNotIn("languages", endpoint.kwargs["extra_body"])
         self.assertNotIn("language", endpoint.kwargs)
 
     def test_wav_metrics(self):
-        seconds, rms = validate_wav(audio())
+        seconds, rms, rate, channels, _ = inspect_wav(audio())
+        self.assertEqual((rate, channels), (16000, 1))
         self.assertAlmostEqual(seconds, 1.0)
         self.assertGreater(rms, 0.01)
 
