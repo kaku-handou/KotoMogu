@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KOTOHA monitor</title>
+<link rel="icon" type="image/png" href="img/icon.png">
 <style>
   /* ===== 色と文字（ここを変えると全体の雰囲気が変わる） ===== */
   :root {
@@ -69,6 +70,18 @@
     justify-content: space-between;
     border-bottom: 1px solid var(--ink);
     padding-bottom: 1cqh;
+  }
+  /* 左上のアイコンとタイトル */
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 1.2cqh;
+  }
+  .icon {
+    width: 7cqh;
+    height: 7cqh;
+    object-fit: contain;
+    flex: none;
   }
   .title {
     font-family: var(--mono);
@@ -297,6 +310,7 @@
   html.landscape .vitals { grid-area: vitals; }
   html.landscape .logs   { grid-area: logs; height: auto; min-height: 0; }
   html.landscape .title  { font-size: 5.4cqh; }
+  html.landscape .icon   { width: 9cqh; height: 9cqh; }
   html.landscape .subtitle, html.landscape .status { font-size: 1.6cqh; }
   html.landscape #uptime { font-size: 2.2cqh; }
   html.landscape .label { font-size: 1.6cqh; }
@@ -317,9 +331,12 @@
 <div class="frame">
 
   <header>
-    <div>
-      <div class="title">KOTOHA</div>
-      <div class="subtitle">VITAL MONITOR // UNIT KTH-01</div>
+    <div class="brand">
+      <img class="icon" src="img/icon.png" alt="">
+      <div>
+        <div class="title">KOTOHA</div>
+        <div class="subtitle">VITAL MONITOR // UNIT KTH-01</div>
+      </div>
     </div>
     <div class="status">
       <div id="link" class="live">LIVE</div>

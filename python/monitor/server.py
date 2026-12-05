@@ -27,6 +27,9 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             super().do_GET() #継承元の能力
 
+    def log_message(self, format, *args):
+        pass
+
 def start_monitor(kotoha):
     server = HTTPServer(("localhost", 8000), Handler)
     server.kotoha = kotoha

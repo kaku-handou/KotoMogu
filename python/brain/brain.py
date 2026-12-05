@@ -11,6 +11,7 @@ unity.play("greet")
 state = v.state
 while True:
     v.update(0.1)
+
     if state != v.state:
         if v.state == "sleeping":
             unity.set_bool("sleeping", True)

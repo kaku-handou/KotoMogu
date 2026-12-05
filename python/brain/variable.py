@@ -25,7 +25,7 @@ class Variable: #KOTOHAのステータスの設計図
         self.affection = 0.5
         self.tension = 0.5
         self.energy = 1.0
-        self.fullness = 0.5
+        self.fullness = 1.0
         self.state = "awake"
         self.sleep_time = 0.0
         self.time = 0.0
