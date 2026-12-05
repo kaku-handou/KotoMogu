@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kotoha</title>
+  <style>
+    :root { color-scheme: dark; font-family: "Trebuchet MS", "Yu Gothic", "Microsoft YaHei", sans-serif; background: #101e22; color: #effaf5; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: clamp(1rem, 5vw, 5rem); }
+    main { max-width: 58rem; margin: 0 auto; }
+    header { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+    h1 { margin: 0; font-size: clamp(1.8rem, 5vw, 3.25rem); }
+    nav { display: flex; gap: .35rem; }
+    button { font: inherit; color: #d7eee4; background: #1f373a; border: 1px solid #4c6765; border-radius: .65rem; padding: .52rem .7rem; cursor: pointer; }
+    button[aria-pressed="true"] { background: #a8e5cc; color: #112624; }
+    .bubble { padding: clamp(1.25rem, 5vw, 4rem); min-height: 12rem; border: 1px solid #46756a; background: #1a342f; border-radius: 1.5rem; overflow-wrap: anywhere; }
+    #reply { margin: 0; font-size: clamp(1.6rem, 5vw, 3.4rem); line-height: 1.45; }
+    #status { color: #b2d1c2; min-height: 1.5em; margin-top: 1rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1 id="title">コトハのおへんじ</h1>
+      <nav aria-label="Language">
+        <button data-lang="zh" lang="zh">中文</button>
+        <button data-lang="ja" lang="ja">日本語</button>
+        <button data-lang="en" lang="en">English</button>
+      </nav>
+    </header>
+    <section class="bubble" aria-live="polite">
+      <p id="reply"></p>
+      <div id="status" role="status"></div>
+    </section>
+  </main>
+  <script>
+    const copy = {
+      zh: {title: '小龙的回答', waiting: '和我说句话吧！', thinking: '小龙正在想……', busy: '等一下，再说一次吧。', error: '暂时没能生成回答。', offline: '正在连接语音服务。'},
+      ja: {title: 'コトハのおへんじ', waiting: '話しかけてみてね！', thinking: 'コトハが考え中…', busy: '少し待って、もう一度話してね。', error: '今はおへんじできません。', offline: '音声サービスに接続しています。'},
+      en: {title: "Kotoha’s reply", waiting: 'Say something to Kotoha!', thinking: 'Kotoha is thinking…', busy: 'Try speaking again in a moment.', error: 'Kotoha could not reply this time.', offline: 'Connecting to the voice service.'}
+    };
+    const buttons = document.querySelectorAll('[data-lang]');
+    let lang = 'ja';
+    try { lang = localStorage.getItem('kotoha-language') || lang; } catch (_) {}
+    if (!Object.hasOwn(copy, lang)) lang = 'ja';
+    let state = {state: 'waiting', reply: ''};
+    function render() {
+      const t = copy[lang];
+      document.documentElement.lang = lang;
+      document.getElementById('title').textContent = t.title;
+      const reply = state.reply || t.waiting;
+      const status = t[state.state] || '';
+      const replyNode = document.getElementById('reply');
+      const statusNode = document.getElementById('status');
+      if (replyNode.textContent !== reply) replyNode.textContent = reply;
+      if (statusNode.textContent !== status) statusNode.textContent = status;
+      for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
+    }
+    for (const b of buttons) b.addEventListener('click', () => {
+      lang = b.dataset.lang;
+      try { localStorage.setItem('kotoha-language', lang); } catch (_) {}
+      render();
+    });
+    async function refresh() {
+      try {
+        const response = await fetch('/dialogue/status', {cache: 'no-store'});
+        if (!response.ok) throw new Error();
+        state = await response.json();
+      } catch (_) {
+        state = {state: 'offline', reply: state.reply};
+      }
+      render();
+      setTimeout(refresh, 650);
+    }
+    render();
+    refresh();
+  </script>
+</body>
+</html>
