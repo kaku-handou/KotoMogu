@@ -1,68 +1,54 @@
 using UnityEngine;
 
+// コトハの体を動かす係。
+// Animator に触る仕事は、全部ここに集める（CommandReceiver などは、ここに頼むだけ）。
 public class ActionPlayer : MonoBehaviour
 {
+    // Inspector で、コトハの Animator をドラッグして入れる
     [SerializeField] private Animator animator;
+
+    // 動きを切り替えるときに、何秒かけてなめらかにつなぐか
     [SerializeField] private float fadeSeconds = 0.25f;
 
-    public Animator Rig => animator;
-    public const string BaseLayer = "Base Layer.";
-
-    public void Play(string actionName) => TryPlay(actionName);
-
-    public bool TryPlay(string actionName)
+    // 動きを再生する。actionName は Animator のステート名（"greet" など）
+    public void Play(string actionName)
     {
-        if (animator == null || string.IsNullOrWhiteSpace(actionName))
-            return false;
-        int hash = Animator.StringToHash(BaseLayer + actionName);
+        // Animator は名前を番号（ハッシュ）に変えて扱う
+        int hash = Animator.StringToHash(actionName);
+
+        // 0 は一番上のレイヤー。その名前の動きがなければ、警告だけ出して何もしない
         if (!animator.HasState(0, hash))
         {
-            actionName = actionName switch
-            {
-                "jump" => "jumpV1",
-                "sit" => "sitV1",
-                "crawl" => "lieDownV1",
-                _ => actionName,
-            };
-            hash = Animator.StringToHash(BaseLayer + actionName);
+            Debug.LogWarning($"[ActionPlayer] 動き '{actionName}' が見つかりません");
+            return;
         }
-        if (!animator.HasState(0, hash))
-        {
-            Debug.LogWarning($"[ActionPlayer] Animator state '{actionName}' was not found.", this);
-            return false;
-        }
-        bool turningIdle = actionName == "idle";
-        if (turningIdle && TryGetPlayback(out int current, out int next) &&
-            ((current == hash && next == 0) || next == hash))
-            return true;
-        float blend = turningIdle ? Mathf.Max(fadeSeconds, 0.30f) : fadeSeconds;
-        animator.CrossFadeInFixedTime(hash, blend, 0, 0f);
-        return true;
+
+        animator.CrossFadeInFixedTime(hash, fadeSeconds);
     }
+
+    // Animator の Bool パラメーター（スイッチ）を ON / OFF する
+    // 例：SetBool("sleeping", true) で、寝続ける
     public void SetBool(string parameterName, bool value)
     {
-        if (animator == null || string.IsNullOrWhiteSpace(parameterName))
-            return;
-
-        foreach (AnimatorControllerParameter parameter in animator.parameters)
+        if (!HasBoolParameter(parameterName))
         {
-            if (parameter.name == parameterName && parameter.type == AnimatorControllerParameterType.Bool)
-            {
-                animator.SetBool(parameterName, value);
-                return;
-            }
+            Debug.LogWarning($"[ActionPlayer] Bool パラメーター '{parameterName}' が Animator にありません");
+            return;
         }
-        Debug.LogWarning($"[ActionPlayer] Animator bool '{parameterName}' was not found.", this);
+
+        animator.SetBool(parameterName, value);
     }
 
-    public bool TryGetPlayback(out int current, out int next)
+    // Animator に、その名前の Bool パラメーターがあるか調べる
+    private bool HasBoolParameter(string parameterName)
     {
-        current = next = 0;
-        if (animator == null || !animator.isActiveAndEnabled)
-            return false;
-        current = animator.GetCurrentAnimatorStateInfo(0).fullPathHash;
-        if (animator.IsInTransition(0))
-            next = animator.GetNextAnimatorStateInfo(0).fullPathHash;
-        return current != 0;
+        foreach (AnimatorControllerParameter p in animator.parameters)
+        {
+            if (p.name == parameterName && p.type == AnimatorControllerParameterType.Bool)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 }

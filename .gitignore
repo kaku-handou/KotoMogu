@@ -16,9 +16,9 @@ unity/Kotomogu/[Oo]bj/
 unity/Kotomogu/[Bb]uild/
 unity/Kotomogu/[Uu]ser[Ss]ettings/
 
-# 他の FBX は除外。展示用 Kotoha は設定と一緒に Git に含める
+# 3D モデル本体（大きいので GitHub に上げない）
+# 各 PC に手動で置く。設定や紐づけを保つため、.fbx.meta は Git に入れる
 *.[Ff][Bb][Xx]
-!/unity/Kotomogu/Assets/KotoHa/TestNvBouche18.fbx
 
 # IDE
 .vs/
@@ -44,7 +44,3 @@ __pycache__/
 # OS が作るファイル
 .DS_Store
 Thumbs.db
-
-# ローカルで取得する再来場認識モデル
-/FaceCamera/models/sface.onnx
-/FaceCamera/models/sface.tmp

@@ -1,6 +1,2 @@
 # Auto detect text files and perform LF normalization
 * text=auto
-
-# 展示用 FBX はバイナリ形式のまま保存
-*.fbx -text
-*.bat text eol=crlf
