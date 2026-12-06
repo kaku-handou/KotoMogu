@@ -11,8 +11,8 @@ class UnityLink:
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.address = ("127.0.0.1", 5005)
 
-    def play(self, action):
-        message = {"type": "play", "action": action}
+    def play(self, motion):
+        message = {"type": "play", "motion": motion}
         data = json.dumps(message).encode("utf-8")
         self.sock.sendto(data, self.address)
 

@@ -46,15 +46,11 @@ MODEL = Path(__file__).resolve().parent / "models" / "face_landmarker.task"
 # 表情を判定する関数
 def expression(scores):
     #smile
-    if min(scores.get("mouthSmileLeft", 0), scores.get("mouthSmileRight", 0)) >= 0.2 and not scores.get("browInnerUp") >= 0.5:
+    if min(scores.get("mouthSmileLeft", 0), scores.get("mouthSmileRight", 0)) >= 0.2 and not scores.get("browInnerUp") >= 0.3:
         return "smile"
 
-    #mouth_open
-    if scores.get("jawOpen", 0) >= 0.5 and not scores.get("browInnerUp") >= 0.5:
-        return "mouth_open"
-
     #wink
-    if abs(scores.get("eyeBlinkLeft", 0) - scores.get("eyeBlinkRight", 0)) >= 0.1:
+    if abs(scores.get("eyeBlinkLeft", 0) - scores.get("eyeBlinkRight", 0)) >= 0.25:
         return "wink"
     
     #eyes_closed
@@ -62,7 +58,7 @@ def expression(scores):
         return "eyes_closed"
     
     #surprised
-    if scores.get("jawOpen", 0) >= 0.5 and scores.get("browInnerUp") >= 0.5:
+    if scores.get("jawOpen", 0) >= 0.3 and scores.get("browInnerUp", 0) >= 0.3:
         return "surprised"
     
     #kiss
@@ -70,7 +66,7 @@ def expression(scores):
         return "kiss"
     
     #frown
-    if min(scores.get("browDownLeft", 0), scores.get("browDownRight", 0)) > 0.01:
+    if min(scores.get("browDownLeft", 0), scores.get("browDownRight", 0)) > 0.05:
         return "frown"
     
     else:
@@ -186,13 +182,13 @@ def main():
             # 出来事を brain（5007番）に送る関数
             #   例 {"type": "face", "action": "smile"}
             def send(label):
-                udp.sendto(json.dumps({"type": "face", "action": label}).encode("ascii"), ("127.0.0.1", 5007))
+                udp.sendto(json.dumps({"type": "face", "expression": label}).encode("ascii"), ("127.0.0.1", 5007))
                 print(f"Camera event: {label}", flush=True)
 
             # 顔の位置を brain（5007番）に送る関数（0.1秒に1回呼ぶ予定。print はしない）
             #   faces：顔の数 / x, y：顔の位置（0〜1）
-            def send_position(faces, x, y):
-                udp.sendto(json.dumps({"type": "face_pos", "faces": faces, "x": x, "y": y}).encode("ascii"), ("127.0.0.1", 5007))
+            def send_position(x, y, visitors, faces):
+                udp.sendto(json.dumps({"type": "face_pos", "x": x, "y": y, "visitor": visitor, "faces": faces}).encode("ascii"), ("127.0.0.1", 5007))
 
             def write_position(index, biggest_index, size):
                 h, w = frame.shape[:2]
@@ -261,12 +257,12 @@ def main():
                     next_position_at = now + 0.1
 
                     if biggest_index is None:
-                        send_position(0, 0.5, 0.5)
+                        send_position(0.5, 0.5, 0, 0)
 
                     else:
                         x = round(result.face_landmarks[biggest_index][1].x, 3)
                         y = round(result.face_landmarks[biggest_index][1].y, 3)
-                        send_position(visitors, x, y)
+                        send_position(x, y, visitors, faces)
 
 
                     

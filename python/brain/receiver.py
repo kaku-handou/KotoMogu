@@ -3,7 +3,7 @@
 #brain.pyに渡して、その中で動かす
 import json
 import socket
-from brain.events import Face
+from brain.events import Face, FacePos
 
 class Receiver:
     def __init__(self): #selfはインスタンスそのもの
@@ -31,8 +31,17 @@ class Receiver:
 
     def to_event(self, message):
         kind = message.get("type")
-        if message.get("type") == "face":
-            return Face(action=message.get("action", ""))
+        if kind == "face":
+            return Face(expression=message.get("expression", ""))
+
+        if kind == "face_pos":
+            return FacePos(
+                    x=message.get("x", 0.5),
+                    y=message.get("y", 0.5),
+                    visitors=message.get("visitors", 0),
+                    faces=message.get("faces", 0)
+                )
+        
         else:
             print("unknown type:", kind)
             return None

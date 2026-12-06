@@ -22,10 +22,15 @@ class Hand:
 
 @dataclass
 class Face:
-    faces: int
+    expression: str
+
+@dataclass
+class FacePos:
     x: float
     y: float
-    action: str
+    visitors: int
+    faces: int
+
 
 
 # ===== unity -> brain =====
