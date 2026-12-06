@@ -1,6 +1,11 @@
 @echo off
 cd /d "%~dp0"
+rem Usage: 02_Start_Camera.bat [camera number] [dshow^|msmf]
+rem   built-in camera : 02_Start_Camera.bat
+rem   Camo (iPhone)   : 02_Start_Camera.bat 1 msmf
 set "CAMERA=%~1"
 if not defined CAMERA set "CAMERA=0"
-.venv\Scripts\python.exe run_camera.py --camera "%CAMERA%"
+set "BACKEND=%~2"
+if not defined BACKEND set "BACKEND=dshow"
+.venv\Scripts\python.exe run_camera.py --camera "%CAMERA%" --backend "%BACKEND%"
 if errorlevel 1 pause

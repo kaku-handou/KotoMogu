@@ -22,9 +22,7 @@ class Hand:
 
 @dataclass
 class Face:
-    x: float                    #画面の左右の位置 0.0(左)〜1.0(右)
-    y: float                    #画面の上下の位置 0.0(上)〜1.0(下)
-    expression: str = "neutral" #表情 "smile", "angry", "surprised" など
+    action: str
 
 
 # ===== unity -> brain =====

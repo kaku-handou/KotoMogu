@@ -8,8 +8,9 @@ EFFECTS = {
     "shake": {"affection": +0.005, "tension": -0.005},
     "good": {"affection": +0.005, "tension": -0.005},
     #--------face---------
-    "smile": {"affection": +0.005, "tension": -0.005},
-    "angry": {"affection": +0.005, "tension": -0.005}
+    "smile": {"affection": +0.05, "tension": -0.05},
+    "mouth_open": {"affection": -0.005, "tension": -0.005},
+    "returning": {"affection": +0.01, "tension": -0.005}
 }
 
 def add(value, amount):

@@ -1,9 +1,12 @@
 from brain.variable import Variable
 from monitor.server import start_monitor
 from brain.unity_link import UnityLink
+from brain.receiver import Receiver
+from brain.events import Face
 import time
 
 v = Variable()
+receiver = Receiver()
 start_monitor(v)
 unity = UnityLink()
 unity.play("greet")
@@ -11,6 +14,18 @@ unity.play("greet")
 state = v.state
 while True:
     v.update(0.1)
+
+    awake_bool = (v.state != "sleeping")
+
+    for event in receiver.poll():
+
+        if isinstance(event, Face): #1は2の設計図から作られたもの？
+            v.apply(event.action)
+
+            if awake_bool:
+                if event.action == "smile":
+                    unity.play("jumpV1")
+
 
     if state != v.state:
         if v.state == "sleeping":

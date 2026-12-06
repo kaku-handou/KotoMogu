@@ -62,6 +62,8 @@ class CameraEvents:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--camera", type=int, default=0)
+    # dshow: built-in USB cameras. msmf: Windows 11 virtual cameras such as Camo (iPhone).
+    parser.add_argument("--backend", choices=["dshow", "msmf"], default="dshow")
     parser.add_argument("--memory", action="store_true")
     parser.add_argument("--forget", action="store_true")
     args = parser.parse_args()
@@ -81,18 +83,21 @@ def main():
         base_options=BaseOptions(model_asset_path=str(MODEL)),
         running_mode=vision.RunningMode.VIDEO, num_faces=2, output_face_blendshapes=True,
     )
-    cap = cv2.VideoCapture(args.camera, cv2.CAP_DSHOW)
+    backend = cv2.CAP_MSMF if args.backend == "msmf" else cv2.CAP_DSHOW
+    cap = cv2.VideoCapture(args.camera, backend)
     if not cap.isOpened():
         cap.release()
         cap = cv2.VideoCapture(args.camera)
     try:
-        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+        if args.backend == "dshow":
+            # Asking a virtual camera for a size it lacks can stall it, so only DSHOW gets this hint.
+            cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
         if not cap.isOpened():
             raise RuntimeError(f"Cannot open camera index {args.camera}")
         with closing(vision.FaceLandmarker.create_from_options(options)) as detector, socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
             def send(label):
-                udp.sendto(json.dumps({"type": "face", "action": label}).encode("ascii"), ("127.0.0.1", 5005))
+                udp.sendto(json.dumps({"type": "face", "action": label}).encode("ascii"), ("127.0.0.1", 5007))
                 print(f"Camera event: {label}", flush=True)
 
             events = CameraEvents(send)
@@ -105,6 +110,10 @@ def main():
                 ok, frame = cap.read()
                 if not ok:
                     raise RuntimeError("Camera frame unavailable. Check the connection and camera permissions.")
+                height, width = frame.shape[:2]
+                if width > 640:
+                    # Larger frames (e.g. 1280x720 from Camo) only slow detection on low-spec PCs.
+                    frame = cv2.resize(frame, (640, round(height * 640 / width)), interpolation=cv2.INTER_AREA)
                 now = time.monotonic()
                 timestamp = max(timestamp + 1, int(now * 1000))
                 image = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
