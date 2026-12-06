@@ -22,6 +22,9 @@ class Hand:
 
 @dataclass
 class Face:
+    faces: int
+    x: float
+    y: float
     action: str
 
 

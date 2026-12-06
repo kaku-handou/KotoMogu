@@ -31,7 +31,8 @@ brainの状態により瞬き頻度、速度、ダブル瞬き確率などを調
 ## カメラ起動方法
 1. KotoMogu/FaceCameraに移動
 - .\02_Start_Camera.bat 内蔵カメラの場合
-- .\02_Start_Camera.bat CamoIphoneカメラの場合
+- .\02_Start_Camera.bat 1 msmf CamoIphoneカメラの場合
+- うまくいかない場合は数字を変えて試してみる
 
 ## unity 非アクティブ時の一時停止設定の解除
 1. 上のメニューの Edit → Project Settings を開きます。
