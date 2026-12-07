@@ -45,28 +45,43 @@ MODEL = Path(__file__).resolve().parent / "models" / "face_landmarker.task"
 
 # 表情を判定する関数
 def expression(scores):
+
+    smile_bool = min(scores.get("mouthSmileLeft", 0), scores.get("mouthSmileRight", 0)) >= 0.2
+    
+    jawOpen_bool = scores.get("jawOpen", 0) >= 0.3
+    
+    wink = abs(scores.get("eyeBlinkLeft", 0) - scores.get("eyeBlinkRight", 0)) >= 0.15
+    
+    eyes_closed = min(scores.get("eyeBlinkLeft", 0), scores.get("eyeBlinkRight", 0)) >= 0.5
+    
+    browInnerUp = scores.get("browInnerUp", 0) >= 0.3
+    
+    kiss = scores.get("mouthPucker", 0) >= 0.9
+
+    frown = min(scores.get("browDownLeft", 0), scores.get("browDownRight", 0)) > 0.01
+
     #smile
-    if min(scores.get("mouthSmileLeft", 0), scores.get("mouthSmileRight", 0)) >= 0.2 and not scores.get("browInnerUp") >= 0.3:
+    if smile_bool and not jawOpen_bool:
         return "smile"
 
     #wink
-    if abs(scores.get("eyeBlinkLeft", 0) - scores.get("eyeBlinkRight", 0)) >= 0.25:
+    if wink:
         return "wink"
     
     #eyes_closed
-    if min(scores.get("eyeBlinkLeft", 0), scores.get("eyeBlinkRight", 0)) >= 0.5:
+    if eyes_closed:
         return "eyes_closed"
     
     #surprised
-    if scores.get("jawOpen", 0) >= 0.3 and scores.get("browInnerUp", 0) >= 0.3:
+    if jawOpen_bool and browInnerUp:
         return "surprised"
     
     #kiss
-    if scores.get("mouthPucker", 0) >= 0.9:
+    if kiss:
         return "kiss"
     
     #frown
-    if min(scores.get("browDownLeft", 0), scores.get("browDownRight", 0)) > 0.05:
+    if frown:
         return "frown"
     
     else:
@@ -192,8 +207,8 @@ def main():
 
             def write_position(index, biggest_index, size):
                 h, w = frame.shape[:2]
-                x = result.face_landmarks[index][1].x
-                y = result.face_landmarks[index][1].y
+                x = result.face_landmarks[index][454].x
+                y = result.face_landmarks[index][454].y
 
                 px = int(x * w)
                 py = int(y * h)
@@ -205,9 +220,14 @@ def main():
                 else:
                     bgr = (160, 160, 160)
 
-                text = f'x:{round(x, 2)} y:{round(y, 2)} size:{round(size, 3)}'
+                lines = [
+                    f'x:{round(x, 2)}',
+                    f'y:{round(y, 2)}',
+                    f'size:{round(size, 3)}'
+                ]
 
-                cv2.putText(frame, text, (px, py), cv2.FONT_HERSHEY_SIMPLEX, 0.6, bgr, 2)
+                for i, line in enumerate(lines):
+                    cv2.putText(frame, line, (px, py + i * 20), cv2.FONT_HERSHEY_SIMPLEX, 0.6, bgr, 2)
 
             events = CameraEvents(send)       # 送るタイミングを管理する係
             message = ""                      # 画面に一時的に出すメッセージ（顔を覚えたときなど）
@@ -317,6 +337,13 @@ def main():
                     size = face[263].x - face[33].x
 
                     write_position(i, biggest_index, size)
+
+                if biggest_index is not None:
+                    h, w = frame.shape[:2]
+                    for point in result.face_landmarks[biggest_index]:
+                        x = int(point.x * w)
+                        y = int(point.y * h)
+                        cv2.circle(frame, (x, y), 1, (0, 255, 0), -1)
                 
                 cv2.imshow("Kotoha camera", frame)
 
