@@ -1,4 +1,4 @@
-# Unity 缓存与临时文件
+# Unity のキャッシュと一時ファイル（リポジトリ直下の Unity プロジェクト用）
 [Ll]ibrary/
 [Tt]emp/
 [Oo]bj/
@@ -8,31 +8,43 @@
 [Bb]uilds/
 [Mm]emoryCaptures/
 
+# Unity のキャッシュと一時ファイル（unity/Kotomogu 用）
+unity/Kotomogu/[Ll]ibrary/
+unity/Kotomogu/[Tt]emp/
+unity/Kotomogu/[Ll]ogs/
+unity/Kotomogu/[Oo]bj/
+unity/Kotomogu/[Bb]uild/
+unity/Kotomogu/[Uu]ser[Ss]ettings/
+
+# 他の FBX は除外。展示用 Kotoha は設定と一緒に Git に含める
+*.[Ff][Bb][Xx]
+!/unity/Kotomogu/Assets/KotoHa/TestNvBouche18.fbx
+
 # IDE
 .vs/
 .idea/
 *.csproj
 *.sln
+*.slnx
 *.user
 
-# Python 环境和缓存
+# Python の仮想環境とキャッシュ
 .venv/
 venv/
 __pycache__/
 *.pyc
 .pytest_cache/
-
-# 本机下载的识别模型
-models/
 .cache/
 
-# 密钥与本机配置
+# API キーなど、その PC だけの設定
 .env
 .env.*
 !.env.example
 
-# 系统文件
+# OS が作るファイル
 .DS_Store
 Thumbs.db
 
-*.slnx
+# ローカルで取得する再来場認識モデル
+/FaceCamera/models/sface.onnx
+/FaceCamera/models/sface.tmp

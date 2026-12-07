@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KOTOHA monitor</title>
+<link rel="icon" type="image/png" href="img/icon.png">
+<style>
+  /* ===== 色と文字（ここを変えると全体の雰囲気が変わる） ===== */
+  :root {
+    --bg: #ffffff;
+    --ink: #0f1c26;          /* いちばん濃い文字 */
+    --ink-2: #4d5d69;        /* 説明の文字 */
+    --ink-3: #93a1ab;        /* うすい文字 */
+    --line: #dfe6eb;         /* 枠線 */
+    --accent: #0aa5b5;       /* SF っぽい差し色 */
+    --affection: #e2457a;    /* X 愛情 */
+    --energy: #1d9e6c;       /* Y 元気 */
+    --tension: #ef7a1d;       /* Z 緊張 */
+    --warn: #e5603a;
+    --mono: "Consolas", "SFMono-Regular", "Menlo", "Yu Gothic UI", "Hiragino Sans", monospace;
+    --jp: "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", "Meiryo", sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--jp);
+    overflow: hidden;
+  }
+
+  /* 縦長 9:16 の舞台。横長の画面で開いたときも 9:16 の枠で真ん中に出る。
+     中の大きさはすべて「舞台の高さの何%か（cqh）」で決めているので、
+     舞台の大きさを変えるだけで、全体がそのまま拡大・縮小される */
+  .stage {
+    container-type: size;
+    height: 100vh;
+    width: min(100vw, calc(100vh * 9 / 16));
+    margin: 0 auto;
+  }
+
+  /* 横幅いっぱいモード（F キー、または住所に ?full）。縦にスクロールして見る */
+  html.full { overflow-x: hidden; overflow-y: auto; }
+  html.full body { height: auto; overflow: visible; }
+  html.full .stage {
+    width: 100vw;
+    height: calc(100vw * 16 / 9);
+  }
+
+  .frame {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    gap: 1.6cqh;
+    padding: 2.2cqh 2.4cqh;
+    background:
+      radial-gradient(circle, #0f1c2612 1px, transparent 1.2px) 0 0 / 2.4cqh 2.4cqh,
+      var(--bg);
+  }
+
+  /* ===== 見出し ===== */
+  header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--ink);
+    padding-bottom: 1cqh;
+  }
+  /* 左上のアイコンとタイトル */
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 1.2cqh;
+  }
+  .icon {
+    width: 7cqh;
+    height: 7cqh;
+    object-fit: contain;
+    flex: none;
+  }
+  .title {
+    font-family: var(--mono);
+    font-size: 4.2cqh;
+    letter-spacing: 0.35em;
+    font-weight: 300;
+    line-height: 1;
+  }
+  .subtitle {
+    font-family: var(--mono);
+    font-size: 1.1cqh;
+    letter-spacing: 0.3em;
+    color: var(--ink-2);
+    margin-top: 0.8cqh;
+  }
+  .status {
+    text-align: right;
+    font-family: var(--mono);
+    font-size: 1.2cqh;
+    letter-spacing: 0.15em;
+    color: var(--ink-2);
+    line-height: 1.7;
+  }
+  .live { color: var(--accent); }
+  .live::before {
+    content: "";
+    display: inline-block;
+    width: 0.8cqh; height: 0.8cqh;
+    border-radius: 50%;
+    background: currentColor;
+    margin-right: 0.6cqh;
+    vertical-align: middle;
+    animation: blink 1.4s infinite;
+  }
+  .live.lost { color: var(--warn); }
+  #uptime { font-size: 1.6cqh; color: var(--ink); }
+
+  @keyframes blink { 50% { opacity: 0.2; } }
+
+  /* ===== パネル共通（四すみのカギかっこが SF らしさ） ===== */
+  .panel {
+    position: relative;
+    border: 1px solid var(--line);
+    padding: 1.4cqh 1.6cqh;
+    min-height: 0;
+  }
+  .panel::before, .panel::after {
+    content: "";
+    position: absolute;
+    width: 1.4cqh; height: 1.4cqh;
+    border-color: var(--ink);
+    border-style: solid;
+  }
+  .panel::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+  .panel::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+
+  .label {
+    font-family: var(--mono);
+    font-size: 1.1cqh;
+    letter-spacing: 0.3em;
+    color: var(--ink-2);
+    display: flex;
+    justify-content: space-between;
+  }
+  .label .jp {
+    font-family: var(--jp);
+    letter-spacing: 0.1em;
+    color: var(--ink-3);
+  }
+
+  /* ===== 3D グラフ ===== */
+  .graph { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+  #space {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    display: block;
+    cursor: grab;
+    touch-action: none;
+  }
+  #space:active { cursor: grabbing; }
+
+  .readout {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border-top: 1px solid var(--line);
+    padding-top: 1cqh;
+    font-family: var(--mono);
+    font-size: 1.1cqh;
+    letter-spacing: 0.15em;
+  }
+  .readout > div { display: flex; flex-direction: column; align-items: center; gap: 0.3cqh; }
+  .readout span.v { color: var(--ink); font-size: 2.6cqh; font-weight: 300; letter-spacing: 0.05em; }
+  .readout .x { color: var(--affection); }
+  .readout .y { color: var(--energy); }
+  .readout .z { color: var(--tension); }
+
+  /* ===== 満腹度と状態 ===== */
+  .vitals { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6cqh; }
+
+  .gauge {
+    display: grid;
+    grid-template-columns: repeat(24, 1fr);
+    gap: 0.35cqh;
+    height: 3.2cqh;
+    margin-top: 1.2cqh;
+  }
+  .gauge i {
+    display: block;
+    background: #edf1f4;
+    transform: skewX(-18deg);
+    transition: background 0.4s;
+  }
+  .gauge-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-top: 1cqh;
+    font-family: var(--mono);
+  }
+  #fullness-value { font-size: 3cqh; font-weight: 300; }
+  #fullness-word { font-size: 1.2cqh; letter-spacing: 0.25em; color: var(--ink-2); }
+
+  .state-box { display: flex; flex-direction: column; }
+  #state-value {
+    font-family: var(--mono);
+    font-size: min(3cqh, 5cqw);
+    font-weight: 300;
+    letter-spacing: 0.12em;
+    margin-top: 1.2cqh;
+    display: flex;
+    align-items: center;
+    gap: 1cqh;
+    white-space: nowrap;
+  }
+  #state-dot {
+    width: 1.3cqh; height: 1.3cqh;
+    border-radius: 50%;
+    background: var(--accent);
+    flex: none;
+  }
+  .awake #state-dot    { animation: pulse 1.6s ease-in-out infinite; }
+  .sleeping #state-dot { background: #6b63d6; animation: pulse 4s ease-in-out infinite; }
+  .waking #state-dot   { background: #f0a020; animation: pulse 0.5s ease-in-out infinite; }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 currentColor; opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+  #state-sub {
+    font-family: var(--mono);
+    font-size: 1.2cqh;
+    letter-spacing: 0.2em;
+    color: var(--ink-2);
+    margin-top: auto;
+  }
+
+  /* ===== 日記ときこえたことば ===== */
+  .logs { display: grid; grid-template-rows: 1.25fr 1fr; gap: 1.6cqh; height: 34cqh; }
+  .log-list {
+    list-style: none;
+    margin-top: 1cqh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9cqh;
+  }
+  .log-list li {
+    display: grid;
+    grid-template-columns: 5.4cqh 1fr;
+    gap: 1cqh;
+    font-size: 1.75cqh;
+    line-height: 1.55;
+    animation: appear 0.6s ease-out;
+  }
+  .log-list li:first-child { color: var(--ink); }
+  .log-list li:not(:first-child) { color: var(--ink-2); }
+  .log-list li:nth-child(n+4) { opacity: 0.55; }
+  .log-list .t {
+    font-family: var(--mono);
+    font-size: 1.2cqh;
+    color: var(--ink-3);
+    padding-top: 0.35cqh;
+  }
+  .lang {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 1.05cqh;
+    letter-spacing: 0.15em;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    padding: 0 0.5cqh;
+    margin-right: 0.8cqh;
+    vertical-align: 0.25cqh;
+  }
+  .log-list li.empty { display: block; color: var(--ink-3); font-size: 1.6cqh; }
+  @keyframes appear { from { opacity: 0; transform: translateY(0.6cqh); } }
+
+  /* ===== 横長モード（L キー、または住所に ?landscape） =====
+     左：3D グラフ ／ 右：満腹度と状態、その下に日記ときこえたことば */
+  html.landscape .stage {
+    width: min(100vw, calc(100vh * 16 / 9));
+    height: min(100vh, calc(100vw * 9 / 16));
+    margin: auto;
+    position: relative;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  html.landscape.full .stage {
+    width: 100vw;
+    height: calc(100vw * 9 / 16);
+    top: 0;
+    transform: none;
+  }
+  html.landscape .frame {
+    grid-template-columns: 1.1fr 1fr;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "header header"
+      "graph  vitals"
+      "graph  logs";
+    column-gap: 2.4cqh;
+    padding: 3cqh 3.6cqh;
+  }
+  html.landscape header  { grid-area: header; }
+  html.landscape .graph  { grid-area: graph; }
+  html.landscape .vitals { grid-area: vitals; }
+  html.landscape .logs   { grid-area: logs; height: auto; min-height: 0; }
+  html.landscape .title  { font-size: 5.4cqh; }
+  html.landscape .icon   { width: 9cqh; height: 9cqh; }
+  html.landscape .subtitle, html.landscape .status { font-size: 1.6cqh; }
+  html.landscape #uptime { font-size: 2.2cqh; }
+  html.landscape .label { font-size: 1.6cqh; }
+  html.landscape .readout { font-size: 1.5cqh; }
+  html.landscape .readout span.v { font-size: 3.4cqh; }
+  html.landscape .gauge { height: 4cqh; }
+  html.landscape #fullness-value { font-size: 4cqh; }
+  html.landscape #fullness-word, html.landscape #state-sub { font-size: 1.6cqh; }
+  html.landscape #state-value { font-size: min(4cqh, 3cqw); }
+  html.landscape #state-dot { width: 1.7cqh; height: 1.7cqh; }
+  html.landscape .log-list li { font-size: 2.3cqh; grid-template-columns: 7cqh 1fr; }
+  html.landscape .log-list .t, html.landscape .lang { font-size: 1.5cqh; }
+  html.landscape .log-list li.empty { font-size: 2cqh; }
+</style>
+</head>
+<body>
+<div class="stage">
+<div class="frame">
+
+  <header>
+    <div class="brand">
+      <img class="icon" src="img/icon.png" alt="">
+      <div>
+        <div class="title">KOTOHA</div>
+        <div class="subtitle">VITAL MONITOR // UNIT KTH-01</div>
+      </div>
+    </div>
+    <div class="status">
+      <div id="link" class="live">LIVE</div>
+      <div id="uptime">T+00:00:00</div>
+    </div>
+  </header>
+
+  <!-- 3D グラフ（X 愛情・Y エネルギー・Z 緊張） -->
+  <section class="panel graph">
+    <div class="label"><span>PERSONALITY SPACE</span><span class="jp">せいかくの くうかん</span></div>
+    <canvas id="space"></canvas>
+    <div class="readout">
+      <div class="x"><span>X 愛情</span><span class="v" id="x-value">-</span></div>
+      <div class="y"><span>Y エネルギー</span><span class="v" id="y-value">-</span></div>
+      <div class="z"><span>Z 緊張</span><span class="v" id="z-value">-</span></div>
+    </div>
+  </section>
+
+  <!-- 満腹度と状態 -->
+  <section class="vitals">
+    <div class="panel">
+      <div class="label"><span>FULLNESS</span><span class="jp">まんぷく</span></div>
+      <div class="gauge" id="gauge"></div>
+      <div class="gauge-row">
+        <span id="fullness-value">--%</span>
+        <span id="fullness-word">-</span>
+      </div>
+    </div>
+    <div class="panel state-box" id="state-box">
+      <div class="label"><span>STATE</span><span class="jp">いまの ようす</span></div>
+      <div id="state-value"><span id="state-dot"></span><span id="state-text">-</span></div>
+      <div id="state-sub">-</div>
+    </div>
+  </section>
+
+  <!-- 日記ときこえたことば -->
+  <section class="logs">
+    <div class="panel">
+      <div class="label"><span>DIARY</span><span class="jp">コトハの にっき</span></div>
+      <ul class="log-list" id="diary"></ul>
+    </div>
+    <div class="panel">
+      <div class="label"><span>HEARD WORDS</span><span class="jp">きこえた ことば</span></div>
+      <ul class="log-list" id="heard"></ul>
+    </div>
+  </section>
+
+</div>
+</div>
+
+<script>
+// =====================================================================
+//  0. 表示モードの切り替え
+//     F キー / ?full      … 横幅いっぱい（縦長はスクロールして見る）
+//     L キー / ?landscape … 横長の並べ方
+// =====================================================================
+const params = new URLSearchParams(location.search);
+if (params.has("full")) document.documentElement.classList.add("full");
+if (params.has("landscape")) document.documentElement.classList.add("landscape");
+document.addEventListener("keydown", e => {
+  const key = e.key.toLowerCase();
+  if (key === "f") document.documentElement.classList.toggle("full");
+  if (key === "l") document.documentElement.classList.toggle("landscape");
+});
+
+// =====================================================================
+//  1. サーバーから値をもらう（自分で書いた get_json と同じ考え方）
+// =====================================================================
+
+// サーバーから届いた最新の値
+let target = { affection: 0.5, energy: 0.5, tension: 0, fullness: 0.5 };
+// 画面に表示している値（target に向かって、なめらかに近づく）
+const shown = { affection: 0.5, energy: 0.5, tension: 0, fullness: 0.5 };
+let latest = null;
+
+async function get_json() {
+  const res = await fetch("/state");
+  return await res.json();
+}
+
+async function update() {
+  const link = document.getElementById("link");
+  try {
+    const data = await get_json();
+    latest = data;
+    target = {
+      affection: data.affection ?? 0.5,
+      energy: data.energy ?? 0.5,
+      tension: data.tension ?? data.stress ?? 0,   // サーバーの名前が tension でも stress でも読める
+      fullness: data.fullness ?? 0.5,
+    };
+    showState(data);
+    showLogs("diary", data.diary, "（まだ なにも かいていない）");
+    showLogs("heard", data.heard, "（まだ なにも きこえていない）");
+    link.textContent = "LIVE";
+    link.className = "live";
+  } catch (e) {
+    // brain.py が止まっているとき。値は最後のまま残す
+    link.textContent = "SIGNAL LOST";
+    link.className = "live lost";
+  }
+}
+
+setInterval(update, 500);
+update();
+
+
+// =====================================================================
+//  2. 満腹度・状態・体内時計
+// =====================================================================
+
+// ゲージの目盛り（24個）を作っておく
+const gauge = document.getElementById("gauge");
+for (let i = 0; i < 24; i++) gauge.appendChild(document.createElement("i"));
+
+function fullnessWord(v) {
+  if (v < 0.15) return "STARVING";
+  if (v < 0.4) return "HUNGRY";
+  if (v < 0.75) return "SATISFIED";
+  return "FULL";
+}
+
+let gaugeKey = "";
+function drawGauge(v) {
+  const cells = gauge.children;
+  const on = Math.round(v * cells.length);
+  const color = v < 0.15 ? "var(--warn)" : v < 0.4 ? "#f0a020" : "var(--accent)";
+  if (gaugeKey !== on + color) {              // 変わったときだけ塗り直す
+    gaugeKey = on + color;
+    for (let i = 0; i < cells.length; i++) {
+      cells[i].style.background = i < on ? color : "";
+    }
+  }
+  document.getElementById("fullness-value").textContent = Math.round(v * 100) + "%";
+  document.getElementById("fullness-word").textContent = fullnessWord(v);
+}
+
+function clock(seconds) {
+  const s = Math.floor(seconds || 0);
+  const h = String(Math.floor(s / 3600)).padStart(2, "0");
+  const m = String(Math.floor(s / 60) % 60).padStart(2, "0");
+  const sec = String(s % 60).padStart(2, "0");
+  return h + ":" + m + ":" + sec;
+}
+
+const STATE_TEXT = { awake: "AWAKE", sleeping: "SLEEPING", waking: "WAKING UP" };
+
+function showState(data) {
+  const state = data.state || "awake";
+  document.getElementById("state-box").className = "panel state-box " + state;
+  document.getElementById("state-text").textContent = STATE_TEXT[state] || state.toUpperCase();
+  document.getElementById("state-sub").textContent =
+    state === "sleeping" ? "SLEEP " + clock(data.sleep_time) : "ENERGY " + Math.round((data.energy ?? 0) * 100) + "%";
+  document.getElementById("uptime").textContent = "T+" + clock(data.time);
+}
+
+
+// =====================================================================
+//  3. 日記ときこえたことば
+//     サーバーの /state に "diary" と "heard" が入るようになったら表示される
+//     diary: [{"time": "14:02", "text": "..."}, ...]
+//     heard: [{"time": "14:01", "text": "こんにちは", "lang": "ja"}, ...]
+// =====================================================================
+
+const lastLogs = {};
+
+function showLogs(id, items, emptyText) {
+  const key = JSON.stringify(items || []);
+  if (lastLogs[id] === key) return;          // 変わっていなければ書き直さない
+  lastLogs[id] = key;
+
+  const list = document.getElementById(id);
+  list.innerHTML = "";
+  if (!items || items.length === 0) {
+    const li = document.createElement("li");
+    li.className = "empty";
+    li.textContent = emptyText;
+    list.appendChild(li);
+    return;
+  }
+  for (const item of items.slice(0, 6)) {     // 新しい順に6件まで
+    const li = document.createElement("li");
+    const t = document.createElement("span");
+    t.className = "t";
+    t.textContent = item.time || "";
+    const body = document.createElement("span");
+    if (item.lang) {
+      const lang = document.createElement("span");
+      lang.className = "lang";
+      lang.textContent = item.lang.toUpperCase();
+      body.appendChild(lang);
+    }
+    body.appendChild(document.createTextNode(item.text ?? item));
+    li.append(t, body);
+    list.appendChild(li);
+  }
+}
+
+
+// =====================================================================
+//  4. 3D グラフ（X 愛情・Y エネルギー・Z 緊張）
+// =====================================================================
+
+const canvas = document.getElementById("space");
+const ctx = canvas.getContext("2d");
+const css = getComputedStyle(document.documentElement);
+const COLOR = {
+  ink: css.getPropertyValue("--ink").trim(),
+  line: css.getPropertyValue("--line").trim(),
+  x: css.getPropertyValue("--affection").trim(),
+  y: css.getPropertyValue("--energy").trim(),
+  z: css.getPropertyValue("--tension").trim(),
+  accent: css.getPropertyValue("--accent").trim(),
+};
+
+let W = 0, H = 0, dpr = 1;
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  W = canvas.clientWidth;
+  H = canvas.clientHeight;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+}
+new ResizeObserver(resize).observe(canvas);
+
+// ドラッグで回せる。ダブルクリックで元に戻る
+let dragYaw = 0, dragPitch = 0, dragging = null;
+canvas.addEventListener("pointerdown", e => { dragging = { x: e.clientX, y: e.clientY, yaw: dragYaw, pitch: dragPitch }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener("pointermove", e => {
+  if (!dragging) return;
+  dragYaw = dragging.yaw + (e.clientX - dragging.x) * 0.008;
+  dragPitch = Math.max(-0.5, Math.min(0.7, dragging.pitch + (e.clientY - dragging.y) * 0.006));
+});
+canvas.addEventListener("pointerup", () => { dragging = null; });
+canvas.addEventListener("dblclick", () => { dragYaw = 0; dragPitch = 0; });
+
+let yaw = 0, pitch = 0, scale = 1, cx = 0, cy = 0;
+
+// 3D の点 [x, y, z]（それぞれ 0〜1）を、画面の位置に変える
+function project(p) {
+  const x = p[0] - 0.5, y = p[1] - 0.5, z = p[2] - 0.5;
+  const x1 = x * Math.cos(yaw) - z * Math.sin(yaw);
+  const z1 = x * Math.sin(yaw) + z * Math.cos(yaw);
+  const y2 = y * Math.cos(pitch) - z1 * Math.sin(pitch);
+  const z2 = y * Math.sin(pitch) + z1 * Math.cos(pitch);
+  const persp = 3.4 / (3.4 - z2);              // 手前ほど少し大きく見える
+  return { x: cx + x1 * scale * persp, y: cy - y2 * scale * persp };
+}
+
+function line(a, b, color, width = 1, dash = []) {
+  const p = project(a), q = project(b);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.setLineDash(dash);
+  ctx.beginPath();
+  ctx.moveTo(p.x, p.y);
+  ctx.lineTo(q.x, q.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function face(points, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  points.forEach((pt, i) => {
+    const p = project(pt);
+    if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+  });
+  ctx.closePath();
+  ctx.fill();
+}
+
+function text(str, pt, color, size, align = "center", weight = "") {
+  const p = project(pt);
+  ctx.font = `${weight} ${size}px Consolas, "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif`;
+  ctx.textAlign = align;
+  ctx.textBaseline = "middle";
+  ctx.strokeStyle = "rgba(255,255,255,0.9)";   // 文字のまわりを白でふちどって、線と重なっても読めるように
+  ctx.lineWidth = 4;
+  ctx.lineJoin = "round";
+  ctx.strokeText(str, p.x, p.y);
+  ctx.fillStyle = color;
+  ctx.fillText(str, p.x, p.y);
+}
+
+// 回っても立方体が枠からはみ出さないように、大きさと位置を決める
+const FIT_POINTS = [
+  [0,0,0],[1,0,0],[0,1,0],[0,0,1],[1,1,0],[1,0,1],[0,1,1],[1,1,1],
+  [1.38,0,0],[0,1.32,0],[0,0,1.5],
+];
+function fit(baseYaw, basePitch) {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  const keep = [yaw, pitch, scale, cx, cy];
+  scale = 1; cx = 0; cy = 0;
+  for (const dy of [-0.34, 0, 0.34]) {
+    yaw = baseYaw + dy; pitch = basePitch;
+    for (const pt of FIT_POINTS) {
+      const p = project(pt);
+      minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+      minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+    }
+  }
+  [yaw, pitch] = keep;
+  const pad = Math.max(12, Math.min(W, H) * 0.05);
+  // 左右には軸の名前の文字が出るので、その半分の幅だけ余白を足す
+  ctx.font = `bold ${Math.max(10, Math.min(W, H) * 0.036)}px Consolas, "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif`;
+  const padX = pad + ctx.measureText("Y  エネルギー").width / 2;
+  scale = Math.min((W - padX * 2) / (maxX - minX), (H - pad * 2) / (maxY - minY));
+  cx = W / 2 - (minX + maxX) / 2 * scale;
+  cy = H / 2 - (minY + maxY) / 2 * scale;
+}
+
+function arrow(from, to, color) {
+  line(from, to, color, 2);
+  const a = project(from), b = project(to);
+  const ang = Math.atan2(b.y - a.y, b.x - a.x);
+  const s = Math.max(6, H * 0.018);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(b.x, b.y);
+  ctx.lineTo(b.x - s * Math.cos(ang - 0.4), b.y - s * Math.sin(ang - 0.4));
+  ctx.lineTo(b.x - s * Math.cos(ang + 0.4), b.y - s * Math.sin(ang + 0.4));
+  ctx.closePath();
+  ctx.fill();
+}
+
+let lastFrame = performance.now();
+let pulse = 0;
+
+function draw(now) {
+  const dt = Math.min(0.1, (now - lastFrame) / 1000);
+  lastFrame = now;
+
+  // 表示している値を、届いた値になめらかに近づける
+  const k = 1 - Math.exp(-dt * 5);
+  for (const key in shown) shown[key] += (target[key] - shown[key]) * k;
+
+  // ゆっくり首を振るように回る（ドラッグした分も足す）
+  const t = now / 1000;
+  const baseYaw = Math.PI / 4 + dragYaw;
+  const basePitch = 0.42 + dragPitch;
+  fit(baseYaw, basePitch);
+  yaw = baseYaw + Math.sin(t * 0.18) * 0.32;
+  pitch = basePitch + Math.sin(t * 0.11) * 0.04;
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  // --- 3つの面（床・左の壁・右の壁）と目盛りの線 ---
+  face([[0,0,0],[1,0,0],[1,0,1],[0,0,1]], "#0f1c2606");
+  face([[0,0,0],[1,0,0],[1,1,0],[0,1,0]], "#0f1c2604");
+  face([[0,0,0],[0,0,1],[0,1,1],[0,1,0]], "#0f1c2604");
+  for (let i = 1; i <= 4; i++) {
+    const v = i / 4;
+    const c = i === 4 ? "#c8d2d9" : COLOR.line;
+    line([v,0,0],[v,0,1], c); line([0,0,v],[1,0,v], c);     // 床
+    line([v,0,0],[v,1,0], c); line([0,v,0],[1,v,0], c);     // z=0 の壁
+    line([0,0,v],[0,1,v], c); line([0,v,0],[0,v,1], c);     // x=0 の壁
+  }
+  // 立方体の手前のふち（点線）
+  const edge = "#b9c4cc";
+  line([1,1,0],[1,1,1], edge, 1, [3,4]);
+  line([0,1,1],[1,1,1], edge, 1, [3,4]);
+  line([1,0,1],[1,1,1], edge, 1, [3,4]);
+
+  // --- 軸 ---
+  arrow([0,0,0],[1.18,0,0], COLOR.x);
+  arrow([0,0,0],[0,1.18,0], COLOR.y);
+  arrow([0,0,0],[0,0,1.18], COLOR.z);
+  const fs = Math.max(10, Math.min(W, H) * 0.036);
+  text("X  愛情", [1.3,-0.05,0], COLOR.x, fs, "center", "bold");
+  text("Y  エネルギー", [0,1.25,0], COLOR.y, fs, "center", "bold");
+  text("Z  緊張", [0,-0.07,1.4], COLOR.z, fs, "center", "bold");
+  const ts = Math.max(8, Math.min(W, H) * 0.026);
+  for (const v of [0.5, 1.0]) {
+    const s = v.toFixed(1);
+    text(s, [v,-0.08,0.08], "#8a98a2", ts);       // X の目盛り（軸の手前下）
+    text(s, [-0.09,v,0.09], "#8a98a2", ts);       // Y の目盛り（軸の左）
+    text(s, [0.08,-0.08,v], "#8a98a2", ts);       // Z の目盛り（軸の手前下）
+  }
+
+  // --- コトハの点 ---
+  const X = shown.affection, Y = shown.energy, Z = shown.tension;
+  const P = [X, Y, Z];
+
+  // 点から3つの面へ下ろした線（どこにいるかが読み取りやすくなる）
+  line(P, [X,0,Z], COLOR.y, 1.2, [4,4]);
+  line(P, [X,Y,0], COLOR.z, 1.2, [4,4]);
+  line(P, [0,Y,Z], COLOR.x, 1.2, [4,4]);
+  line([X,0,Z], [X,0,0], "#c3ccd3", 1, [2,4]);
+  line([X,0,Z], [0,0,Z], "#c3ccd3", 1, [2,4]);
+  for (const s of [[X,0,Z],[X,Y,0],[0,Y,Z]]) {
+    const p = project(s);
+    ctx.fillStyle = "#0f1c2633";
+    ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // 鼓動：起きているときは速く、寝ているときはゆっくり
+  const state = latest?.state || "awake";
+  const period = state === "sleeping" ? 4.0 : state === "waking" ? 0.6 : 1.6;
+  pulse = (pulse + dt / period) % 1;
+  const p = project(P);
+  const r = Math.max(6, H * 0.016);
+  const ring = r + pulse * r * 4;
+  ctx.strokeStyle = `rgba(10,165,181,${(1 - pulse) * 0.7})`;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(p.x, p.y, ring, 0, Math.PI * 2); ctx.stroke();
+
+  const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 3);
+  glow.addColorStop(0, "rgba(10,165,181,0.35)");
+  glow.addColorStop(1, "rgba(10,165,181,0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(p.x, p.y, r * 3, 0, Math.PI * 2); ctx.fill();
+
+  ctx.fillStyle = COLOR.ink;
+  ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = COLOR.accent;
+  ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.45, 0, Math.PI * 2); ctx.fill();
+
+  // 点の横の名前ラベル
+  const ls = Math.max(9, Math.min(W, H) * 0.03);
+  ctx.font = `bold ${ls}px Consolas, "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.strokeStyle = "rgba(255,255,255,0.9)";
+  ctx.lineWidth = 4;
+  ctx.strokeText("KOTOHA", p.x + r * 1.8, p.y - r * 1.6);
+  ctx.fillStyle = COLOR.ink;
+  ctx.fillText("KOTOHA", p.x + r * 1.8, p.y - r * 1.6);
+
+  // 左下の数字
+  document.getElementById("x-value").textContent = X.toFixed(2);
+  document.getElementById("y-value").textContent = Y.toFixed(2);
+  document.getElementById("z-value").textContent = Z.toFixed(2);
+
+  drawGauge(shown.fullness);
+
+  requestAnimationFrame(draw);
+}
+
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
