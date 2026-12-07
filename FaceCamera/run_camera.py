@@ -188,12 +188,15 @@ def main():
             # 顔の位置を brain（5007番）に送る関数（0.1秒に1回呼ぶ予定。print はしない）
             #   faces：顔の数 / x, y：顔の位置（0〜1）
             def send_position(x, y, visitors, faces):
-                udp.sendto(json.dumps({"type": "face_pos", "x": x, "y": y, "visitor": visitor, "faces": faces}).encode("ascii"), ("127.0.0.1", 5007))
+                udp.sendto(json.dumps({"type": "face_pos", "x": x, "y": y, "visitor": visitors, "faces": faces}).encode("ascii"), ("127.0.0.1", 5007))
 
             def write_position(index, biggest_index, size):
                 h, w = frame.shape[:2]
-                px = int(result.face_landmarks[index][1].x * w)
-                py = int(result.face_landmarks[index][1].y * h)
+                x = result.face_landmarks[index][1].x
+                y = result.face_landmarks[index][1].y
+
+                px = int(x * w)
+                py = int(y * h)
 
                 if index == biggest_index:
                     bgr = (0, 0, 255) #red
@@ -202,7 +205,9 @@ def main():
                 else:
                     bgr = (160, 160, 160)
 
-                cv2.putText(frame, str(round(size, 3)), (px, py), cv2.FONT_HERSHEY_SIMPLEX, 0.6, bgr, 2)
+                text = f'x:{round(x, 2)} y:{round(y, 2)} size:{round(size, 3)}'
+
+                cv2.putText(frame, text, (px, py), cv2.FONT_HERSHEY_SIMPLEX, 0.6, bgr, 2)
 
             events = CameraEvents(send)       # 送るタイミングを管理する係
             message = ""                      # 画面に一時的に出すメッセージ（顔を覚えたときなど）

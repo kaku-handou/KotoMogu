@@ -8,13 +8,13 @@ EFFECTS = {
     "shake": {"affection": +0.005, "tension": -0.005},
     "good": {"affection": +0.005, "tension": -0.005},
     #--------face---------
-    "smile": {"affection": +0.05, "tension": -0.05},
-    "wink": {"affection": 0.000, "tension": -0.000},
-    "eyes_closed": {"affection": 0.000, "tension": -0.000},
-    "surprised": {"affection": 0.000, "tension": -0.000},
-    "kiss": {"affection": 0.000, "tension": -0.000},
-    "frown": {"affection": 0.000, "tension": -0.000},
-    "returning": {"affection": +0.01, "tension": -0.005}
+    "smile": {"affection": +0.005, "tension": -0.005},
+    "wink": {"affection": +0.003, "tension": +0.003},
+    "eyes_closed": {"affection": +0.000, "tension": +0.000},
+    "surprised": {"affection": +0.003, "tension": +0.003},
+    "kiss": {"affection": +0.009, "tension": -0.005},
+    "frown": {"affection": -0.009, "tension": +0.009},
+    "returning": {"affection": +0.09, "tension": -0.009}
 }
 
 def add(value, amount):
