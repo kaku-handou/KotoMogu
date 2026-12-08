@@ -2,7 +2,7 @@ from brain.variable import Variable
 from monitor.server import start_monitor
 from brain.unity_link import UnityLink
 from brain.receiver import Receiver
-from brain.events import Face, FacePos
+from brain.events import Face, FacePos, Speech, ACTIONS, KEYWORDS
 import time
 
 v = Variable()
@@ -11,7 +11,19 @@ start_monitor(v)
 unity = UnityLink()
 unity.play("greet")
 
+#基準値
 state = v.state
+visitors = 0
+faces = 0
+
+def find_word(text):
+    text = text.lower()
+    for action, words in KEYWORDS.items():
+        for word in words:
+            if word in text:
+                return word, action
+    return text, None
+
 while True:
     v.update(0.1)
 
@@ -21,7 +33,7 @@ while True:
 
         #Face
         if isinstance(event, Face): #1は2の設計図から作られたもの？
-            v.apply(event.expression)
+            v.apply("expression", event.expression)
 
             if awake_bool:
                 if event.expression == "smile":
@@ -29,9 +41,26 @@ while True:
 
         #Face_pos
         if isinstance(event, FacePos):
-            v.apply(event.visitors)
-            v.apply(event.faces)
+            if visitors != event.visitors:
+                v.apply("visitors", "changes", event.visitors - visitors)
+                visitors = event.visitors
 
+            if faces != event.faces:
+                v.apply("faces", "changes", event.faces - faces)
+                faces = event.faces
+
+        #Speech
+        if isinstance(event, Speech):
+            word, action = find_word(event.text)
+            if action is not None:
+                if awake_bool:
+                    unity.play(action)
+                    print(f'WORD: {word}, ACTION: {action}')
+                else:
+                    print(f'KOTOHA sleeping')
+            else:
+                print(f'unknown TEXT: {word}')
+                        
 
 
     #when status == sleeping, コトハを眠らせる

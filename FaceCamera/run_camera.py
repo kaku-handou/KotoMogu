@@ -24,7 +24,7 @@ import numpy as np                   # 数字の計算（顔を覚えるモー�
 from mediapipe.tasks.python import BaseOptions, vision
 
 
-size_value = 0.05
+size_value = 0.07
 names = [
     "eyeBlinkLeft",
     "eyeBlinkRight",
@@ -203,7 +203,7 @@ def main():
             # 顔の位置を brain（5007番）に送る関数（0.1秒に1回呼ぶ予定。print はしない）
             #   faces：顔の数 / x, y：顔の位置（0〜1）
             def send_position(x, y, visitors, faces):
-                udp.sendto(json.dumps({"type": "face_pos", "x": x, "y": y, "visitor": visitors, "faces": faces}).encode("ascii"), ("127.0.0.1", 5007))
+                udp.sendto(json.dumps({"type": "face_pos", "x": x, "y": y, "visitors": visitors, "faces": faces}).encode("ascii"), ("127.0.0.1", 5007))
 
             def write_position(index, biggest_index, size):
                 h, w = frame.shape[:2]
@@ -341,9 +341,9 @@ def main():
                 if biggest_index is not None:
                     h, w = frame.shape[:2]
                     for point in result.face_landmarks[biggest_index]:
-                        x = int(point.x * w)
-                        y = int(point.y * h)
-                        cv2.circle(frame, (x, y), 1, (0, 255, 0), -1)
+                        px = int(point.x * w)
+                        py = int(point.y * h)
+                        cv2.circle(frame, (px, py), 1, (0, 255, 0), -1)
                 
                 cv2.imshow("Kotoha camera", frame)
 

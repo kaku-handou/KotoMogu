@@ -1,20 +1,33 @@
 EFFECTS = {
-    #--------voice--------
-    "kind_word": {"affection": +0.005, "tension": -0.005},
-    "angar_word": {"affection": +0.005, "tension": -0.005},
-    "loud": {"affection": -0.003, "tension": +0.01},
-    #--------hand---------
-    "pet": {"affection": +0.005, "tension": -0.005},
-    "shake": {"affection": +0.005, "tension": -0.005},
-    "good": {"affection": +0.005, "tension": -0.005},
-    #--------face---------
-    "smile": {"affection": +0.005, "tension": -0.005},
-    "wink": {"affection": +0.003, "tension": +0.003},
-    "eyes_closed": {"affection": +0.000, "tension": +0.000},
-    "surprised": {"affection": +0.003, "tension": +0.003},
-    "kiss": {"affection": +0.009, "tension": -0.005},
-    "frown": {"affection": -0.009, "tension": +0.009},
-    "returning": {"affection": +0.09, "tension": -0.009}
+    "speech": {
+        "kind_word": {"affection": +0.005, "tension": -0.005},
+        "angry_word": {"affection": -0.005, "tension": +0.005},
+        "loud": {"affection": -0.003, "tension": +0.01}
+    },
+
+    "hand": {
+        "pet": {"affection": +0.005, "tension": -0.005},
+        "shake": {"affection": +0.005, "tension": -0.005},
+        "good": {"affection": +0.005, "tension": -0.005},
+    },
+
+    "expression": {
+        "smile": {"affection": +0.005, "tension": -0.005},
+        "wink": {"affection": +0.003, "tension": +0.003},
+        "eyes_closed": {"affection": +0.000, "tension": +0.000},
+        "surprised": {"affection": +0.003, "tension": +0.003},
+        "kiss": {"affection": +0.009, "tension": -0.005},
+        "frown": {"affection": -0.009, "tension": +0.009},
+        "returning": {"affection": +0.09, "tension": -0.009}
+    },
+
+    "visitors": {
+        "changes": {"affection": +0.005, "tension": +0.005},
+    },
+
+    "faces": {
+        "changes": {"affection": +0.001, "tension": +0.001},
+    },
 }
 
 def add(value, amount):
@@ -57,10 +70,10 @@ class Variable: #KOTOHAのステータスの設計図
                 self.sleep_time = 0.0
                 self.state = "awake"
 
-    def apply(self, what):
-        if what in EFFECTS:
-            self.affection = add(self.affection, EFFECTS[what].get("affection", 0))
-            self.tension = add(self.tension, EFFECTS[what].get("tension", 0))
+    def apply(self, kind, what, times=1):
+        if kind in EFFECTS and what in EFFECTS[kind]:
+            self.affection = add(self.affection, EFFECTS[kind][what].get("affection", 0)*times)
+            self.tension = add(self.tension, EFFECTS[kind][what].get("tension", 0)*times)
         
         else:
-            print("unknown EFFECT", what)
+            print(f"unknown EFFECT: {kind}, {what}")

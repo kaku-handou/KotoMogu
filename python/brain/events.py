@@ -57,3 +57,8 @@ ACTIONS = {
     "scratchV1", "scratchV2",
     "die", "dieJump",
 }
+
+# motion: keywords
+KEYWORDS = {
+    "bow" : ["こんにちは", "こんにちわ", "hello"]
+}
