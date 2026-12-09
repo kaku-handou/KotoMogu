@@ -1,2 +1,50 @@
 #1. 1分毎に日記を書く
 #2. sttから受け取ったテキストを分類分けしvariableに渡す
+from openai import OpenAI
+import json
+import socket
+
+client = OpenAI()
+INSTRUCTIONS = """あなたは100年後のペットのコトハです。入力された言葉をして、-1.0から+1.0の範囲内でaffection値とtension値を出してください。0.1から1.0の範囲内でconfidence値を出してください。また、ペットになりきって30文字前後で返信を考えて、reasonに入れてください。affection値はやさしさ、愛情を感じた時に。tension値は緊張やひどい言葉を感じた時に。confidence値はaffection値とtention値の自信さを反映させてください。また、答えは必ずjsonで返してください。例: 「かわいいね」 → {"affection": 0.4, "tension": -0.2, "confidence": 0.4, "reason": "だよね！僕もそう思う！笑"} 例2: 「うるさい！」→ {"affection": -0.9, "tension": -0.7, "confidence": 0.8, "reason": "僕はそんなにうるさくないのに..."} 「おじぎして」 → {"affection": 0.1, "tension": -0.2, "confidence": 0.6, "reason": "おじぎするの大変なんだよなあ"}"""
+
+def max_number(num, emotion):
+    if num > +1.0:
+        return +1.0
+    if emotion is True:
+        if num < -1.0:
+            return -1.0  
+    else:
+        if num < 0.0:
+            return 0.0
+    return num
+
+def score(text):
+    output = client.responses.create(
+        model="gpt-4.1-mini",
+        instructions=INSTRUCTIONS, #llmへのお願いルール
+        input=f'json: {text}', #分類してほしい言葉
+        text={"format": {"type": "json_object"}}, #jsonで返して
+    ).output_text
+
+    message = json.loads(output) #文字から辞書への変換
+
+    return (
+        max_number(message.get("affection", 0), True),
+        max_number(message.get("tension", 0), True),
+        max_number(message.get("confidence", 0), False),
+        message.get("reason", ""),
+    )
+
+sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM) #ソケット作成
+sock.bind(("127.0.0.1", 5008)) #ポートを開く
+
+
+if __name__ == "__main__":
+
+    while True:
+        data, sender = sock.recvfrom(4096) #jsonと送り主のipとport
+
+        text = data.decode("utf-8") #バイトから文字への変換
+        message = json.loads(text) #文字から辞書への変換
+        print(message.get("text", ""))
+        print(score(message.get("text", "")))

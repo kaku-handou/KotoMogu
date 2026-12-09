@@ -3,10 +3,13 @@ from monitor.server import start_monitor
 from brain.unity_link import UnityLink
 from brain.receiver import Receiver
 from brain.events import Face, FacePos, Speech, ACTIONS, KEYWORDS
+from brain.llm import Llm
 import time
+import socket
 
 v = Variable()
 receiver = Receiver()
+llm = Llm()
 start_monitor(v)
 unity = UnityLink()
 unity.play("greet")
@@ -15,6 +18,7 @@ unity.play("greet")
 state = v.state
 visitors = 0
 faces = 0
+
 
 def find_word(text):
     text = text.lower()
@@ -60,7 +64,16 @@ while True:
                     print(f'KOTOHA sleeping')
             else:
                 print(f'unknown TEXT: {word}')
-                        
+
+    for emotion in llm.emotions_poll():
+        affection = emotion.affection
+        tension = emotion.tension
+        confidence = emotion.llm_confidence
+
+        
+        v.apply("Speech", "llm_affection", emotion.llm_affection*confidence),
+        v.apply("Speech", "llm_tension", emotion.llm_tension*confidence)
+          
 
 
     #when status == sleeping, コトハを眠らせる

@@ -31,6 +31,13 @@ class FacePos:
     visitors: int
     faces: int
 
+@dataclass
+class Llm:
+    llm_affect: float
+    llm_tension: float
+    llm_confidence: float
+    llm_reason: str
+
 
 
 # ===== unity -> brain =====

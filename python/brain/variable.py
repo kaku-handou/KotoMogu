@@ -1,8 +1,7 @@
 EFFECTS = {
     "speech": {
-        "kind_word": {"affection": +0.005, "tension": -0.005},
-        "angry_word": {"affection": -0.005, "tension": +0.005},
-        "loud": {"affection": -0.003, "tension": +0.01}
+        "llm_affection": {"affection": +0.001},
+        "llm_tention": {"tension": +0.001}
     },
 
     "hand": {
