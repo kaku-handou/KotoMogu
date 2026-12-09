@@ -2,14 +2,12 @@ from brain.variable import Variable
 from monitor.server import start_monitor
 from brain.unity_link import UnityLink
 from brain.receiver import Receiver
-from brain.events import Face, FacePos, Speech, ACTIONS, KEYWORDS
-from brain.llm import Llm
+from brain.events import Face, FacePos, Speech, Llm, ACTIONS, KEYWORDS
 import time
 import socket
 
 v = Variable()
 receiver = Receiver()
-llm = Llm()
 start_monitor(v)
 unity = UnityLink()
 unity.play("greet")
@@ -65,16 +63,12 @@ while True:
             else:
                 print(f'unknown TEXT: {word}')
 
-    for emotion in llm.emotions_poll():
-        affection = emotion.affection
-        tension = emotion.tension
-        confidence = emotion.llm_confidence
-
         
-        v.apply("Speech", "llm_affection", emotion.llm_affection*confidence),
-        v.apply("Speech", "llm_tension", emotion.llm_tension*confidence)
-          
-
+        if isinstance(event, Llm):
+            confidence = event.llm_confidence
+            v.apply("llm", "llm_affection", event.llm_affection*confidence)
+            v.apply("llm", "llm_tension", event.llm_tension*confidence)
+        
 
     #when status == sleeping, コトハを眠らせる
     if state != v.state:

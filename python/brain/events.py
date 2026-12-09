@@ -33,10 +33,10 @@ class FacePos:
 
 @dataclass
 class Llm:
-    llm_affect: float
+    llm_affection: float
     llm_tension: float
     llm_confidence: float
-    llm_reason: str
+    llm_reply: str
 
 
 

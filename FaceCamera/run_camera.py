@@ -194,13 +194,13 @@ def main():
         # 顔の AI（detector）と、送る道具（udp）を用意する。with を抜けると自動で閉じる
         with closing(vision.FaceLandmarker.create_from_options(options)) as detector, socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
 
-            # 出来事を brain（5007番）に送る関数
+            # 出来事を reciever（5007番）に送る関数
             #   例 {"type": "face", "action": "smile"}
             def send(label):
                 udp.sendto(json.dumps({"type": "face", "expression": label}).encode("ascii"), ("127.0.0.1", 5007))
                 print(f"Camera event: {label}", flush=True)
 
-            # 顔の位置を brain（5007番）に送る関数（0.1秒に1回呼ぶ予定。print はしない）
+            # 顔の位置を reciever（5007番）に送る関数（0.1秒に1回呼ぶ予定。print はしない）
             #   faces：顔の数 / x, y：顔の位置（0〜1）
             def send_position(x, y, visitors, faces):
                 udp.sendto(json.dumps({"type": "face_pos", "x": x, "y": y, "visitors": visitors, "faces": faces}).encode("ascii"), ("127.0.0.1", 5007))

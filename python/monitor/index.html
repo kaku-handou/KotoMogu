@@ -768,9 +768,9 @@ function draw(now) {
   ctx.fillText("KOTOHA", p.x + r * 1.8, p.y - r * 1.6);
 
   // 左下の数字
-  document.getElementById("x-value").textContent = X.toFixed(2);
-  document.getElementById("y-value").textContent = Y.toFixed(2);
-  document.getElementById("z-value").textContent = Z.toFixed(2);
+  document.getElementById("x-value").textContent = X.toFixed(3);
+  document.getElementById("y-value").textContent = Y.toFixed(3);
+  document.getElementById("z-value").textContent = Z.toFixed(3);
 
   drawGauge(shown.fullness);
 

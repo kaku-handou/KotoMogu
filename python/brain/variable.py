@@ -1,33 +1,37 @@
 EFFECTS = {
-    "speech": {
-        "llm_affection": {"affection": +0.001},
-        "llm_tention": {"tension": +0.001}
+    "llm": {
+        "llm_affection": {"affection": +0.01},
+        "llm_tension": {"tension": +0.01}
     },
 
     "hand": {
-        "pet": {"affection": +0.005, "tension": -0.005},
-        "shake": {"affection": +0.005, "tension": -0.005},
-        "good": {"affection": +0.005, "tension": -0.005},
+        "pet": {"affection": +0.05, "tension": -0.05},
+        "shake": {"affection": +0.05, "tension": -0.05},
+        "good": {"affection": +0.05, "tension": -0.05},
     },
 
     "expression": {
-        "smile": {"affection": +0.005, "tension": -0.005},
-        "wink": {"affection": +0.003, "tension": +0.003},
-        "eyes_closed": {"affection": +0.000, "tension": +0.000},
-        "surprised": {"affection": +0.003, "tension": +0.003},
-        "kiss": {"affection": +0.009, "tension": -0.005},
-        "frown": {"affection": -0.009, "tension": +0.009},
-        "returning": {"affection": +0.09, "tension": -0.009}
+        "smile": {"affection": +0.05, "tension": -0.05},
+        "wink": {"affection": +0.03, "tension": +0.03},
+        "eyes_closed": {"affection": +0.00, "tension": +0.00},
+        "surprised": {"affection": +0.03, "tension": +0.03},
+        "kiss": {"affection": +0.09, "tension": -0.05},
+        "frown": {"affection": -0.09, "tension": +0.09},
+        "returning": {"affection": +0.09, "tension": -0.09}
     },
 
     "visitors": {
-        "changes": {"affection": +0.005, "tension": +0.005},
+        "changes": {"affection": +0.05, "tension": +0.05},
     },
 
     "faces": {
-        "changes": {"affection": +0.001, "tension": +0.001},
+        "changes": {"affection": +0.01, "tension": +0.01},
     },
 }
+
+fullness_times = 0.001
+energy_times = 0.001
+waking_times = 0.2
 
 def add(value, amount):
     value += amount
@@ -49,10 +53,10 @@ class Variable: #KOTOHAのステータスの設計図
 
     def update(self, dt):
         self.time += dt
-        self.fullness = add(self.fullness, -0.001 * dt)
+        self.fullness = add(self.fullness, -fullness_times * dt)
 
         if self.state == "awake":
-            self.energy = add(self.energy, -0.01 * dt) #add while waking
+            self.energy = add(self.energy, -energy_times * dt) #add while waking
             if self.energy <= 0:
                 self.energy = 0
                 self.state = "sleeping"
@@ -63,7 +67,7 @@ class Variable: #KOTOHAのステータスの設計図
                 self.state = "waking"
             
         elif self.state == "waking":
-            self.energy = add(self.energy, 0.1 * dt)
+            self.energy = add(self.energy, waking_times * dt)
             if self.energy >= 1.0:
                 self.energy = 1.0
                 self.sleep_time = 0.0
@@ -73,6 +77,6 @@ class Variable: #KOTOHAのステータスの設計図
         if kind in EFFECTS and what in EFFECTS[kind]:
             self.affection = add(self.affection, EFFECTS[kind][what].get("affection", 0)*times)
             self.tension = add(self.tension, EFFECTS[kind][what].get("tension", 0)*times)
-        
+
         else:
-            print(f"unknown EFFECT: {kind}, {what}")
+            print(f"unknown EFFECTS: {what}, {kind}")
