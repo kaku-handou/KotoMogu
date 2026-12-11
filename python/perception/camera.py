@@ -1,4 +1,15 @@
 import cv2
+from pygrabber.dshow_graph import FilterGraph
+
+use_camera = "HP"
+
+def find_port(name):
+    camera_list = FilterGraph().get_input_devices()
+    for i, camera in enumerate(camera_list):
+        if name in camera.lower():
+            return i
+
+    raise RuntimeError(f"camera.py: カメラが見つかりません。現在認識されているカメラリスト一覧{camera_list}/ indexを取得しようとしたカメラ{name}")
 
 
 class Camera:
@@ -9,6 +20,7 @@ class Camera:
 
         if not self.cap.isOpened():
             raise RuntimeError(f"カメラ {index} 番を開けません")
+
 
     def read(self):
         ok, frame = self.cap.read()
@@ -21,7 +33,8 @@ class Camera:
 
 
 if __name__ == "__main__":
-    camera = Camera(0)
+    index = find_port(use_camera.lower())
+    camera = Camera(index)
 
     while True:
         frame = camera.read()

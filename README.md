@@ -17,12 +17,6 @@ variable.py
 └unity_link.py
 unity間でplay/cryを送信、finishedを受信
 
-## 瞬き
-通常時 -> プログラム制御
-モーション時 -> モーション内臓
-
-brainの状態により瞬き頻度、速度、ダブル瞬き確率などを調整することでコトハの緊張状態などを表す
-
 ## unityで最初にコトモグを表示させる方法
 1. ""Unity を開く前に"" kotomogu3d.fbx を unity/Kotomogu/Assets/_Project/Models/ に置く
 2. Unity Hub で unity/Kotomogu フォルダを追加して開く
@@ -30,9 +24,10 @@ brainの状態により瞬き頻度、速度、ダブル瞬き確率などを調
 
 ## カメラ起動方法
 1. KotoMogu/FaceCameraに移動
-- .\02_Start_Camera.bat 内蔵カメラの場合
-- .\02_Start_Camera.bat 1 msmf CamoIphoneカメラの場合
+- .\02_Start_Camera.bat 2 内蔵カメラの場合
+- .\02_Start_Camera.bat 3 msmf CamoIphoneカメラの場合
 - うまくいかない場合は数字を変えて試してみる
+- leapmotionがカメラポート0,1を使っているため
 
 ## unity 非アクティブ時の一時停止設定の解除
 1. 上のメニューの Edit → Project Settings を開きます。
@@ -54,3 +49,43 @@ pip install mediapipe opencv-python
 python tools\send_test.py
 python -m perception.face
 python -m perception.hand
+
+# 進捗管理
+
+## brain
+- [ ] 変数によって行動を変える機能
+- [ ] 状況によって変数を変える機能の強化
+- [ ] 鳴き声の設定
+- [ ] 瞬き
+- [ ] 首の向き
+
+## face
+- [x] 顔の距離を測る
+- [x] 表情がわかる
+- [x] 顔を記憶する機能
+- [ ] ファイルをperception/face.pyに移す
+
+## hand
+- [x] steamからultraleap geminiをインストール
+- [x] vscode2026 installerからwindows11 sdkをインストール
+- [ ] 画像学習(ピストル)
+- [ ] 画像学習
+- [ ] ハンドジェスチャー(kotoha用)
+- [ ] ハンドジェスチャー(motitor用)
+- [ ] brainとの接続
+- [ ] variableとの接続
+- 本番はデュアルディスプレイにするからカーソルの範囲を変える必要がある
+詳しくはclaudeの"LeapMotion"チャットで"ステップ 1-8-3：縦置きのモニターでカーソルを動かす"を検索
+
+リープモーションで行く
+バージョンはそのままの状態で、LeapBridge.exeを使わずにpythonで自作する
+
+## voice
+- [x] voiceから届いたメッセージをspeechに変えてbrainに渡す
+- [x] 特定のワードが届いたら、特定のモーションを起こす
+- [x] LLMの分析を裏で進め、変数を増減させて返信を考える
+- [x] 変数を反映させる
+
+## network
+unity, 手の認識, 顔認識, 声認識, 脳をすべてひとつのpcで動かすとかなり熱を帯びてしまって途中で止まる可能性が高い。だから、このパソコンはunity, このパソコンは手の認識のように役割分担して、pcをlanポートでつないで通信させる。
+
