@@ -5,9 +5,13 @@ EFFECTS = {
     },
 
     "hand": {
-        "pet": {"affection": +0.05, "tension": -0.05},
-        "shake": {"affection": +0.05, "tension": -0.05},
-        "good": {"affection": +0.05, "tension": -0.05},
+        "Closed_Fist": {"affection": -0.08, "tension": +0.1},
+        "Open_Palm": {"affection": +0.05, "tension": -0.05},
+        "Pointing_Up": {"affection": +0.00, "tension": +0.05},
+        "Thumb_Down": {"affection": -0.1, "tension": +0.1},
+        "Thumb_Up": {"affection": +0.05, "tension": +0.05},
+        "Victory": {"affection": +0.05, "tension": -0.05},
+        "ILoveYou": {"affection": +0.1, "tension": -0.01},
     },
 
     "expression": {

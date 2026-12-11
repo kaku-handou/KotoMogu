@@ -68,8 +68,12 @@ python -m perception.hand
 ## hand
 - [x] steamからultraleap geminiをインストール
 - [x] vscode2026 installerからwindows11 sdkをインストール
+- [x] 一番近い人の手を特定する
+- [x] google基本ジェスチャーを認識可能にする
+- [x] jsonでbrainに送信する
+- [x] brainが受信して変数が変わる
+- [ ] brainが受信してコトハが動く
 - [ ] 画像学習(ピストル)
-- [ ] 画像学習
 - [ ] ハンドジェスチャー(kotoha用)
 - [ ] ハンドジェスチャー(motitor用)
 - [ ] brainとの接続

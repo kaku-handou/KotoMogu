@@ -38,6 +38,10 @@ class Llm:
     llm_confidence: float
     llm_reply: str
 
+@dataclass
+class Hand:
+    gesture: str
+
 
 
 # ===== unity -> brain =====

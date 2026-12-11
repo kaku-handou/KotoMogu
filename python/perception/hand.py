@@ -48,11 +48,10 @@ class Send:
         self.sock.sendto(hand_json, ("127.0.0.1", 5007))
 
     def update(self, now, gesture):
-        if (gesture == "None") or (gesture == ""):
-            return
-        if self.candidate == gesture:
+        if self.candidate == gesture and not ((gesture == "None") or (gesture == "")):
             if self.triggered is False and now - self.started > 0.5:
                 self.send(gesture)
+                self.started = 0.0
                 self.triggered = True
                 print(f'(hand.py) send: {gesture}')
         else:

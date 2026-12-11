@@ -2,7 +2,7 @@ from brain.variable import Variable
 from monitor.server import start_monitor
 from brain.unity_link import UnityLink
 from brain.receiver import Receiver
-from brain.events import Face, FacePos, Speech, Llm, ACTIONS, KEYWORDS
+from brain.events import Face, FacePos, Speech, Llm, Hand, ACTIONS, KEYWORDS
 import time
 import socket
 
@@ -63,12 +63,18 @@ while True:
             else:
                 print(f'unknown TEXT: {word}')
 
-        
+        #Llm
         if isinstance(event, Llm):
             confidence = event.llm_confidence
             v.apply("llm", "llm_affection", event.llm_affection*confidence)
             v.apply("llm", "llm_tension", event.llm_tension*confidence)
-        
+
+        #Hand
+        if isinstance(event, Hand):
+            gesture = event.gesture
+            v.apply("hand", gesture)
+            if gesture == "Victory":
+                unity.play("jumpV3")
 
     #when status == sleeping, コトハを眠らせる
     if state != v.state:
