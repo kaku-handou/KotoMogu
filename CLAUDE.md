@@ -1,6 +1,6 @@
 # KOTOHA（KotoMogu）— Claude 向けメモ
 
-最終更新：2026-12-12
+最終更新：2026-12-13
 
 ## 作品の概要
 - 「100年後のペット」コトハ。ペッパーズゴーストで表示する展示作品。展示は 2027年1月初旬（1日だけ）。
@@ -24,7 +24,7 @@ perception/leap_sensor.py（Leap、モニター操作用・作りかけ）
 | ポート | 向き | 中身 |
 |---|---|---|
 | 5005 | brain → Unity | `{"type":"play","motion":...}`、`{"type":"bool","name":...,"value":...}` |
-| 5006 | Unity → brain | `{"type":"finished",...}` |
+| 5006 | Unity → brain | `{"type":"finished",...}`（**予定。まだ Unity も brain も作っていない**） |
 | 5007 | センサー → brain | `face` / `face_pos` / `speech` / `llm` / `hand`（下の表） |
 | 5008 | → llm.py | STT のテキストを LLM で採点 |
 | 8000 | ブラウザ → server.py | `/state`（3軸・満腹度・状態） |
@@ -37,9 +37,10 @@ perception/leap_sensor.py（Leap、モニター操作用・作りかけ）
 - `{"type":"hand","gesture":"Victory"}`
 
 ※ `shared/protocol.md` は古い（play のキーが `action` のまま、5007 の記載なし）。直すなら上の表に合わせる。
+※ 2026-12-12：Unity の `CommandReceiver.cs` も `action` のままで、brain の `motion` を読めず何も動いていなかった（ログに `動き '' が見つかりません`）。Claude が `motion` に直して動作確認済み。
 
 ## フォルダ
-- `python/brain/` … brain.py（メインループ 0.1秒）、variable.py（3軸と `EFFECTS` 表）、receiver.py（5007 受信 → events の型）、events.py、unity_link.py、llm.py、memory.py
+- `python/brain/` … brain.py（メインループ 0.1秒）、variable.py（3軸と `EFFECTS`・`IDLE_MOTIONS`・`COMMAND_MOTIONS` 表）、receiver.py（5007 受信 → events の型）、events.py、unity_link.py、llm.py、memory.py
 - `python/perception/` … camera.py（`find_port(名前)` でカメラを名前から選ぶ）、hand.py（Gesture Recognizer）、face.py（まだ点を出すだけ）、leap_sensor.py（Leap）
 - `python/monitor/` … server.py（brain の中で起動）、index.html（サブモニター）
 - `python/models/` … hand_landmarker.task、face_landmarker.task、gesture_recognizer.task
@@ -57,6 +58,15 @@ perception/leap_sensor.py（Leap、モニター操作用・作りかけ）
 - `.claude/launch.json` … プレビュー用の静的サーバー（monitor-preview、ポート 8123）
 
 `python/.venv` の主な部品：mediapipe 0.10.21、opencv-contrib-python 4.11.0.86（FaceCamera と同じ版）、pygrabber、pyautogui、cffi、leap（下記）、openai。
+
+### PC が 2台ある（2026-12-12〜）
+- 前の開発 PC（ユーザー `nitro`）と、借りている PC（`MSI`、ユーザー `okanami`、プロジェクトは `C:\KotoMogu`）。**借り物なのであまりいじらない**。返すときは Python 3.11 のアンインストールと環境変数（`OPENAI_API_KEY` など）の削除を忘れずに。
+- `.venv` は Git に入れない（中に PC の住所が書かれるので持ち運べない）。かわりに **`requirements.txt`（KotoMogu 直下）** から作る：`py -3.11 -m venv .venv` → `pip install -r ..\requirements.txt`。Leap の `leap` 部品だけは各 PC でビルドが要る（手順は requirements.txt の下）。
+- MSI PC の状態：Python 3.11.9（winget）と `python/.venv` は準備済み・mediapipe 等の読み込み確認済み。`python` コマンドは Store の仮のものなので **`py -3.11`** を使う。まだ無いもの：`OPENAI_API_KEY`、`FaceCamera/.venv`、Leap（Gemini はダウンロードのみ・SDK なし）。
+- MSI PC のカメラ名は **`HD Webcam`**。hand.py / camera.py の `use_camera = "HP"` のままでは見つからない（PC ごとに切り替える方法は未定、koki が書く）。
+- 新しい PC で Unity を初めて開くと空のシーン（Untitled）になる。`Assets/Scenes/quadruple.unity` をダブルクリックで開く（キャラやカメラが消えたように見えるだけ）。
+- Unity のビルド：File → Build Profiles → Windows → Build。exe は `Kotomogu_Data` などとフォルダごとで動く。終了は `Alt+F4`（Esc で閉じる仕組みはない）。ビルド先を Git に入れないよう `.gitignore` に `Builds/` を足すかは未決定。
+- うっかり **Unity Cloud Build パッケージ（`com.unity.services.cloud-build`）が入って、コミットされている**。使わないので Package Manager から Remove してよい。
 
 ## Leap Motion
 - Leap Motion **1 が 2台**。1台の PC で 2台とも使える。ソフトは **Ultraleap Gemini 5.20（Steam 版）**。サービス `UltraleapTracking` は Steam を開かなくても自動で動く。
@@ -81,8 +91,26 @@ perception/leap_sensor.py（Leap、モニター操作用・作りかけ）
 - 満腹度はコトハの点のまわりの輪、状態は左上と点の色。あしあと（軌跡）あり。
 - 日記は `/state` の `diary`（`[{"time","text"}]`、新しい順）が来たら表示。まだ brain から送っていない。
 
+## 性格で動きを変える（brain、2026-12-12〜13 に koki が作成中）
+方針：「この合図ならこの動き」と決め打ちせず、**性格（affection / tension / energy / fullness）でくじの重みを変えて選ぶ**。優先順位は **反応 ＞ ランダム行動**。
+- **重みの式**（variable.py）：`重み = base + Σ 係数 × (今の値 − 0.5)`。0.5 を「ふつう」とし、マイナスは `max(...)` で止める（マイナスの重みがあると `random.choices` がエラーを出さずにおかしな結果になる。実際に jump しか出なかった）。
+- **ステップ1・2 済み：ランダム行動**（`IDLE_MOTIONS`、`random_idle_motion()`）。brain が 10秒ごとにくじ（`probability` = 0.5）。重みの下限は 0.3（どの動きもまれに出る）。1万回試して、気分によって出る動きが変わることを確認済み。
+- **ステップ3 ほぼ済み：反応**（`COMMAND_MOTIONS`、`random_command_motion(kind, what)`）。**2段のくじ**（koki の案）：1段目で大文字の気持ち（`JUMP` / `SALUT` / `REJECT` …）を選び、`isupper()` なら `"etc"` の表から具体的な動き（jumpV1・greet・non…）を選ぶ。1万回試して、同じ Victory でも気分で「喜ぶ」と「いやがる」に分かれることを確認済み。
+- `unity_link.py`：`play` するたびに `self.last_play` に時刻を残す（覚えるだけ。判断は brain）。
+- brain.py の `judge_play(motion, now, command_bool)`：眠っていない・`None` でないときだけ play。ランダム行動（`False`）は最後の play から 10秒待つ、反応（`True`）は待たない。眠る `sleepV1` は `unity.play` を直接使う。
+
+**再開したらまずここ（brain.py がまだ動かない）：**
+1. `judge_play` を呼ぶ 4か所（45・54・71・89行目）が引数 2つのまま → 起動 10秒で `TypeError`。ランダム行動は `False`、反応は `True` を渡す。
+2. 70行目の `v.awake_bool` は `__init__` から消したので `AttributeError`。`judge_play` が眠りを確かめるので、この `if` ごと不要。
+
+**そのあとの候補（決めるのは koki）：**
+- smile に反応しなくなった（`COMMAND_MOTIONS` に `"expression"` がない）。足すなら `"hand"` と同じ形。
+- `REJECT` の中に `MEURS`（die・dieJump）がある。Unity で die・lieDownStart のあと idle に戻るか確かめる（Animator に `dieToRise`・`lieDownV1/V2`・`sitting`・`sitEnd` がある）。
+- 反応は待ち時間なしなので、手を次々変えると動きが切り替わり続ける。気になれば反応用の短い待ち時間（1〜2秒）。
+- **ステップ4：Unity から `finished` を送る**（koki がやると決めた）。今の `CommandReceiver.cs` は 5005 を受けるだけ。Unity 側（動きが終わったら 5006 に送る）と brain 側（unity_link で受けて「今ひま」を覚える）の両方を作る。Unity 側は Claude が書いてよい。
+
 ## 次にやること（候補）
-1. 手の形を見たらコトハが Unity で動く（`unity.play(...)`）← おすすめ
+1. 上の「性格で動きを変える」の続き（brain.py の 2か所を直す → ステップ4）← 今ここ
 2. ピストルの学習（Model Maker）
 3. 動きのあるサイン：撃つ・なでる・まわれ
 4. Leap でグラフを回す：leap_sensor.py → 5007 に手のひらの位置 → brain が覚える → server.py に `/hand` → index.html が `dragYaw`/`dragPitch` を決める（index.html 側は Claude が書く約束）
@@ -90,6 +118,7 @@ perception/leap_sensor.py（Leap、モニター操作用・作りかけ）
 6. 展示用：全部を 1回で起動するバッチ、2台の PC での分担（送り先 IP の変数化、receiver を `0.0.0.0` で受ける、ファイアウォール）
 
 ## 気をつけること
+- **Unity の `.meta` に注意**：`.fbx` が無い状態で Unity を開くと `.meta` が消され、置き直すと別の GUID になってプレハブとのつながりが切れる。fbx を置いてから開くか、消えた `.meta` は Git で戻す。
 - **Leap 2台は Windows のカメラとしても数えられる。** Leap をつなぐと Web カメラの番号がずれる（Leap が 0・1番）。カメラは必ず `find_port("hp")` などの名前で選ぶ。Leap をカメラとして開くと Leap のトラッキングが止まる原因になっている疑いあり。
 - Leap のデータが止まる・0台になることがある。直し方：「サービス」→ UltraleapTracking を再起動（だめなら PC 再起動）。展示前に原因を調べ、自動でつなぎ直す仕組みを考えたい。
 - Steam の自動更新で Gemini が変わらないよう、展示前に更新を止める。
@@ -101,3 +130,5 @@ perception/leap_sensor.py（Leap、モニター操作用・作りかけ）
 - 1ステップを小さく区切り、「やりたいこと＋ヒント」だけ出す → 本人が書く → 動かして、違うところは「どこが・なぜ」をヒントで返す。お手本は「わからない」「書いて」と言われたときだけ。予想クイズは出さない。
 - 説明は専門用語を避け、たとえ話と実際に動かした結果で。
 - 道具の準備（ライブラリのビルド・インストール、調査）やデザインを任されたページは Claude がやってよい。
+- 「コードを確認して」と言われたら、読むだけでなく **実際に動かして確かめる**（例：くじを `python/.venv` で 1万回引いて、気分ごとの結果を表で見せる）。koki から「また 1万回試して」と頼まれている。
+- 表やデータの「形」の例（辞書の書き方など）は、聞かれたら見せてよい。
