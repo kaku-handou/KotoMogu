@@ -10,13 +10,12 @@ v = Variable()
 receiver = Receiver()
 start_monitor(v)
 unity = UnityLink()
-unity.play("greet")
 
 #基準値
 state = v.state
 visitors = 0
 faces = 0
-random_was = 0
+was = 0
 
 
 def find_word(text):
@@ -27,28 +26,33 @@ def find_word(text):
                 return word, action
     return text, None
 
+def judge_play(motion, now, command_bool):
+    if (v.state != "sleeping") and (motion != None):
+        if command_bool:
+            unity.play(motion)
+        else:
+            if (now - unity.last_play > 10):
+                unity.play(motion)
+
 while True:
     v.update(0.1)
-    random_now = time.time()
-    awake_bool = (v.state == "awake")
+    now = time.time()
+    awake_bool = (v.state != "sleeping")
 
     #random
-    if awake_bool and random_now - random_was > 10 and random_now - unity.last_play > 5:
-        motion = v.random_motion() #10秒に1回くじ引き
+    if now - was > 10:
+        motion = v.random_idle_motion() #10秒に1回くじ引き
         if motion is not None:
-            unity.play(motion)
-            print(f'(brain) IDLE: {motion}')
-        random_was = random_now
+            judge_play(motion, now, False)
+        was = now
 
     for event in receiver.poll():
 
         #Face
         if isinstance(event, Face): #1は2の設計図から作られたもの？
             v.apply("expression", event.expression)
-
-            if awake_bool:
-                if event.expression == "smile":
-                    unity.play("jumpV1")
+            motion = v.random_command_motion("expression", event.expression)
+            judge_play(motion, now, True)
 
         #Face_pos
         if isinstance(event, FacePos):
@@ -62,11 +66,11 @@ while True:
 
         #Speech
         if isinstance(event, Speech):
-            word, action = find_word(event.text)
-            if action is not None:
+            word, motion = find_word(event.text)
+            if motion is not None:
                 if awake_bool:
-                    unity.play(action)
-                    print(f'WORD: {word}, ACTION: {action}')
+                    judge_play(motion, now, True)
+                    print(f'WORD: {word}, MOTION: {motion}')
                 else:
                     print(f'KOTOHA sleeping')
             else:
@@ -82,8 +86,8 @@ while True:
         if isinstance(event, Hand):
             gesture = event.gesture
             v.apply("hand", gesture)
-            if gesture == "Victory":
-                unity.play("jumpV3")
+            motion = v.random_command_motion("hand", event.gesture)
+            judge_play(motion, now, True)
 
     #when status == sleeping, コトハを眠らせる
     if state != v.state:

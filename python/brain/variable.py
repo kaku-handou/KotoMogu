@@ -35,6 +35,84 @@ EFFECTS = {
     },
 }
 
+COMMAND_MOTIONS = {
+    "llm": {
+        "llm_affection": {"affection": +0.01},
+        "llm_tension": {"tension": +0.01}
+    },
+
+    "hand": {
+        "Closed_Fist": {
+            "REJECT": {}
+        },
+
+        "Open_Palm": {
+            "REJECT": {"base": 0, "affection": -1, "tension": +0.2, "energy": -1, "fullness": -1},
+            "SALUT": {"base": 1, "affection": +1, "tension": -0.2, "energy": +1, "fullness": +1},
+            "JUMP": {"base": 1, "affection": +1, "tension": -0.2, "energy": +1, "fullness": +1},
+        },
+
+        "Pointing_Up": {
+            "REJECT": {"base": 0.1, "affection": -1, "tension": +0.2, "energy": -1, "fullness": -1},
+            "JUMP": {"base": 1, "affection": +1, "tension": -0.2, "energy": +1, "fullness": +1}
+        },
+
+        "Thumb_Down": {
+            "REJECT": {}
+        },
+
+        "Thumb_Up": {
+            "REJECT": {"base": 0, "affection": -1, "tension": +0.2, "energy": -1, "fullness": -1},
+            "JUMP": {"base": 1, "affection": +1, "tension": -0.2, "energy": +1, "fullness": +1},
+            "SALUT": {"base": 1, "affection": +1, "tension": -0.2, "energy": +1, "fullness": +1}
+        },
+
+        "Victory": {
+            "REJECT": {"base": 0, "affection": -1, "tension": +0.2, "energy": -1, "fullness": -1},
+            "JUMP": {"base": 1, "affection": +1, "tension": -0.2, "energy": +1, "fullness": +1},
+            "SALUT": {"base": 1, "affection": +1, "tension": -0.2, "energy": +1, "fullness": +1}
+        },
+
+        "ILoveYou": {
+            "JUMP": {"base": 1, "affection": +1, "tension": -0.2, "energy": +1, "fullness": +1},
+            "SALUT": {"base": 1, "affection": +1, "tension": -0.2, "energy": +1, "fullness": +1}
+        },
+    },
+
+    "etc": {
+
+        "REJECT": {
+            "non": {},
+            "SCRATCH": {},
+            "lieDownStart": {},
+            "MEURS": {}
+        },
+
+        "JUMP": {
+            "jumpV1": {},
+            "jumpV2": {},
+            "jumpV3": {},
+            "fly": {"energy": +0.5}
+        },
+
+        "SALUT": {
+            "greet": {},
+            "bow": {"energy": -0.5}
+        },
+
+        "MEURS": {
+            "die": {},
+            "dieJump": {}
+        },
+
+        "SCRATCH": {
+            "scratchV1": {},
+            "scratchV2": {}
+        }
+    }
+}
+
+
 IDLE_MOTIONS = {
     "scratchV1": {"base": 0.5, "affection": 0, "tension": +1.5, "energy": -1.5, "fullness": 0},
     "scratchV2": {"base": 0.5, "affection": 0, "tension": +1.5, "energy": -1.5, "fullness": 0},
@@ -107,24 +185,51 @@ class Variable: #KOTOHAのステータスの設計図
             self.tension = add(self.tension, EFFECTS[kind][what].get("tension", 0)*times)
 
         else:
-            print(f"unknown EFFECTS: {what}, {kind}")
+            print(f"(variable) unknown EFFECTS: {what}, {kind}")
 
-    def random_motion(self):
-        probability_motions = {}
+    def random_idle_motion(self):
+        tmp_dict = {}
         now = {"affection": self.affection, "tension": self.tension, "energy": self.energy, "fullness": self.fullness}
         for mot, pro in IDLE_MOTIONS.items():
             tmp = 0
             for v in variables_list:
                 tmp += pro.get(v, 0) * (now.get(v, 0) - 0.5)
-            probability_motions[mot] = max(0.3, pro.get("base", 0.5) + tmp)
+            tmp_dict[mot] = max(0.3, pro.get("base", 0.5) + tmp)
 
-        keys = list(probability_motions.keys())
-        values = list(probability_motions.values())
+        keys = list(tmp_dict.keys())
+        values = list(tmp_dict.values())
 
         move_bool = random.random() < probability
         if move_bool is False:
             return None
         else:
             motion = random.choices(keys, values)[0]
-            print(motion, probability_motions.get(motion, 0))
+            print(f'(variable) IDLE: {motion}, {tmp_dict.get(motion, 0)}')
             return motion
+
+
+    def random_command_motion(self, kind, what):
+        if kind in COMMAND_MOTIONS and what in COMMAND_MOTIONS[kind]:
+            tmp_dict = {}
+            now = {"affection": self.affection, "tension": self.tension, "energy": self.energy, "fullness": self.fullness}
+            for mot, pro in COMMAND_MOTIONS[kind][what].items():
+                tmp = 0
+                for v in variables_list:
+                    tmp += pro.get(v, 0) * (now.get(v, 0) - 0.5)
+
+                tmp_dict[mot] = max(0, pro.get("base", 0.5) + tmp)
+
+            keys = list(tmp_dict.keys())
+            values = list(tmp_dict.values())
+
+            motion = random.choices(keys, values)[0]
+
+            if motion.isupper():
+                motion = self.random_command_motion("etc", motion)
+
+            print(f'(variable) COMMAND: {motion}, {tmp_dict.get(motion, 0)}')
+            return motion
+
+
+        else:
+            print(f"(variable) unknown EFFECTS: {what}, {kind}")
