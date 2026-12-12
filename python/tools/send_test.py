@@ -8,7 +8,7 @@ sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 while True:
     name = input("move > ")
 
-    message = {"type": "play", "action": name}
+    message = {"type": "play", "motion": name}
     data = json.dumps(message).encode("utf-8")
     sock.sendto(data, UNITY_ADDRESS)
 

@@ -4,9 +4,9 @@ using System.Text;
 using UnityEngine;
 
 // Python（brain）から UDP で届く命令を受け取って、ActionPlayer に頼む係。
-// Python の unity_link.py の「受け取る側」。命令の形は shared/protocol.md のとおり。
+// Python の unity_link.py の「受け取る側」。命令の形は CLAUDE.md の表のとおり。
 //
-//   {"type": "play", "action": "greet"}                     → 動きを再生する
+//   {"type": "play", "motion": "greet"}                   → 動きを再生する
 //   {"type": "bool", "name": "sleeping", "value": true}     → スイッチを ON / OFF する
 public class CommandReceiver : MonoBehaviour
 {
@@ -16,7 +16,7 @@ public class CommandReceiver : MonoBehaviour
     private class Command
     {
         public string type;    // 命令の種類（"play" / "bool"）
-        public string action;  // play のとき：動きの名前
+        public string motion;  // play のとき：動きの名前（Python の unity_link.py の "motion" とそろえる）
         public string name;    // bool のとき：スイッチの名前
         public bool value;     // bool のとき：ON(true) / OFF(false)
     }
@@ -78,7 +78,7 @@ public class CommandReceiver : MonoBehaviour
         }
         else if (cmd.type == "play")
         {
-            player.Play(cmd.action);
+            player.Play(cmd.motion);
         }
         else if (cmd.type == "bool")
         {

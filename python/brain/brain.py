@@ -16,6 +16,7 @@ unity.play("greet")
 state = v.state
 visitors = 0
 faces = 0
+random_was = 0
 
 
 def find_word(text):
@@ -28,8 +29,16 @@ def find_word(text):
 
 while True:
     v.update(0.1)
+    random_now = time.time()
+    awake_bool = (v.state == "awake")
 
-    awake_bool = (v.state != "sleeping")
+    #random
+    if awake_bool and random_now - random_was > 10 and random_now - unity.last_play > 5:
+        motion = v.random_motion() #10秒に1回くじ引き
+        if motion is not None:
+            unity.play(motion)
+            print(f'(brain) IDLE: {motion}')
+        random_was = random_now
 
     for event in receiver.poll():
 

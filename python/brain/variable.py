@@ -1,3 +1,5 @@
+import random
+
 EFFECTS = {
     "llm": {
         "llm_affection": {"affection": +0.01},
@@ -33,9 +35,31 @@ EFFECTS = {
     },
 }
 
+IDLE_MOTIONS = {
+    "scratchV1": {"base": 0.5, "affection": 0, "tension": +1.5, "energy": -1.5, "fullness": 0},
+    "scratchV2": {"base": 0.5, "affection": 0, "tension": +1.5, "energy": -1.5, "fullness": 0},
+    "greet": {"base": 0.5, "affection": +1.5, "tension": -1.2, "energy": 0, "fullness": 0},
+    "jumpV1": {"base": 0.5, "affection": 0, "tension": 0, "energy": +1.5, "fullness": +1.5},
+    "jumpV2": {"base": 0.5, "affection": 0, "tension": 0, "energy": +1.5, "fullness": +1.5},
+    "jumpV3": {"base": 0.5, "affection": 0, "tension": 0, "energy": +1.5, "fullness": +1.5},
+    "sitV1": {"base": 0.5, "affection": 0, "tension": 0, "energy": -1.5, "fullness": -1.5},
+    "sitV2": {"base": 0.5, "affection": 0, "tension": 0, "energy": -1.5, "fullness": -1.5},
+    "sitV3": {"base": 0.5, "affection": 0, "tension": 0, "energy": -1.5, "fullness": -1.5},
+    "lieDownStart": {"base": 0.5, "affection": 0, "tension": 0, "energy": -1.5, "fullness": -3},
+    "fly": {"base": 0.5, "affection": 0, "tension": 0, "energy": +2, "fullness": +2},
+}
+
+variables_list = [
+    "affection",
+    "tension",
+    "energy",
+    "fullness"
+]
+
 fullness_times = 0.001
 energy_times = 0.001
 waking_times = 0.2
+probability = 0.5
 
 def add(value, amount):
     value += amount
@@ -84,3 +108,23 @@ class Variable: #KOTOHAのステータスの設計図
 
         else:
             print(f"unknown EFFECTS: {what}, {kind}")
+
+    def random_motion(self):
+        probability_motions = {}
+        now = {"affection": self.affection, "tension": self.tension, "energy": self.energy, "fullness": self.fullness}
+        for mot, pro in IDLE_MOTIONS.items():
+            tmp = 0
+            for v in variables_list:
+                tmp += pro.get(v, 0) * (now.get(v, 0) - 0.5)
+            probability_motions[mot] = max(0.3, pro.get("base", 0.5) + tmp)
+
+        keys = list(probability_motions.keys())
+        values = list(probability_motions.values())
+
+        move_bool = random.random() < probability
+        if move_bool is False:
+            return None
+        else:
+            motion = random.choices(keys, values)[0]
+            print(motion, probability_motions.get(motion, 0))
+            return motion
