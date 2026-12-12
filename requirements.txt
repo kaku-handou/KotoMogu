@@ -1,0 +1,59 @@
+﻿# =============================================================
+#  KotoMogu（コトハ）で使う Python の部品の「買い物リスト」
+#  python/.venv の中身（2026-12-12 時点）から作りました。
+# =============================================================
+#
+# ■ 使い方（新しい PC で）
+#   0. Python 3.11 を入れる（3.12 以降・3.10 以前は不可。mediapipe 0.10.21 が 3.11 で確かめ済み）
+#   1. python フォルダで仮想環境を作る
+#        cd python
+#        py -3.11 -m venv .venv
+#        .venv\Scripts\activate
+#   2. このリストをまとめて入れる（KotoMogu フォルダにある requirements.txt を指す）
+#        python -m pip install --upgrade pip
+#        pip install -r ..\requirements.txt
+#   3. Leap Motion を使う PC だけ、いちばん下の「Leap」の手順もやる
+#
+# ■ 版の番号（==）について
+#   いま動いている版にそろえてあります。勝手に新しくすると動かなくなることがあるので、
+#   変えるときはみんなで確かめてからにしてください。
+#   とくに mediapipe と opencv は FaceCamera/.venv と同じ版にそろえています。
+
+
+# ---------- 目（カメラ・手・顔）----------
+mediapipe==0.10.21                  # 手の形・顔の表情を読む（Google）
+opencv-contrib-python==4.11.0.86    # カメラの映像を読む・画面に表示する
+numpy==1.26.4                       # 数の計算（mediapipe 0.10.21 は numpy 2 だと動かない）
+protobuf==4.25.9                    # mediapipe が中で使う部品
+pygrabber==0.2                      # カメラを「名前」で探す（camera.py の find_port）
+
+# ---------- 声・ことば ----------
+openai==3.66.0                      # LLM でことばを採点する（brain/llm.py）
+                                    # ※ 動かすには環境変数 OPENAI_API_KEY が必要（このファイルには書かない）
+
+# ---------- マウス操作（Leap でモニターを動かす実験用）----------
+PyAutoGUI==0.9.54                   # マウスを動かす・クリックする（leap_sensor.py）
+
+# ---------- Leap Motion 用の部品を組み立てるのに必要なもの ----------
+cffi==2.1.1                         # C 言語の部品を Python から呼ぶ
+build==1.6.1                        # 部品を組み立てる道具
+
+
+# =============================================================
+#  Leap（pip だけでは入らないもの。Leap を使う PC だけ）
+# =============================================================
+# leap / leapc-cffi は、ネットのお店（PyPI）には置いていません。
+# その PC で「組み立て（ビルド）」して入れます。
+#
+#  1. Steam で「Ultraleap Gemini」（5.20）を入れる
+#  2. Visual Studio Installer で
+#       「C++ によるデスクトップ開発」と「Windows 11 SDK」を入れる
+#  3. ユーザー環境変数 LEAPSDK_INSTALL_LOCATION を設定する
+#       C:\Program Files (x86)\Steam\steamapps\common\Ultraleap Gemini\LeapSDK
+#  4. 公式の部品をダウンロードする（KotoMogu の外に置く）
+#       git clone https://github.com/ultraleap/leapc-python-bindings.git
+#  5. .venv を有効にした状態で、leapc-python-bindings フォルダで
+#       python -m build leapc-cffi
+#       pip install leapc-cffi\dist\leapc_cffi-0.0.1.tar.gz
+#       pip install -e leapc-python-api
+#  6. 確かめ：python -c "import leap"  でエラーが出なければ OK
