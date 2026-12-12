@@ -8,7 +8,7 @@ from mediapipe.tasks import python as mp_python
 from mediapipe.tasks.python import vision
 from perception.camera import find_port
 
-use_camera = "HP"
+use_camera = "hd webcam"
 
 class HandDetector:
     def __init__(self, model_path):

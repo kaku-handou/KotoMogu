@@ -39,7 +39,7 @@ unity間でplay/cryを送信、finishedを受信
 0. ver3.11が入っているか確認
 1. pythonフォルダでcmd
 2. python -m venv .venv 仮想環境を作る
-3. .venv\Scripts\activate.bat 有効化
+3. .venv\Scripts\activate 有効化
 
 ## ライブラリインストール
 python -m pip install --upgrade pip
