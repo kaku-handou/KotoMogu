@@ -85,6 +85,13 @@ perception/leap_sensor.py（Leap、モニター操作用・作りかけ）
 - 公式の形：Closed_Fist / Open_Palm / Pointing_Up / Thumb_Up / Thumb_Down / Victory / ILoveYou。ピストルはないので、写真を撮って Model Maker（Google Colab）で学習させる予定。複数人のくせを入れるため 3〜5人に撮ってもらう、`none` に紛らわしい形を入れる。
 - brain：receiver.py で `Hand` 型にし、brain.py で `v.apply("hand", event.gesture)` → variable.py の `EFFECTS["hand"]` で 3軸が変わる。ここまで動作確認済み。
 
+## 声（2026-12-15〜）
+- `VoiceServer/`（他の人が作った）は**録音しない**。WAV を HTTP 8765 で受けて `/vad`（声か判定・無料）と `/transcribe`（OpenAI で文字に）をするだけ。中身は触らない。専用の `VoiceServer/.venv`（MSI PC は準備済み）。
+  - 起動：`VoiceServer` フォルダで `$env:PYTHONUTF8=1; .venv\Scripts\python.exe server.py --no-dialogue`（`--no-dialogue` を付けないと dialogue.py が 5005 に `chirp` を直接送り、brain を通らない）
+- `perception/voice.py`（Claude が書いた。koki の依頼）：マイクを 0.3秒ずつ `/vad` に聞き、声が 2回続いたら録音開始、0.9秒黙ったら `/transcribe` → `{"type":"speech","text","lang"}` を 5007 と 5008 に同じものを送る。`test.wav` を流す通し確認で 5007・5008 に届くのを確認済み。
+- 起動順：VoiceServer → `python -m brain.llm` → `python -m brain.brain` → `python -m perception.voice`
+- 未対応：コトハ自身の鳴き声をマイクが拾う（鳴いている間は止める仕組みが要るかも）。会場の騒がしさでの調整（`START_CHUNKS`・`SILENCE_SECONDS`）。
+
 ## サブモニター（monitor/index.html）
 - Claude がデザインした（本人が任せた）。縦 9:16・黒背景。上 68% が 3D グラフ、下が日記（`--graph-h` で割合を変えられる）。
 - グラフは原点 0.5 の十字（プラス側は明るく矢印、マイナス側は暗め）、枠なし、中心の水平面に同心円。マウスで 360° 回せる（`dragYaw` / `dragPitch`）。`CAMERA`（近さ）と `ZOOM`（大きさ）で調整。

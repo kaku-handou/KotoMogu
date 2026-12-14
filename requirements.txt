@@ -30,6 +30,7 @@ pygrabber==0.2                      # カメラを「名前」で探す（camera
 # ---------- 声・ことば ----------
 openai==3.66.0                      # LLM でことばを採点する（brain/llm.py）
                                     # ※ 動かすには環境変数 OPENAI_API_KEY が必要（このファイルには書かない）
+sounddevice==0.5.6                  # マイクの音を録る（perception/voice.py）
 
 # ---------- マウス操作（Leap でモニターを動かす実験用）----------
 PyAutoGUI==0.9.54                   # マウスを動かす・クリックする（leap_sensor.py）

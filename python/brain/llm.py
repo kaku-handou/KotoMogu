@@ -24,7 +24,7 @@ def max_number(num, emotion):
 def send(llm_json):
     sock.sendto(llm_json, ("127.0.0.1", 5007))
     print(message.get("text", ""))
-    print(score(message.get("text", "")))
+    print(llm_json.decode("utf-8"))
 
 def score(text):
     output = client.responses.create(
@@ -54,8 +54,7 @@ if __name__ == "__main__":
 
         #① score の結果を4つの変数で受け取る
         affection, tension, confidence, reply = score(message.get("text", ""))
-        
         #② brain 向けの辞書を作る
-        llm_json = json.dumps({"type": "llm", "affection": affection, "tension": tension, "confidence": confidence, "reply": reply}).encode("utf-8")
+        llm_json = json.dumps({"type": "llm", "affection": affection, "tension": tension, "confidence": confidence, "reply": reply}, ensure_ascii=False).encode("utf-8")
         #③ 辞書 → 文字 → バイト にして、5007番に送る
         send(llm_json)
