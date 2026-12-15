@@ -81,6 +81,8 @@ while True:
             confidence = event.llm_confidence
             v.apply("llm", "llm_affection", event.llm_affection*confidence)
             v.apply("llm", "llm_tension", event.llm_tension*confidence)
+            if event.llm_reply: #返事を日記に書く
+                v.write_diary(event.llm_reply)
 
         #Hand
         if isinstance(event, Hand):

@@ -19,7 +19,8 @@ class Handler(SimpleHTTPRequestHandler):
                 "fullness": kotoha.fullness,
                 "state": kotoha.state,
                 "sleep_time": kotoha.sleep_time,
-                "time": kotoha.time}
+                "time": kotoha.time,
+                "diary": kotoha.diary}
             
             body = json.dumps(data)
             self.wfile.write(body.encode("utf-8"))

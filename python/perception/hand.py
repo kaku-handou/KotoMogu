@@ -71,6 +71,9 @@ if __name__ == "__main__":
     detector = HandDetector("models/gesture_recognizer.task")
     sender = Send()
 
+    cv2.namedWindow("hand", cv2.WINDOW_NORMAL) #マウスで大きさを変えられる窓にする
+    cv2.resizeWindow("hand", 960, 540) #最初の大きさ
+
     while True:
         now = time.monotonic() #画像を読み込むたびその時刻を入れる
         status_dict = {

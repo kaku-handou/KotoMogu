@@ -1,4 +1,5 @@
 import random
+import time
 
 EFFECTS = {
     "llm": {
@@ -156,6 +157,7 @@ class Variable: #KOTOHAのステータスの設計図
         self.state = "awake"
         self.sleep_time = 0.0
         self.time = 0.0
+        self.diary = [] #コトハの日記。{"time": "14:02", "text": "..."} が新しい順に並ぶ
 
     def update(self, dt):
         self.time += dt
@@ -178,6 +180,10 @@ class Variable: #KOTOHAのステータスの設計図
                 self.energy = 1.0
                 self.sleep_time = 0.0
                 self.state = "awake"
+
+    def write_diary(self, text):
+        page = {"time": time.strftime("%H:%M"), "text": text}
+        self.diary = ([page] + self.diary)[:6] #いちばん上に足して、新しい6件だけ残す
 
     def apply(self, kind, what, times=1):
         if kind in EFFECTS and what in EFFECTS[kind]:
