@@ -10,6 +10,15 @@ public class ActionPlayer : MonoBehaviour
     // 動きを切り替えるときに、何秒かけてなめらかにつなぐか
     [SerializeField] private float fadeSeconds = 0.25f;
 
+    // 何もしていないときの動き。ここに戻ってきたら「終わった」とみなす
+    private static readonly int IdleHash = Animator.StringToHash("idle");
+
+    // 動きが終わって idle に戻ったときに知らせる。渡すのは、最後に頼まれた動きの名前
+    public event System.Action<string> Finished;
+
+    private string playing;    // 今やっている動きの名前。ひまなときは null
+    private bool hasStarted;   // 頼まれた動きが、もう始まったか
+
     // 動きを再生する。actionName は Animator のステート名（"greet" など）
     public void Play(string actionName)
     {
@@ -24,6 +33,37 @@ public class ActionPlayer : MonoBehaviour
         }
 
         animator.CrossFadeInFixedTime(hash, fadeSeconds);
+
+        // 途中で別の動きを頼まれたら、新しいほうで上書きする（前の動きの「終わった」は知らせない）
+        playing = actionName;
+        hasStarted = hash == IdleHash;
+    }
+
+    // Animator が動いたあとに毎フレーム呼ばれる。idle に戻ったかを見張る
+    // sitV1 → sitting → sitEnd → idle のように続く動きも、最後に idle に戻ったときに1回だけ知らせる
+    private void LateUpdate()
+    {
+        if (playing == null) return;
+
+        // つなぎの途中（フェード中）は、まだ終わっていない
+        if (animator.IsInTransition(0))
+        {
+            hasStarted = true;
+            return;
+        }
+
+        if (animator.GetCurrentAnimatorStateInfo(0).shortNameHash != IdleHash)
+        {
+            hasStarted = true;
+            return;
+        }
+
+        // idle にいても、まだ始まっていないだけなら待つ
+        if (!hasStarted) return;
+
+        string finished = playing;
+        playing = null;
+        Finished?.Invoke(finished);
     }
 
     // Animator の Bool パラメーター（スイッチ）を ON / OFF する

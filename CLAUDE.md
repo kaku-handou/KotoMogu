@@ -1,6 +1,6 @@
 # KOTOHA（KotoMogu）— Claude 向けメモ
 
-最終更新：2026-12-13
+最終更新：2026-12-15
 
 ## 作品の概要
 - 「100年後のペット」コトハ。ペッパーズゴーストで表示する展示作品。展示は 2027年1月初旬（1日だけ）。
@@ -24,7 +24,7 @@ perception/leap_sensor.py（Leap、モニター操作用・作りかけ）
 | ポート | 向き | 中身 |
 |---|---|---|
 | 5005 | brain → Unity | `{"type":"play","motion":...}`、`{"type":"bool","name":...,"value":...}` |
-| 5006 | Unity → brain | `{"type":"finished",...}`（**予定。まだ Unity も brain も作っていない**） |
+| 5006 | Unity → brain | `{"type":"finished","motion":"greet"}`（Unity は送る。**brain の受け取りはまだ**） |
 | 5007 | センサー → brain | `face` / `face_pos` / `speech` / `llm` / `hand`（下の表） |
 | 5008 | → llm.py | STT のテキストを LLM で採点 |
 | 8000 | ブラウザ → server.py | `/state`（3軸・満腹度・状態） |
@@ -102,27 +102,46 @@ perception/leap_sensor.py（Leap、モニター操作用・作りかけ）
 方針：「この合図ならこの動き」と決め打ちせず、**性格（affection / tension / energy / fullness）でくじの重みを変えて選ぶ**。優先順位は **反応 ＞ ランダム行動**。
 - **重みの式**（variable.py）：`重み = base + Σ 係数 × (今の値 − 0.5)`。0.5 を「ふつう」とし、マイナスは `max(...)` で止める（マイナスの重みがあると `random.choices` がエラーを出さずにおかしな結果になる。実際に jump しか出なかった）。
 - **ステップ1・2 済み：ランダム行動**（`IDLE_MOTIONS`、`random_idle_motion()`）。brain が 10秒ごとにくじ（`probability` = 0.5）。重みの下限は 0.3（どの動きもまれに出る）。1万回試して、気分によって出る動きが変わることを確認済み。
-- **ステップ3 ほぼ済み：反応**（`COMMAND_MOTIONS`、`random_command_motion(kind, what)`）。**2段のくじ**（koki の案）：1段目で大文字の気持ち（`JUMP` / `SALUT` / `REJECT` …）を選び、`isupper()` なら `"etc"` の表から具体的な動き（jumpV1・greet・non…）を選ぶ。1万回試して、同じ Victory でも気分で「喜ぶ」と「いやがる」に分かれることを確認済み。
+- **ステップ3 済み：反応**（`COMMAND_MOTIONS`、`random_command_motion(kind, what)`）。**2段のくじ**（koki の案）：1段目で大文字の気持ち（`JUMP` / `SALUT` / `REJECT` …）を選び、`isupper()` なら `"etc"` の表から具体的な動き（jumpV1・greet・non…）を選ぶ。1万回試して、同じ Victory でも気分で「喜ぶ」と「いやがる」に分かれることを確認済み。
 - `unity_link.py`：`play` するたびに `self.last_play` に時刻を残す（覚えるだけ。判断は brain）。
 - brain.py の `judge_play(motion, now, command_bool)`：眠っていない・`None` でないときだけ play。ランダム行動（`False`）は最後の play から 10秒待つ、反応（`True`）は待たない。眠る `sleepV1` は `unity.play` を直接使う。
 
-**再開したらまずここ（brain.py がまだ動かない）：**
-1. `judge_play` を呼ぶ 4か所（45・54・71・89行目）が引数 2つのまま → 起動 10秒で `TypeError`。ランダム行動は `False`、反応は `True` を渡す。
-2. 70行目の `v.awake_bool` は `__init__` から消したので `AttributeError`。`judge_play` が眠りを確かめるので、この `if` ごと不要。
+（2026-12-15 確認：`judge_play` の引数と `awake_bool` の 2か所は koki が直し済み。）
 
 **そのあとの候補（決めるのは koki）：**
 - smile に反応しなくなった（`COMMAND_MOTIONS` に `"expression"` がない）。足すなら `"hand"` と同じ形。
-- `REJECT` の中に `MEURS`（die・dieJump）がある。Unity で die・lieDownStart のあと idle に戻るか確かめる（Animator に `dieToRise`・`lieDownV1/V2`・`sitting`・`sitEnd` がある）。
+- `REJECT` の中に `MEURS`（die・dieJump）がある。die・dieJump・lieDownStart のあと idle に戻ることは確認済み（2026-12-15）。いやがったときに死ぬ動きでよいかは koki が決める。
 - 反応は待ち時間なしなので、手を次々変えると動きが切り替わり続ける。気になれば反応用の短い待ち時間（1〜2秒）。
-- **ステップ4：Unity から `finished` を送る**（koki がやると決めた）。今の `CommandReceiver.cs` は 5005 を受けるだけ。Unity 側（動きが終わったら 5006 に送る）と brain 側（unity_link で受けて「今ひま」を覚える）の両方を作る。Unity 側は Claude が書いてよい。
+- **ステップ4：Unity から `finished` を送る**（koki がやると決めた）
+  - **Unity 側は済み**（2026-12-15、Claude）：`ActionPlayer.cs` が idle に戻ったことを見つけ、`CommandReceiver.cs` が 5006 に送る。プロジェクトのコピーで `ACTIONS` の動きを全部試し、1回ずつ届くのを確認（0.3〜7.5秒）。
+  - きまり：`sitV1 → sitting → sitEnd → idle` のような続く動きは最後に 1回だけ。途中で別の動きに変えたら、新しいほうの分だけ届く。眠っている間は届かず、起きて idle に戻ると `sleepV1` で届く。**Animator にない名前には何も届かない**。
+  - **brain 側はまだ（koki が書く）**：5006 を受けて「今ひま」を覚える。Windows では送る口と受ける口（socket）を分ける。届かないこともあるので、時間切れも用意する。
+
+## AI 動画を Unity の中で流す（2026-12-15〜）
+3D では作れない動きを、コトハの 4面の画像をまねて作った AI 動画で見せる。exe を動かしたまま、3D のコトハの上に動画を重ねて流す。
+
+**できたこと（koki が Unity で設定。Play で流れるのを koki が確認）：** `quadruple` シーンの中
+- 動画：`Assets/_Project/videos/eat1.mp4`（約 8MB）
+- `VideoPlayer`（空のオブジェクト＋Video Player）→ `Assets/_Project/Display/RT_Video`（1920×1080）→ `HoloCanvas` の中の `View_Video`（Raw Image、1920×1080）
+- 今は試すための設定：Play On Awake がオンで、起動するとすぐ流れる。終わっても最後の絵が残る。動画の音もそのまま出る設定。
+
+**最終的にしたいこと（koki の希望）：複数の動画を、プログラムから指示して流す。まだ作らない（koki が言うまで待つ）。** 以下は Claude の案：
+- VideoPlayer・RT_Video・View_Video は 1つずつのまま使い回し、動画だけ入れ替える。Unity に「名前 → 動画」の一覧を持つ。
+- brain からは今の `unity.play("名前")` のまま送る。Unity が、一覧にあれば動画、なければ 3D の動きを出す。これで `IDLE_MOTIONS` / `COMMAND_MOTIONS` のくじに動画の名前も混ぜられる。
+- 動画の準備ができてから表示し、終わったら隠して 3D に戻す。Play On Awake はオフにする。
+- 動画の途中で反応が来たときどうするかは未決定（案：見せ場なので最後まで流す）。brain が「動画中」と知る必要があるので、ステップ4 の `finished` と一緒に作るとよい。
+- Unity 側のスクリプトは Claude が書く。「いつ流すか」の brain 側は koki が書く。
+
+**動画を作るとき：** MP4（H.264）／解像度と比率を全部そろえる／背景は完全な黒（少しでも明るいとペッパーズゴーストで光って見える）／4面の位置と向きを今の `View_*` に合わせる／最初と最後のポーズを idle に近づける／短い英語の名前。GitHub は 1ファイル 100MB まで。
 
 ## 次にやること（候補）
-1. 上の「性格で動きを変える」の続き（brain.py の 2か所を直す → ステップ4）← 今ここ
+1. 上の「性格で動きを変える」のステップ4（brain 側）← 今ここ
 2. ピストルの学習（Model Maker）
 3. 動きのあるサイン：撃つ・なでる・まわれ
 4. Leap でグラフを回す：leap_sensor.py → 5007 に手のひらの位置 → brain が覚える → server.py に `/hand` → index.html が `dragYaw`/`dragPitch` を決める（index.html 側は Claude が書く約束）
 5. face.py に run_camera.py の機能を移す（顔を覚える機能は今は移さない）。手順案：5-1 4人・表情数値 → 5-2 一番近い顔 → 5-3 `expression()` → 5-4 0.5秒で送信 → 5-5 位置を 0.1秒ごとに送信
-6. 展示用：全部を 1回で起動するバッチ、2台の PC での分担（送り先 IP の変数化、receiver を `0.0.0.0` で受ける、ファイアウォール）
+6. 複数の AI 動画を brain から流す（上の「AI 動画」の章。ステップ4 と一緒がよい）
+7. 展示用：全部を 1回で起動するバッチ、2台の PC での分担（送り先 IP の変数化、receiver を `0.0.0.0` で受ける、ファイアウォール）
 
 ## 気をつけること
 - **Unity の `.meta` に注意**：`.fbx` が無い状態で Unity を開くと `.meta` が消され、置き直すと別の GUID になってプレハブとのつながりが切れる。fbx を置いてから開くか、消えた `.meta` は Git で戻す。

@@ -8,6 +8,9 @@ using UnityEngine;
 //
 //   {"type": "play", "motion": "greet"}                   → 動きを再生する
 //   {"type": "bool", "name": "sleeping", "value": true}     → スイッチを ON / OFF する
+//
+// 動きが終わって idle に戻ったら、Python に知らせる（ポート 5006）。
+//   {"type": "finished", "motion": "greet"}
 public class CommandReceiver : MonoBehaviour
 {
     // 届く JSON の形。Python の dataclass と同じで、欄の名前を JSON のキーとそろえる。
@@ -21,10 +24,23 @@ public class CommandReceiver : MonoBehaviour
         public bool value;     // bool のとき：ON(true) / OFF(false)
     }
 
+    // Python に送る「終わったよ」の形
+    [System.Serializable]
+    private class FinishedMessage
+    {
+        public string type = "finished";
+        public string motion;  // 終わった動きの名前
+    }
+
     [SerializeField] private ActionPlayer player;
     [SerializeField] private int port = 5005;
+    [SerializeField] private int finishedPort = 5006;
 
     private UdpClient client;
+
+    // 送る用は、受け取る用と分ける。
+    // Windows では、相手（brain）がいないときに送ると、同じ口の受け取りがエラーになるため
+    private UdpClient sender;
 
     // Unity が最初に1回だけ呼ぶ。ポートを開いて待ち始める
     private void Start()
@@ -41,6 +57,26 @@ public class CommandReceiver : MonoBehaviour
                 "CommandReceiver がシーンに複数あるか、別の Unity / アプリが同じポートを使っています。",
                 this);
             enabled = false;
+            return;
+        }
+
+        sender = new UdpClient(AddressFamily.InterNetwork);
+        player.Finished += SendFinished;
+    }
+
+    // 動きが終わったことを Python に知らせる
+    private void SendFinished(string motion)
+    {
+        string json = JsonUtility.ToJson(new FinishedMessage { motion = motion });
+        byte[] data = Encoding.UTF8.GetBytes(json);
+        try
+        {
+            sender.Send(data, data.Length, new IPEndPoint(IPAddress.Loopback, finishedPort));
+        }
+        catch (SocketException e)
+        {
+            // brain が動いていなくても、コトハは止まらない
+            Debug.LogWarning($"[CommandReceiver] finished を送れません: {e.Message}");
         }
     }
 
@@ -51,8 +87,8 @@ public class CommandReceiver : MonoBehaviour
 
         while (client.Available > 0)
         {
-            IPEndPoint sender = null;
-            byte[] data = client.Receive(ref sender);
+            IPEndPoint from = null;
+            byte[] data = client.Receive(ref from);
             string json = Encoding.UTF8.GetString(data);
             Handle(json);
         }
@@ -94,6 +130,8 @@ public class CommandReceiver : MonoBehaviour
     // オブジェクトが消えるとき（Play を止めたときなど）にポートを閉じる
     private void OnDestroy()
     {
+        if (player != null) player.Finished -= SendFinished;
         client?.Close();
+        sender?.Close();
     }
 }
