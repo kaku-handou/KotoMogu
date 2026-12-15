@@ -22,12 +22,14 @@ unity間でplay/cryを送信、finishedを受信
 2. Unity Hub で unity/Kotomogu フォルダを追加して開く
 3. Assets/Scenes/SampleScene をダブルクリックして開く
 
-## カメラ起動方法
-1. KotoMogu/FaceCameraに移動
-- .\02_Start_Camera.bat 2 内蔵カメラの場合
-- .\02_Start_Camera.bat 3 msmf CamoIphoneカメラの場合
-- うまくいかない場合は数字を変えて試してみる
-- leapmotionがカメラポート0,1を使っているため
+## 起動方法
+pythonフォルダで、PowerShellの窓を4つ開いて、上から順に動かす（pythonは .venv\Scripts\python.exe）
+1. python -m brain.llm
+2. python -m brain.brain
+3. python -m perception.eyes　（顔と手。iPhoneのカメラを使うときは先にCamo Studioを起動しておく）
+4. python -m perception.voice　（声）
+- サブモニター：brainの起動後に http://localhost:8000/monitor/
+- カメラが見えているか確かめる：python -m perception.camera
 
 ## unity 非アクティブ時の一時停止設定の解除
 1. 上のメニューの Edit → Project Settings を開きます。
@@ -43,12 +45,7 @@ unity間でplay/cryを送信、finishedを受信
 
 ## ライブラリインストール
 python -m pip install --upgrade pip
-pip install mediapipe opencv-python
-
-## python実行方法
-python tools\send_test.py
-python -m perception.face
-python -m perception.hand
+pip install -r ..\requirements.txt
 
 # 進捗管理
 
@@ -63,8 +60,8 @@ python -m perception.hand
 ## face
 - [x] 顔の距離を測る
 - [x] 表情がわかる
-- [x] 顔を記憶する機能
-- [ ] ファイルをperception/face.pyに移す
+- 顔を記憶する機能は使わないことにした
+- [x] ファイルをperception/face.pyに移す
 
 ## hand
 - [x] steamからultraleap geminiをインストール

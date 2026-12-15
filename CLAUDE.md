@@ -14,9 +14,9 @@
 各センサーは別プロセスで動き、UDP で brain に送る（brain からは呼ばない）。
 
 ```
-perception/hand.py（カメラ＋MediaPipe）─┐
-FaceCamera/run_camera.py（顔）       ─┼─ UDP 5007 ─▶ brain.brain ─ UDP 5005 ─▶ Unity
-声（VoiceServer）→ llm.py（5008）    ─┘                 │
+目 perception/eyes.py（カメラ1台 → 顔と手）─┬─ UDP 5007 ─▶ brain.brain ─ UDP 5005 ─▶ Unity
+耳 perception/voice.py（マイク → 文字）   ─┤                 │
+　　└─ 5008 ─▶ brain.llm（採点・返事） ──┘                 │
                                                        └─ http://localhost:8000 ─▶ monitor/index.html
 perception/leap_sensor.py（Leap、モニター操作用・作りかけ）
 ```
@@ -41,29 +41,29 @@ perception/leap_sensor.py（Leap、モニター操作用・作りかけ）
 
 ## フォルダ
 - `python/brain/` … brain.py（メインループ 0.1秒）、variable.py（3軸と `EFFECTS`・`IDLE_MOTIONS`・`COMMAND_MOTIONS` 表）、receiver.py（5007 受信 → events の型）、events.py、unity_link.py、llm.py、memory.py
-- `python/perception/` … camera.py（`find_port(名前)` でカメラを名前から選ぶ）、hand.py（Gesture Recognizer）、face.py（まだ点を出すだけ）、leap_sensor.py（Leap）
+- `python/perception/` … **感覚は全部ここ**。eyes.py（目：カメラを1回だけ開いて、同じ映像を顔と手に渡す）、camera.py（カメラを名前で探す・つなぎ直す）、face.py（表情・位置）、hand.py（手の形）、voice.py（耳：マイク → 文字）、link.py（送り先の住所・「0.5秒続いたら1回だけ送る」係）、leap_sensor.py（Leap）
 - `python/monitor/` … server.py（brain の中で起動）、index.html（サブモニター）
 - `python/models/` … hand_landmarker.task、face_landmarker.task、gesture_recognizer.task
-- `FaceCamera/` … 顔の読み取り（run_camera.py、visitor_memory.py）。専用の `FaceCamera/.venv` で動く
 - `unity/Kotomogu/` … Unity プロジェクト（`.fbx` は Git に入れず各 PC に手で置く）
-- `LeapBridge_Ready/` … 旧 Leap ブリッジ（Orion 用）。**もう使わない**
 
 ## 動かし方
 - Python は `python/.venv`（Python 3.11）に統一。`python` フォルダで `-m` を付けて起動する
-  - `python -m brain.brain`
-  - `python -m perception.hand`
-  - `python -m perception.leap_sensor`
-- 顔：`FaceCamera` フォルダで `.\02_Start_Camera.bat <番号>`（番号は Leap の接続状態で変わる）
+  1. `python -m brain.llm`
+  2. `python -m brain.brain`
+  3. `python -m perception.eyes`（iPhone を使うときは、先に Camo Studio を起動しておく）
+  4. `python -m perception.voice`
+  - `python -m perception.leap_sensor`（モニター操作用・作りかけ）
+  - `python -m perception.camera` … 見えているカメラの名前と映像を確かめる
 - サブモニター：brain 起動後に http://localhost:8000/monitor/ （`/monitor/` がないとフォルダの一覧が出る）。`?demo` を付けると brain なしでにせの値で動く
 - `.claude/launch.json` … プレビュー用の静的サーバー（monitor-preview、ポート 8123）
 
-`python/.venv` の主な部品：mediapipe 0.10.21、opencv-contrib-python 4.11.0.86（FaceCamera と同じ版）、pygrabber、pyautogui、cffi、leap（下記）、openai。
+`python/.venv` の主な部品：mediapipe 0.10.21、opencv-contrib-python 4.11.0.86、webrtcvad、sounddevice、pyautogui、cffi、leap（下記）、openai。
 
 ### PC が 2台ある（2026-12-12〜）
 - 前の開発 PC（ユーザー `nitro`）と、借りている PC（`MSI`、ユーザー `okanami`、プロジェクトは `C:\KotoMogu`）。**借り物なのであまりいじらない**。返すときは Python 3.11 のアンインストールと環境変数（`OPENAI_API_KEY` など）の削除を忘れずに。
 - `.venv` は Git に入れない（中に PC の住所が書かれるので持ち運べない）。かわりに **`requirements.txt`（KotoMogu 直下）** から作る：`py -3.11 -m venv .venv` → `pip install -r ..\requirements.txt`。Leap の `leap` 部品だけは各 PC でビルドが要る（手順は requirements.txt の下）。
-- MSI PC の状態：Python 3.11.9（winget）と `python/.venv` は準備済み・mediapipe 等の読み込み確認済み。`python` コマンドは Store の仮のものなので **`py -3.11`** を使う。まだ無いもの：`OPENAI_API_KEY`、`FaceCamera/.venv`、Leap（Gemini はダウンロードのみ・SDK なし）。
-- MSI PC のカメラ名は **`HD Webcam`**。hand.py / camera.py の `use_camera = "HP"` のままでは見つからない（PC ごとに切り替える方法は未定）。
+- MSI PC の状態：Python 3.11.9（winget）と `python/.venv` は準備済み・mediapipe 等の読み込み確認済み。`python` コマンドは Store の仮のものなので **`py -3.11`** を使う。`OPENAI_API_KEY` と Camo Studio も入っている。まだ無いもの：Leap（Gemini はダウンロードのみ・SDK なし）。
+- カメラは camera.py の `CAMERAS`（`Camo` → `HD Webcam` → `HP`）を上から探し、見つかったものを使う。PC ごとに書き換えなくてよい。MSI PC の内蔵カメラは `HD Webcam`。
 - 新しい PC で Unity を初めて開くと空のシーン（Untitled）になる。`Assets/Scenes/quadruple.unity` をダブルクリックで開く（キャラやカメラが消えたように見えるだけ）。
 - Unity のビルド：File → Build Profiles → Windows → Build。exe は `Kotomogu_Data` などとフォルダごとで動く。終了は `Alt+F4`（Esc で閉じる仕組みはない）。ビルド先を Git に入れないよう `.gitignore` に `Builds/` を足すかは未決定。
 - うっかり **Unity Cloud Build パッケージ（`com.unity.services.cloud-build`）が入って、コミットされている**。使わないので Package Manager から Remove してよい。
@@ -79,6 +79,13 @@ perception/leap_sensor.py（Leap、モニター操作用・作りかけ）
 - Leap 1 の分かったこと：指先の点や `is_extended` は指が重なると当てにならない。`pinch_strength` はつまんだまま動かすと落ちるのでクリック・ドラッグには使えなかった。信用できるのは手のひら全体の位置・速さ。
 - **今の方針：Leap はモニター操作専用。** つまみはやめ、TouchFree の Air Push（手を画面へ押し出す）の考え方で作る案。TouchFree 本体は入手不可・2023年に更新停止。
 
+## 目（2026-12-15 に統合、Claude）
+- **本番のカメラは iPhone（Camo）1台**。作品の正面に置き、顔と手の両方を写す。Camo Studio が起動していないと見つからず、内蔵カメラになる（起動時に `(camera) 「…」を使います` と出るので、必ず確かめる）。
+- 一度使い始めたカメラは途中で変えない。映像が止まったら 2秒ごとに同じカメラへつなぎ直す（Camo Studio を落として起動し直し、自動で戻るのを確認済み）。
+- 全部のカメラを MSMF で開く。カメラの一覧も MSMF と同じもの（Media Foundation）を読む。DirectShow の一覧だと番号がずれるおそれがあり、Camo は開くのに 10秒かかった。
+- 顔と手は同時に動かす（顔 1人 約20ms、4人 約43ms。手は写っていない写真で測った）。AI に渡す大きさは、顔 640、手 1280。
+- 顔：4人まで探し、`NEAR_SIZE`（0.07）より大きい顔を「近くにいる人」とする。**本番のカメラの位置が決まったら調整する**。顔を覚える機能はなくした（koki が決めた）。
+
 ## 手のジェスチャー（コトハ用）
 - **カメラ＋MediaPipe Gesture Recognizer** に決定（Leap より指の形の精度が高い）。
 - hand.py：最大 4本探し、**一番大きく写った手（手首0〜中指付け根9の長さ）だけ**を使う。同じ形が 0.5秒続いたら 1回だけ `{"type":"hand","gesture":...}` を送る。`""` と `"None"` は送らない。
@@ -86,10 +93,10 @@ perception/leap_sensor.py（Leap、モニター操作用・作りかけ）
 - brain：receiver.py で `Hand` 型にし、brain.py で `v.apply("hand", event.gesture)` → variable.py の `EFFECTS["hand"]` で 3軸が変わる。ここまで動作確認済み。
 
 ## 声（2026-12-15〜）
-- `VoiceServer/` は**録音しない**。WAV を HTTP 8765 で受けて `/vad`（声か判定・無料）と `/transcribe`（OpenAI で文字に）をするだけ。専用の `VoiceServer/.venv`（MSI PC は準備済み）。
-  - 起動：`VoiceServer` フォルダで `$env:PYTHONUTF8=1; .venv\Scripts\python.exe server.py --no-dialogue`（`--no-dialogue` を付けないと dialogue.py が 5005 に `chirp` を直接送り、brain を通らない）
-- `perception/voice.py`（Claude が書いた。koki の依頼）：マイクを 0.3秒ずつ `/vad` に聞き、声が 2回続いたら録音開始、0.9秒黙ったら `/transcribe` → `{"type":"speech","text","lang"}` を 5007 と 5008 に同じものを送る。`test.wav` を流す通し確認で 5007・5008 に届くのを確認済み。
-- 起動順：VoiceServer → `python -m brain.llm` → `python -m brain.brain` → `python -m perception.voice`
+- `perception/voice.py` だけで全部やる（2026-12-15 に VoiceServer を取り込んで、サーバーはなくした）。マイクを 0.3秒ずつ「人の声？」と調べ（webrtcvad、PC の中・無料）、声が 2回続いたら録音開始、0.9秒黙ったら OpenAI の `gpt-transcribe` で文字にする（有料）→ `{"type":"speech","text","lang"}` を 5007 と 5008 に送る。
+- 文字にする AI には、`PROMPT` と `KEYWORDS` でペットの名前「コトハ」を伝えている。
+- 前の VoiceServer と声の判定が同じこと（3000回）、`test.wav` を流して 5007・5008 に届くことを確認済み。
+- ことば → 動きは events.py の `KEYWORDS`（日・英・仏・中・トルコ語）。上から順に探すので、あいさつの `bow` は一番下。
 - 未対応：コトハ自身の鳴き声をマイクが拾う（鳴いている間は止める仕組みが要るかも）。会場の騒がしさでの調整（`START_CHUNKS`・`SILENCE_SECONDS`）。
 
 ## サブモニター（monitor/index.html）
@@ -139,13 +146,13 @@ perception/leap_sensor.py（Leap、モニター操作用・作りかけ）
 2. ピストルの学習（Model Maker）
 3. 動きのあるサイン：撃つ・なでる・まわれ
 4. Leap でグラフを回す：leap_sensor.py → 5007 に手のひらの位置 → brain が覚える → server.py に `/hand` → index.html が `dragYaw`/`dragPitch` を決める
-5. face.py に run_camera.py の機能を移す（顔を覚える機能は今は移さない）。手順案：5-1 4人・表情数値 → 5-2 一番近い顔 → 5-3 `expression()` → 5-4 0.5秒で送信 → 5-5 位置を 0.1秒ごとに送信
+5. 本番の位置で、カメラ（顔の近さ `NEAR_SIZE`・表情のしきい値）とマイクを調整する
 6. 複数の AI 動画を brain から流す（上の「AI 動画」の章。ステップ4 と一緒がよい）
 7. 展示用：全部を 1回で起動するバッチ、2台の PC での分担（送り先 IP の変数化、receiver を `0.0.0.0` で受ける、ファイアウォール）
 
 ## 気をつけること
 - **Unity の `.meta` に注意**：`.fbx` が無い状態で Unity を開くと `.meta` が消され、置き直すと別の GUID になってプレハブとのつながりが切れる。fbx を置いてから開くか、消えた `.meta` は Git で戻す。
-- **Leap 2台は Windows のカメラとしても数えられる。** Leap をつなぐと Web カメラの番号がずれる（Leap が 0・1番）。カメラは必ず `find_port("hp")` などの名前で選ぶ。Leap をカメラとして開くと Leap のトラッキングが止まる原因になっている疑いあり。
+- **Leap 2台は Windows のカメラとしても数えられる。** Leap をつなぐと Web カメラの番号がずれる（Leap が 0・1番）。camera.py は名前で選ぶので、番号がずれても大丈夫。Leap をカメラとして開くと Leap のトラッキングが止まる原因になっている疑いあり。
 - Leap のデータが止まる・0台になることがある。直し方：「サービス」→ UltraleapTracking を再起動（だめなら PC 再起動）。展示前に原因を調べ、自動でつなぎ直す仕組みを考えたい。
 - Steam の自動更新で Gemini が変わらないよう、展示前に更新を止める。
 - Unity を開いたまま PC を再起動すると Library が壊れる（「Rebuild」で直る。Library はキャッシュで Git に入っていない）。
@@ -155,7 +162,7 @@ perception/leap_sensor.py（Leap、モニター操作用・作りかけ）
 **役割：コードは全部 Claude が書く。** 前の「koki が自分で書いて、Claude はヒントを出す」やり方はやめた。
 - koki がやること：何を作るか・どう動くかを決める。それと、人の手が要る作業（Unity エディタでの設定、API キー、カメラやマイクの前での確認、写真や動画の用意など）。頼むときは、手順を 1つずつ具体的に書く。
 
-**KotoMogu フォルダの中は、全部 koki たちのもの。** `FaceCamera/`・`VoiceServer/`・`LeapBridge_Ready/`・`Assets/` も含めて、どのファイルも変えてよい。「他の人のコードだから触らない」とは考えない。変えるかどうかは、作品にとって良いかどうかで決める（書く前に相談するのは、どのファイルも同じ）。
+**KotoMogu フォルダの中は、全部 koki たちのもの。** どのファイルも変えてよい。「他の人のコードだから触らない」とは考えない。変えるかどうかは、作品にとって良いかどうかで決める（書く前に相談するのは、どのファイルも同じ）。
 
 **koki の指示をいつも疑う。** 言われたとおりに作る前に、毎回たしかめる。
 - その指示で、本当にやりたいことがかなうか。前に決めたこと・今のコード・展示の本番（1日だけ、暗くてにぎやかな会場、初めて来る人）と合わないところはないか。
