@@ -25,12 +25,12 @@ mediapipe==0.10.21                  # 手の形・顔の表情を読む（Google
 opencv-contrib-python==4.11.0.86    # カメラの映像を読む・画面に表示する
 numpy==1.26.4                       # 数の計算（mediapipe 0.10.21 は numpy 2 だと動かない）
 protobuf==4.25.9                    # mediapipe が中で使う部品
-pygrabber==0.2                      # カメラを「名前」で探す（camera.py の find_port）
 
 # ---------- 声・ことば ----------
 openai==3.66.0                      # LLM でことばを採点する（brain/llm.py）
                                     # ※ 動かすには環境変数 OPENAI_API_KEY が必要（このファイルには書かない）
 sounddevice==0.5.6                  # マイクの音を録る（perception/voice.py）
+webrtcvad-wheels==2.0.14.post1      # 人の声かどうかを見分ける（perception/voice.py）
 
 # ---------- マウス操作（Leap でモニターを動かす実験用）----------
 PyAutoGUI==0.9.54                   # マウスを動かす・クリックする（leap_sensor.py）
