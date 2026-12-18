@@ -5,7 +5,6 @@
 import time
 
 #秒数（会場で変えてよい）
-INVITE_AFTER = 30   #近くに人がいてこの秒数たったら、1回だけ誘う（同じ人には1回だけ）
 LISTEN_WAIT = 20    #聞く：この秒数話さなければ、やめる
 CONFIRM_WAIT = 30   #確かめる：この秒数何もしなければ、やめる
 GONE_WAIT = 5       #聞く・確かめるの間に、近くの人が見えなくなってこの秒数たったら、やめる
@@ -15,7 +14,6 @@ RETURN_SECONDS = 5  #戻る：その人の玉を「あなたのことば」と�
 GREET_AFTER = 1.2   #戻る：コトハが舞台にぽんと現れて（Unity の Departure、0.8秒）この秒数たったら、あいさつの動き
 GREET_MOTION = "greet"
 FLY_MOTION = "fly1"  #未来へ：羽ばたいて飛び立つ AI 動画（Unity の videos/fly1.mp4）。なければ、コトハが小さくなって消える
-LEAVE_SECONDS = 10  #近くの人がこの秒数いなかったら、次に来るのは別の人とみなす（また誘ってよい）
 HEARD_SECONDS = 10  #聞こえたことばを、モニターに何秒出すか
 HEARD_MAX = 5       #聞こえたことばを、いくつまで覚えるか
 
@@ -33,9 +31,7 @@ class Journey:
         self.sent = None        #いちばん最近送ったことば（memory.py の1行と同じ形）
         self.eating = None      #今流している食べる動画の名前
         self.heard = []         #聞こえたことば（新しい順）{"text", "lang", "at"}
-        self.near_since = None  #今の人が近くに来た時刻
         self.last_near = 0.0    #最後に近くに人が見えた時刻
-        self.invited = False    #今の人を、もう誘ったか（自分から始めたときも含む）
         self.greeted = False    #戻ったあいさつを、もうしたか
 
     def go(self, scene, now):
@@ -60,9 +56,6 @@ class Journey:
     def see(self, visitors, now): #顔の位置が届いた。visitors は近くにいる人の数
         if visitors <= 0:
             return
-        if self.near_since is None or now - self.last_near >= LEAVE_SECONDS:
-            self.near_since = now #新しい人が来た
-            self.invited = False
         self.last_near = now
 
     def note(self, text, lang, now): #聞こえたことばを覚える（モニターの「聞こえたよ」）
@@ -71,7 +64,6 @@ class Journey:
     def start(self, now, reason): #聞く場面を始める。ふだんのときだけ
         if self.scene != "normal":
             return False
-        self.invited = True
         self.draft = None
         print(f"(journey) 始める：{reason}")
         self.go("listen", now)
@@ -116,14 +108,9 @@ class Journey:
 
     #----- 時間で進む -----
 
-    def update(self, now, ready): #0.1秒ごと。ready：誘ってよいか（動画の途中・眠っているときは誘わない）
+    def update(self, now): #0.1秒ごと。時間で進む場面を進める（自分から誘うことはしない。2026-12-19、koki が決めた）
         t = now - self.scene_start
-        if self.scene == "normal":
-            if (ready and not self.invited and self.is_near(now)
-                    and self.near_since is not None and now - self.near_since >= INVITE_AFTER):
-                self.start(now, f"近くに {INVITE_AFTER}秒いた")
-
-        elif self.scene in ("listen", "confirm"):
+        if self.scene in ("listen", "confirm"):
             wait = LISTEN_WAIT if self.scene == "listen" else CONFIRM_WAIT
             if t >= wait:
                 self.cancel(now, "時間切れ")

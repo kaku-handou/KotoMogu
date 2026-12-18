@@ -79,7 +79,7 @@ while True:
         end_video()
 
     #旅立ちの係：時間で場面を進める・近くに長くいる人を誘う
-    journey.update(now, ready=(video is None and v.state != "sleeping"))
+    journey.update(now)
 
     #random（ふだんの場面だけ。聞く・確かめるの間は、じっと聞く）
     if now - was > 10:

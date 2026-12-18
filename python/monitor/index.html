@@ -116,21 +116,21 @@
   .orb {
     position: absolute;
     left: 0; top: 0;
-    width: 5cqh; height: 5cqh;          /* 押せる範囲（見える玉より大きい。Leap で押しやすく） */
+    width: 10cqh; height: 10cqh;        /* 押せる範囲（見える玉より大きい。Leap で押しやすく） */
     border-radius: 50%;
     will-change: transform, opacity;
   }
   .orb i {                               /* 見える玉 */
     position: absolute;
     left: 50%; top: 50%;
-    width: 2.1cqh; height: 2.1cqh;
-    margin: -1.05cqh 0 0 -1.05cqh;
+    width: 4.2cqh; height: 4.2cqh;      /* 2026-12-19、koki が「小さくて押しにくい」と言って 2倍にした */
+    margin: -2.1cqh 0 0 -2.1cqh;
     border-radius: 50%;
     background: radial-gradient(circle, #fff 0 16%, var(--c) 46%, transparent 72%);
-    box-shadow: 0 0 1.6cqh var(--c);
+    box-shadow: 0 0 3.2cqh var(--c);
     transition: transform 0.5s, box-shadow 0.5s;
   }
-  .orb.back { pointer-events: none; }    /* 円柱の向こう側の玉は押せない */
+  .orb.back { pointer-events: none; }    /* ボールの向こう側の玉は押せない */
   .orb.leap-hover i, .orb:hover i { transform: scale(1.5); }
   .orb.open i { transform: scale(2); box-shadow: 0 0 3cqh var(--c), 0 0 0 0.25cqh #ffffff55; }
   .orb.hidden { visibility: hidden; }
@@ -857,8 +857,12 @@
 const READ_SECONDS = 6;      // 玉を 1つ開いて読ませる間隔（秒）
 const READ_HOLD = 12;        // 玉を押したら、その玉をこの秒数読ませる
 const MAX_ORBS = 150;        // 玉を新しいものからいくつまで出すか
-const AUTO_TURN = 0.025;     // 玉の群れがひとりでに回る速さ（1秒に何ラジアン）
-const LEAP_TURN = 1 / 2;     // Leap のグーで回すときは、マウスの何倍にするか（グラフと同じ）
+const AUTO_TURN = 0.025;     // 玉のボールがひとりでに回る速さ（1秒に何ラジアン）
+const LEAP_TURN = 1 / 2;     // Leap のグーでコトハの心（グラフ）を回すときは、マウスの何倍にするか
+const BALL_TURN = Math.PI / 2;   // 玉のボール：手（マウス・Leap のグー）を画面の横はばの半分動かすと、何ラジアン回るか（π/2＝90度。端から端で 180度）
+const BALL_SPIN = 2.5;       // 玉のボール：はじいたあと、回り続ける勢いがへる速さ（大きいほど早く止まる）
+const BALL_MAX_SPIN = 6;     // 玉のボール：はじいたときの勢いの上限（1秒に何ラジアン。6＝1秒に約1回転）
+const BALL_REST = 8;         // 玉のボール：手をはなしてこの秒数は、ひとりでに回らない・「あなたのことば」へ戻らない
 const ALONE_AFTER = 8;       // 近くに人がいなくなってこの秒数で、呼びこみの画面（上を大きく）
 const GRAPH_SECONDS = 45;    // コトハの心（3D グラフ）を自動で閉じる秒数
 const HINT_AFTER = 30;       // 手をかざさない時間がこの秒数続いたら、Leap の案内を出す
@@ -965,8 +969,41 @@ function enterScene(from, to, data) {
 const orbsBox = $("orbs");
 const orbs = new Map();      // no → { el, msg, a（円柱のどの向きか）, h（高さ 0〜1）, depth }
 const GOLDEN = 2.399963;     // 玉をむらなく散らす角度（黄金角）
-let rot = 0;                 // 群れの回り具合
 let shownCount = 0, countReady = false, prevPending = null;
+
+// ---- 玉のボール（左右・上下、どこへでも回る） ----
+// 玉は、ボールの表面の決まった場所（番号で決まる。開き直しても同じ）にある。
+// ボールの向きを 3×3 の表（回転）で持ち、つかんで動かすと、その分だけ回す。
+let ball = [1, 0, 0, 0, 1, 0, 0, 0, 1];   // ボールの向き
+let spin = { x: 0, y: 0 };                 // はじいたあとの回る勢い（1秒に何ラジアン。x＝左右、y＝上下）
+let restUntil = 0;                         // この時刻までは、ひとりでに回らない
+
+function turn(m, axis, angle) {            // 表 m を、軸 axis のまわりに angle だけ回したものにする（画面から見た軸）
+  if (!angle) return m;
+  const [x, y, z] = axis, c = Math.cos(angle), s = Math.sin(angle), k = 1 - c;
+  const r = [c + x * x * k, x * y * k - z * s, x * z * k + y * s,
+             y * x * k + z * s, c + y * y * k, y * z * k - x * s,
+             z * x * k - y * s, z * y * k + x * s, c + z * z * k];
+  const o = [];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o.push(r[i * 3] * m[j] + r[i * 3 + 1] * m[3 + j] + r[i * 3 + 2] * m[6 + j]);
+  return tidy(o);
+}
+function tidy(m) {                         // 計算のずれで、表がゆがまないように整える
+  const a = [m[0], m[3], m[6]], b = [m[1], m[4], m[7]];
+  const n = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+  const A = n(a), dot = A[0] * b[0] + A[1] * b[1] + A[2] * b[2];
+  const B = n([b[0] - dot * A[0], b[1] - dot * A[1], b[2] - dot * A[2]]);
+  const C = [A[1] * B[2] - A[2] * B[1], A[2] * B[0] - A[0] * B[2], A[0] * B[1] - A[1] * B[0]];
+  return [A[0], B[0], C[0], A[1], B[1], C[1], A[2], B[2], C[2]];
+}
+function place(o) {                        // 玉の今の場所（x：右、y：下、z：手前が +）
+  const [px, py, pz] = o.p, m = ball;
+  return [m[0] * px + m[1] * py + m[2] * pz, m[3] * px + m[4] * py + m[5] * pz, m[6] * px + m[7] * py + m[8] * pz];
+}
+function spinBall(dx, dy) {                // 横に dx・縦に dy ラジアン回す（右へ動かすと、手前の玉が右へ）
+  ball = turn(ball, [0, 1, 0], dx);
+  ball = turn(ball, [1, 0, 0], -dy);
+}
 
 // 番号から、毎回同じ 0〜1 の数を作る（ページを開き直しても玉の場所が変わらない）
 function hash(n) { const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); }
@@ -984,46 +1021,78 @@ function syncOrbs(messages) {
     el.innerHTML = '<i></i><span class="tag">あなたのことば</span>';
     el.addEventListener("click", () => { if (!dragMoved) openOrb(m.no, READ_HOLD); });
     orbsBox.appendChild(el);
-    orbs.set(m.no, { el, msg: m, a: m.no * GOLDEN, h: 0.1 + 0.8 * hash(m.no), depth: 1 });
+    // ボールの表面にむらなく散らす（高さは番号から、まわりの角度は黄金角）
+    const y = 0.92 * (1 - 2 * hash(m.no)), r = Math.sqrt(1 - y * y), a = m.no * GOLDEN;
+    orbs.set(m.no, { el, msg: m, p: [r * Math.sin(a), y, r * Math.cos(a)], depth: 1 });
   }
 }
 
-// グー（Leap）・マウス・タッチでつかんで、左右に動かすと群れが回る
+// グー（Leap）・マウス・タッチでつかんで動かすと、ボールがその向きに回る。はなすと少し回り続ける
 let drag = null, dragMoved = false;
 orbsBox.addEventListener("pointerdown", e => {
-  drag = { x: e.clientX, rot, turn: Math.PI / Math.max(1, orbsBox.clientWidth) * (e.pointerId === 77 ? LEAP_TURN : 1) };
+  drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, at: performance.now(),
+           vx: 0, vy: 0, k: BALL_TURN / Math.max(1, orbsBox.clientWidth / 2) };
+  spin = { x: 0, y: 0 };
   dragMoved = false;
 });
 window.addEventListener("pointermove", e => {
   if (!drag) return;
-  const dx = e.clientX - drag.x;
-  if (Math.abs(dx) > 8) dragMoved = true;
-  rot = drag.rot + dx * drag.turn;
+  if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) dragMoved = true;
+  const now = performance.now(), dt = (now - drag.at) / 1000;
+  const dx = (e.clientX - drag.x) * drag.k, dy = (e.clientY - drag.y) * drag.k;
+  spinBall(dx, dy);
+  drag.x = e.clientX; drag.y = e.clientY;
+  if (dt < 0.008) { drag.vx += dx; drag.vy += dy; return; }                                                 // 間が短すぎると速さが正しく測れないので、次でまとめて測る
+  spin = { x: spin.x * 0.6 + (drag.vx + dx) / dt * 0.4, y: spin.y * 0.6 + (drag.vy + dy) / dt * 0.4 };   // 最近の動きの速さ（はなしたあとの勢い）
+  drag.vx = 0; drag.vy = 0; drag.at = now;
 });
-window.addEventListener("pointerup", () => { drag = null; setTimeout(() => { dragMoved = false; }, 50); });   // click は pointerup のすぐあとに来るので、それが済んでから戻す
-window.addEventListener("pointercancel", () => { drag = null; });
+window.addEventListener("pointerup", () => {
+  if (drag && performance.now() - drag.at > 120) spin = { x: 0, y: 0 };   // 止めてからはなしたら、回り続けない
+  const v = Math.hypot(spin.x, spin.y);
+  if (v > BALL_MAX_SPIN) spin = { x: spin.x / v * BALL_MAX_SPIN, y: spin.y / v * BALL_MAX_SPIN };
+  if (drag) restUntil = performance.now() + BALL_REST * 1000;
+  drag = null;
+  setTimeout(() => { dragMoved = false; }, 50);                            // click は pointerup のすぐあとに来るので、それが済んでから戻す
+});
+window.addEventListener("pointercancel", () => { drag = null; spin = { x: 0, y: 0 }; });
 
 // 玉を動かす（毎フレーム）
 function moveOrbs(dt, t, pendingNo, openNo, yoursNo) {
-  const steer = orbs.get(pendingNo ?? yoursNo);
+  const now = performance.now();
+  const resting = drag || now < restUntil;
+  if (!drag && (spin.x || spin.y)) {                                       // はじいた勢いで回り続け、だんだん止まる
+    spinBall(spin.x * dt, spin.y * dt);
+    const f = Math.exp(-BALL_SPIN * dt);
+    spin = { x: spin.x * f, y: spin.y * f };
+    if (Math.hypot(spin.x, spin.y) < 0.02) spin = { x: 0, y: 0 };
+  }
+  // 送ったばかりの玉はいつでも、「あなたのことば」は手をはなして少したってから、手前のまん中へ回してくる
+  const steer = orbs.get(pendingNo) || (resting ? null : orbs.get(yoursNo));
   if (steer && !drag) {
-    let diff = -(steer.a + rot);                         // 手前の真ん中（角度 0）までの残り
-    diff = Math.atan2(Math.sin(diff), Math.cos(diff));   // いちばん近い回り方にする（-π〜π）
-    rot += diff * Math.min(1, dt * 1.5);
-  } else if (!drag) rot += dt * AUTO_TURN;
+    const q = place(steer);
+    const axis = [q[1], -q[0], 0];                                         // 玉 → 手前のまん中（0, 0, 1）へ回す軸
+    const len = Math.hypot(axis[0], axis[1]);
+    const angle = Math.atan2(len, q[2]);
+    if (len > 1e-4) ball = turn(ball, [axis[0] / len, axis[1] / len, 0], angle * Math.min(1, dt * 1.5));
+    else if (q[2] < 0) ball = turn(ball, [0, 1, 0], Math.min(1, dt * 1.5) * Math.PI);   // ちょうど真うしろにあるとき
+    spin = { x: 0, y: 0 };
+  } else if (!resting && !spin.x && !spin.y) {
+    ball = turn(ball, [0, 1, 0], dt * AUTO_TURN);                            // ひとりでに、ゆっくり左右に回る
+  }
+
   const W = orbsBox.clientWidth, H = orbsBox.clientHeight;
-  const R = W * 0.4;
+  const RX = W * 0.42, RY = H * 0.42;
   for (const [no, o] of orbs) {
-    const a = o.a + rot;
-    o.depth = Math.cos(a);
-    const k = (o.depth + 1) / 2;                       // 1＝手前、0＝向こう側
-    const x = W / 2 + R * Math.sin(a);
-    const y = H * (0.08 + 0.84 * o.h) + Math.sin(t * 0.6 + no) * H * 0.015;
+    const [qx, qy, qz] = place(o);
+    o.depth = qz;
+    const k = (qz + 1) / 2;                            // 1＝手前、0＝向こう側
+    const x = W / 2 + RX * qx;
+    const y = H / 2 + RY * qy + Math.sin(t * 0.6 + no) * H * 0.012;
     const s = 0.5 + 0.5 * k;
     o.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${s})`;
     o.el.style.opacity = (0.18 + 0.82 * k).toFixed(2);
     o.el.style.zIndex = no === yoursNo ? 200 : Math.round(k * 100);
-    o.el.classList.toggle("back", o.depth < -0.15);
+    o.el.classList.toggle("back", qz < -0.15);
     o.el.classList.toggle("hidden", no === pendingNo);
     o.el.classList.toggle("open", no === openNo && no !== yoursNo);
     o.el.classList.toggle("yours", no === yoursNo);
