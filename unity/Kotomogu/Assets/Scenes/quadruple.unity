@@ -717,7 +717,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 485222851}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1344c3c82d62a2a41a3576d8abb8e3ea, type: 3}
   m_Name: 
@@ -998,6 +998,7 @@ GameObject:
   m_Component:
   - component: {fileID: 879476657}
   - component: {fileID: 879476656}
+  - component: {fileID: 879476658}
   m_Layer: 0
   m_Name: VideoPlayer
   m_TagString: Untagged
@@ -1013,7 +1014,7 @@ VideoPlayer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 879476655}
   m_Enabled: 1
-  m_VideoClip: {fileID: 32900000, guid: cc184096830f9a94695ea876b66142a9, type: 3}
+  m_VideoClip: {fileID: 0}
   m_TargetCameraAlpha: 1
   m_TargetCamera3DLayout: 0
   m_TargetCamera: {fileID: 0}
@@ -1022,8 +1023,8 @@ VideoPlayer:
   m_TargetMaterialRenderer: {fileID: 0}
   m_TargetMaterialProperty: <noninit>
   m_RenderMode: 2
-  m_AspectRatio: 2
-  m_DataSource: 0
+  m_AspectRatio: 3
+  m_DataSource: 1
   m_TimeUpdateMode: 2
   m_PlaybackSpeed: 1
   m_AudioOutputMode: 2
@@ -1035,12 +1036,27 @@ VideoPlayer:
   m_EnabledAudioTracks: 01o
   m_DirectAudioMutes: 00o
   m_ControlledAudioTrackCount: 1
-  m_PlayOnAwake: 1
+  m_PlayOnAwake: 0
   m_SkipOnDrop: 1
   m_Looping: 0
   m_WaitForFirstFrame: 1
   m_FrameReadyEventEnabled: 0
   m_VideoShaders: []
+--- !u!114 &879476658
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 879476655}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b1f0c9d27e84a53b8d4e1a7c05f392e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VideoActionPlayer
+  player: {fileID: 879476656}
+  screen: {fileID: 485222853}
+  fadeSeconds: 0.3
 --- !u!4 &879476657
 Transform:
   m_ObjectHideFlags: 0
@@ -2030,7 +2046,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CommandReceiver
   player: {fileID: 2004614179}
+  video: {fileID: 879476658}
   port: 5005
+  finishedPort: 5006
 --- !u!114 &2004614178
 MonoBehaviour:
   m_ObjectHideFlags: 0

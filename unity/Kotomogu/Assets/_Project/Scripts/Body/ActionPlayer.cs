@@ -20,7 +20,8 @@ public class ActionPlayer : MonoBehaviour
     private bool hasStarted;   // 頼まれた動きが、もう始まったか
 
     // 動きを再生する。actionName は Animator のステート名（"greet" など）
-    public void Play(string actionName)
+    // その名前の動きがなければ false を返す
+    public bool Play(string actionName)
     {
         // Animator は名前を番号（ハッシュ）に変えて扱う
         int hash = Animator.StringToHash(actionName);
@@ -29,7 +30,7 @@ public class ActionPlayer : MonoBehaviour
         if (!animator.HasState(0, hash))
         {
             Debug.LogWarning($"[ActionPlayer] 動き '{actionName}' が見つかりません");
-            return;
+            return false;
         }
 
         animator.CrossFadeInFixedTime(hash, fadeSeconds);
@@ -37,6 +38,7 @@ public class ActionPlayer : MonoBehaviour
         // 途中で別の動きを頼まれたら、新しいほうで上書きする（前の動きの「終わった」は知らせない）
         playing = actionName;
         hasStarted = hash == IdleHash;
+        return true;
     }
 
     // Animator が動いたあとに毎フレーム呼ばれる。idle に戻ったかを見張る

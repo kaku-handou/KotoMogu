@@ -109,10 +109,20 @@ COMMAND_MOTIONS = {
         "SCRATCH": {
             "scratchV1": {},
             "scratchV2": {}
+        },
+
+        "EAT": { #食べる動画。増やしたら、ここと VIDEOS に足す
+            "eat1": {}
         }
     }
 }
 
+
+#動画の名前と、流し終わったときの変化
+#動画は unity/Kotomogu/Assets/StreamingAssets/videos の MP4（ファイル名から .mp4 を取ったものが名前）
+VIDEOS = {
+    "eat1": {"fullness": +1.0},
+}
 
 IDLE_MOTIONS = {
     "scratchV1": {"base": 0.5, "affection": 0, "tension": +1.5, "energy": -1.5, "fullness": 0},
@@ -192,6 +202,10 @@ class Variable: #KOTOHAのステータスの設計図
 
         else:
             print(f"(variable) unknown EFFECTS: {what}, {kind}")
+
+    def finish_video(self, name): #動画を流し終わったときの変化
+        for key, amount in VIDEOS[name].items():
+            setattr(self, key, add(getattr(self, key), amount))
 
     def random_idle_motion(self):
         tmp_dict = {}

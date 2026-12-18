@@ -9,7 +9,9 @@ using UnityEngine;
 //   {"type": "play", "motion": "greet"}                   → 動きを再生する
 //   {"type": "bool", "name": "sleeping", "value": true}     → スイッチを ON / OFF する
 //
-// 動きが終わって idle に戻ったら、Python に知らせる（ポート 5006）。
+// "motion" と同じ名前の動画があれば、3D の動きのかわりに動画を流す（VideoActionPlayer）。
+//
+// 動きや動画が終わったら、Python に知らせる（ポート 5006）。
 //   {"type": "finished", "motion": "greet"}
 public class CommandReceiver : MonoBehaviour
 {
@@ -33,6 +35,7 @@ public class CommandReceiver : MonoBehaviour
     }
 
     [SerializeField] private ActionPlayer player;
+    [SerializeField] private VideoActionPlayer video;
     [SerializeField] private int port = 5005;
     [SerializeField] private int finishedPort = 5006;
 
@@ -61,7 +64,15 @@ public class CommandReceiver : MonoBehaviour
         }
 
         sender = new UdpClient(AddressFamily.InterNetwork);
-        player.Finished += SendFinished;
+        player.Finished += OnBodyFinished;
+        if (video != null) video.Finished += SendFinished;
+    }
+
+    // 3D の動きが終わった。動画のうしろで idle に戻っただけなら、知らせない
+    private void OnBodyFinished(string motion)
+    {
+        if (video != null && video.IsPlaying) return;
+        SendFinished(motion);
     }
 
     // 動きが終わったことを Python に知らせる
@@ -114,7 +125,7 @@ public class CommandReceiver : MonoBehaviour
         }
         else if (cmd.type == "play")
         {
-            player.Play(cmd.motion);
+            Play(cmd.motion);
         }
         else if (cmd.type == "bool")
         {
@@ -127,10 +138,30 @@ public class CommandReceiver : MonoBehaviour
         }
     }
 
+    // 名前が動画にあれば動画、なければ 3D の動きを出す
+    private void Play(string motion)
+    {
+        if (video != null && video.IsPlaying)
+        {
+            // 動画は最後まで流す
+            Debug.Log($"[CommandReceiver] 動画の途中なので '{motion}' は出しません");
+        }
+        else if (video != null && video.Has(motion))
+        {
+            video.Play(motion);
+            player.Play("idle");  // 動画が終わったときに自然につながるように、うしろで立っておく
+        }
+        else if (!player.Play(motion))
+        {
+            SendFinished(motion);  // 動画も動きもない。brain を待たせないように、すぐ「終わった」と返す
+        }
+    }
+
     // オブジェクトが消えるとき（Play を止めたときなど）にポートを閉じる
     private void OnDestroy()
     {
-        if (player != null) player.Finished -= SendFinished;
+        if (player != null) player.Finished -= OnBodyFinished;
+        if (video != null) video.Finished -= SendFinished;
         client?.Close();
         sender?.Close();
     }

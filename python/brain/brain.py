@@ -1,4 +1,4 @@
-from brain.variable import Variable
+from brain.variable import Variable, VIDEOS
 from monitor.server import start_monitor
 from brain.unity_link import UnityLink
 from brain.receiver import Receiver
@@ -17,6 +17,11 @@ visitors = 0
 faces = 0
 was = 0
 
+#動画
+VIDEO_TIMEOUT = 30  #流し始めてこの秒数たっても「終わったよ」が来なければ、終わったことにする（これより長い動画を使うなら増やす）
+video = None        #今流している動画の名前。流していないときは None
+video_start = 0
+
 
 def find_word(text):
     text = text.lower()
@@ -27,17 +32,41 @@ def find_word(text):
     return text, None
 
 def judge_play(motion, now, command_bool):
-    if (v.state != "sleeping") and (motion != None):
-        if command_bool:
-            unity.play(motion)
-        else:
-            if (now - unity.last_play > 10):
-                unity.play(motion)
+    global video, video_start
+
+    if video is not None: #動画は最後まで流す。その間は反応もランダム行動もしない
+        return
+
+    if v.state == "sleeping" or motion is None:
+        return
+
+    if not command_bool and now - unity.last_play <= 10: #ランダム行動は、最後の動きから10秒待つ
+        return
+
+    if motion in VIDEOS:
+        video = motion
+        video_start = now
+
+    unity.play(motion)
+
+def end_video(): #動画が終わった。気分を変えて、ふだんの状態に戻る
+    global video
+    v.finish_video(video)
+    print(f'(brain) 動画が終わった: {video}')
+    video = None
 
 while True:
     v.update(0.1)
     now = time.time()
     awake_bool = (v.state != "sleeping")
+
+    #Unity からの「終わったよ」
+    for finished in unity.poll():
+        if finished.motion == video:
+            end_video()
+    if video is not None and now - video_start > VIDEO_TIMEOUT:
+        print(f'(brain) Unity から返事がない: {video}')
+        end_video()
 
     #random
     if now - was > 10:
@@ -67,6 +96,8 @@ while True:
         #Speech
         if isinstance(event, Speech):
             word, motion = find_word(event.text)
+            if motion is not None and motion.isupper(): #EAT など。くじで1つ選ぶ
+                motion = v.random_command_motion("etc", motion)
             if motion is not None:
                 if awake_bool:
                     judge_play(motion, now, True)
@@ -92,7 +123,7 @@ while True:
             judge_play(motion, now, True)
 
     #when status == sleeping, コトハを眠らせる
-    if state != v.state:
+    if video is None and state != v.state: #動画の途中なら、終わってから眠る
         if v.state == "sleeping":
             unity.set_bool("sleeping", True)
             unity.play("sleepV1")

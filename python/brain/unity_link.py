@@ -6,6 +6,7 @@
 import json
 import socket
 import time
+from brain.events import Finished
 
 class UnityLink:
     def __init__(self): #selfはインスタンスそのもの
@@ -13,11 +14,28 @@ class UnityLink:
         self.address = ("127.0.0.1", 5005)
         self.last_play = 0
 
+        #受け取る用の口。送る用と分ける（Windows では、Unity がいないときに送ると、同じ口の受け取りがエラーになる）
+        self.finished_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.finished_sock.bind(("127.0.0.1", 5006))
+        self.finished_sock.setblocking(False)
+
     def play(self, motion):
             message = {"type": "play", "motion": motion}
             data = json.dumps(message).encode("utf-8")
             self.sock.sendto(data, self.address)
             self.last_play = time.time()
+
+    def poll(self): #Unity から届いた「終わったよ」を全部取り出す
+        finished = []
+        while True:
+            try:
+                data, sender = self.finished_sock.recvfrom(4096)
+            except BlockingIOError:
+                break
+            message = json.loads(data.decode("utf-8"))
+            if message.get("type") == "finished":
+                finished.append(Finished(motion=message.get("motion", "")))
+        return finished
 
     def set_bool(self, name, value):
         message = {"type": "bool", "name": name, "value": value}
