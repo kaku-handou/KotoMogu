@@ -3,9 +3,9 @@ import random
 import time
 
 EFFECTS = {
-    "llm": {
-        "llm_affection": {"affection": +0.01},
-        "llm_tension": {"tension": +0.01}
+    "llm": { #LLM の採点（-1〜+1）× 自信（0.1〜1）にかける。「かわいいね」で約 +0.06、手の形 1回と同じくらい
+        "llm_affection": {"affection": +0.1},
+        "llm_tension": {"tension": +0.1}
     },
 
     "hand": {
@@ -159,6 +159,11 @@ MOOD_WAVE = {
     "tension": {"size": 0.08, "period": 45},   #愛情とずらして、同じ輪をくり返さないようにする
 }
 
+#気分の中心は、だれも働きかけなければ、ゆっくり 0.5（ふつう）に戻る。この秒数で半分戻る
+#戻らないと、良いことが積み重なるだけで、愛情が 10分ほどで端（1.0）にはりついて動かなくなる
+#短いほど元気に動くが、早く忘れる（コトハの気分は「最近の人たちの接し方」で決まる）
+MOOD_RETURN = 180
+
 def add(value, amount):
     value += amount
     if value > 1:
@@ -186,6 +191,9 @@ class Variable: #KOTOHAのステータスの設計図
 
     def update(self, dt):
         self.time += dt
+        back = 1 - 0.5 ** (dt / MOOD_RETURN) #この dt の間に、0.5 までの残りの何割を戻すか
+        for key in self.center:
+            self.center[key] += (0.5 - self.center[key]) * back
         self.wave()
         self.fullness = add(self.fullness, -fullness_times * dt)
 
