@@ -46,3 +46,6 @@ __pycache__/
 Thumbs.db
 
 .CLAUDE.md
+
+# 来場者が送ったことば（展示の日だけのもの。展示が終わったら消す）
+python/messages/

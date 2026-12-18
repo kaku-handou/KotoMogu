@@ -1,6 +1,5 @@
 import math
 import random
-import time
 
 EFFECTS = {
     "llm": { #LLM の採点（-1〜+1）× 自信（0.1〜1）にかける。「かわいいね」で約 +0.06、手の形 1回と同じくらい
@@ -122,7 +121,7 @@ COMMAND_MOTIONS = {
 #動画の名前と、流し終わったときの変化
 #動画は unity/Kotomogu/Assets/StreamingAssets/videos の MP4（ファイル名から .mp4 を取ったものが名前）
 VIDEOS = {
-    "eat1": {"fullness": +1.0},
+    "eat1": {"fullness": +1.0, "energy": +1.0}, #ことばを食べると、おなかも元気もいっぱいになる（人が多い日ほど元気）
 }
 
 IDLE_MOTIONS = {
@@ -150,6 +149,11 @@ fullness_times = 0.001
 energy_times = 0.001
 waking_times = 0.2
 probability = 0.5
+
+#眠り方：エネルギーが 0 になっても（眠くても）、近くに人がいる間は起きている
+#だれもいない時間が SLEEP_ALONE 秒続いたら眠る。眠っている間に人が来たら起きる（来たら気づく）
+SLEEP_ALONE = 60   #だれもいない時間がこの秒数続いたら眠る
+SLEEP_SECONDS = 40 #だれも来なければ、この秒数眠って起きる
 
 #気分の波（だれもいなくても、愛情と緊張がゆっくり揺れる）
 #来場者の働きかけは「気分の中心」を動かし、本当の値は中心のまわりを波で回る
@@ -182,7 +186,8 @@ class Variable: #KOTOHAのステータスの設計図
         self.state = "awake"
         self.sleep_time = 0.0
         self.time = 0.0
-        self.diary = [] #コトハの日記。{"time": "14:02", "text": "..."} が新しい順に並ぶ
+        self.near = False      #近くに人がいるか（brain が顔の位置から決める）
+        self.alone_time = 0.0  #だれもいない時間が何秒続いているか
 
     def wave(self): #中心に波を足して、本当の値を決める
         for key, w in MOOD_WAVE.items():
@@ -196,16 +201,16 @@ class Variable: #KOTOHAのステータスの設計図
             self.center[key] += (0.5 - self.center[key]) * back
         self.wave()
         self.fullness = add(self.fullness, -fullness_times * dt)
+        self.alone_time = 0.0 if self.near else self.alone_time + dt
 
         if self.state == "awake":
             self.energy = add(self.energy, -energy_times * dt) #add while waking
-            if self.energy <= 0:
-                self.energy = 0
+            if self.energy <= 0 and self.alone_time >= SLEEP_ALONE: #眠いだけでは眠らない。だれもいない時間が続いたら眠る
                 self.state = "sleeping"
 
         elif self.state == "sleeping":
             self.sleep_time += dt
-            if self.sleep_time >= 40:
+            if self.near or self.sleep_time >= SLEEP_SECONDS: #人が来たら起きる
                 self.state = "waking"
             
         elif self.state == "waking":
@@ -214,10 +219,6 @@ class Variable: #KOTOHAのステータスの設計図
                 self.energy = 1.0
                 self.sleep_time = 0.0
                 self.state = "awake"
-
-    def write_diary(self, text):
-        page = {"time": time.strftime("%H:%M"), "text": text}
-        self.diary = ([page] + self.diary)[:30] #いちばん上に足して、新しい30件だけ残す（モニターでグーでスクロールして読める）
 
     def apply(self, kind, what, times=1):
         if kind in EFFECTS and what in EFFECTS[kind]:
