@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KOTOHA monitor</title>
 <link rel="icon" type="image/png" href="img/icon.png">
+<!--
+  ステータスモニター（縦置き・9:16）。2026-12-19 に作り直した（順2）
+  上＝2127「未来に届いたことば」：今日送られたことばが光の玉になって漂い、数秒ごとに 1つ開いて読ませる
+  下＝2027「聞こえたよ」：話したことばがすぐ浮かび、数秒で消える。コトハの気分も小さく出す
+  旅立ち（聞く → 確かめる → 食べる → 未来へ → 戻る）のときは、画面がその場面に変わる
+  「コトハの心を見る」で 3D グラフ（graph.js）が開く
+  住所に ?demo を付けると、brain なしでにせの値で動く（?demo=confirm のように場面を止めることもできる）
+-->
 <style>
   /* ===== 色と文字（ここを変えると全体の雰囲気が変わる） ===== */
   :root {
@@ -16,12 +24,14 @@
     --affection: #ff4f8b;    /* X 愛情 */
     --energy: #2ee59d;       /* Y エネルギー */
     --tension: #ffa04a;      /* Z 緊張 */
+    --sleep: #8f86ff;
+    --future: #ffb454;       /* 未来へのぼる光（パネルの「未来へ」のだいだいとそろえる） */
     --warn: #ff6a4a;
     --mono: "Consolas", "SFMono-Regular", "Menlo", "Yu Gothic UI", "Hiragino Sans", monospace;
     --jp: "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", "Meiryo", sans-serif;
 
-    /* グラフが画面の上から何%を使うか（残りが日記） */
-    --graph-h: 68%;
+    /* 上（未来に届いたことば）が画面の上から何%を使うか。場面で変わる（下の .stage の行） */
+    --future-h: 60%;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -33,6 +43,7 @@
     font-family: var(--jp);
     overflow: hidden;
   }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 
   /* 縦長 9:16 の舞台。縦置きモニター（1080×1920）ではぴったり画面いっぱいになる。
      横長の画面で開いたときは、9:16 の枠で真ん中に出る。
@@ -44,15 +55,465 @@
     width: min(100vw, calc(100vh * 9 / 16));
     margin: 0 auto;
     overflow: hidden;
-    background: radial-gradient(ellipse 80% 45% at 50% 34%, #041318 0%, #000 70%);
+    background: #000;
   }
+  .stage.alone { --future-h: 74%; }                       /* だれもいない：上を大きく（呼びこみ） */
+  .stage.scene-listen, .stage.scene-confirm, .stage.scene-eat { --future-h: 34%; }   /* 預けている間：下を大きく */
 
-  /* ===== 3D グラフ（上） ===== */
-  .graph {
+  .era { font-family: var(--mono); font-size: 1.3cqh; letter-spacing: 0.4em; color: var(--ink-3); }
+  .era b { font-weight: normal; color: var(--ink-2); }
+  .en { font-family: var(--mono); font-size: 1.15cqh; letter-spacing: 0.2em; color: var(--ink-3); }
+
+  /* ===================================================================
+     上：2127 未来に届いたことば
+     =================================================================== */
+  #future {
     position: absolute;
     top: 0; left: 0; right: 0;
-    height: var(--graph-h);
+    height: var(--future-h);
+    transition: height 0.9s ease;
+    display: flex;
+    flex-direction: column;
+    padding: 2.4cqh 3cqh 0;
+    background: radial-gradient(ellipse 95% 65% at 50% 42%, #0a1820 0%, #000 72%);
+    z-index: 1;
   }
+  .f-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex: none;
+  }
+  .f-title { margin-top: 0.9cqh; font-size: 2.3cqh; letter-spacing: 0.18em; }
+  .f-title + .en { margin-top: 0.4cqh; }
+  .f-count { text-align: right; line-height: 1; white-space: nowrap; }
+  .f-count .label { font-size: 1.4cqh; letter-spacing: 0.3em; color: var(--ink-2); }
+  #count {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 8.4cqh;
+    font-weight: 200;
+    letter-spacing: 0.02em;
+    color: var(--ink);
+    text-shadow: 0 0 2.4cqh #ffb45455;
+  }
+  #count.pop { animation: pop 1.2s ease-out; }
+  @keyframes pop { 0% { transform: scale(1.35); color: var(--future); } 100% { transform: none; } }
+  .f-count .unit { font-size: 2.4cqh; margin-left: 0.4cqh; color: var(--ink-2); }
+
+  /* 光の玉の群れ（円柱のまわりを回る。グー・ドラッグで回せる。玉を押すと開く） */
+  #orbs {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    margin: 0 -3cqh;
+    touch-action: none;
+    cursor: grab;
+    transition: opacity 0.8s;
+    z-index: 0;                          /* 玉の重なりを、この中だけにとじこめる */
+  }
+  .scene-listen #orbs, .scene-confirm #orbs, .scene-eat #orbs { opacity: 0.35; }
+  .orb {
+    position: absolute;
+    left: 0; top: 0;
+    width: 5cqh; height: 5cqh;          /* 押せる範囲（見える玉より大きい。Leap で押しやすく） */
+    border-radius: 50%;
+    will-change: transform, opacity;
+  }
+  .orb i {                               /* 見える玉 */
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 2.1cqh; height: 2.1cqh;
+    margin: -1.05cqh 0 0 -1.05cqh;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff 0 16%, var(--c) 46%, transparent 72%);
+    box-shadow: 0 0 1.6cqh var(--c);
+    transition: transform 0.5s, box-shadow 0.5s;
+  }
+  .orb.back { pointer-events: none; }    /* 円柱の向こう側の玉は押せない */
+  .orb.leap-hover i, .orb:hover i { transform: scale(1.5); }
+  .orb.open i { transform: scale(2); box-shadow: 0 0 3cqh var(--c), 0 0 0 0.25cqh #ffffff55; }
+  .orb.hidden { visibility: hidden; }
+  .orb.arrive i { animation: arrive 1.6s ease-out; }
+  @keyframes arrive { 0% { transform: scale(4); box-shadow: 0 0 6cqh var(--c); } }
+  .orb .tag {                            /* 「あなたのことば」 */
+    position: absolute;
+    left: 50%; bottom: 100%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: 1.5cqh;
+    letter-spacing: 0.15em;
+    color: var(--future);
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+  .orb.yours i { transform: scale(2.4); box-shadow: 0 0 4cqh var(--future), 0 0 0 0.3cqh var(--future); animation: beat 1.4s ease-in-out infinite; }
+  .orb.yours .tag { opacity: 1; }
+  @keyframes beat { 50% { box-shadow: 0 0 6cqh var(--future), 0 0 0 0.6cqh #ffb45466; } }
+
+  /* 開いた玉のことば */
+  #reading {
+    position: relative;
+    flex: none;
+    min-height: 15cqh;
+    margin-bottom: 1.4cqh;
+    padding: 1.8cqh 2.4cqh 1.6cqh;
+    background: rgba(4, 14, 20, 0.8);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-left: 0.5cqh solid var(--c, var(--accent));
+    border-radius: 1.4cqh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    transition: opacity 0.4s, border-color 0.4s;
+    z-index: 1;
+  }
+  .rising #reading { opacity: 0; }       /* 玉がのぼっている間は、カードを消しておく */
+  #reading.fade { opacity: 0; }
+  .scene-listen #reading, .scene-confirm #reading, .scene-eat #reading { display: none; }
+  #r-label { font-size: 1.4cqh; letter-spacing: 0.2em; color: var(--future); margin-bottom: 0.6cqh; }
+  #r-label:empty { display: none; }
+  #r-text {
+    font-size: var(--rs, 3.4cqh);
+    line-height: 1.5;
+    word-break: auto-phrase;
+    overflow-wrap: anywhere;
+    max-height: 4.5em;                   /* 長いことばは 3行まで（残りはふわっと消す） */
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(#000 75%, transparent);
+            mask-image: linear-gradient(#000 75%, transparent);
+  }
+  #r-text.short { -webkit-mask-image: none; mask-image: none; }
+  #r-meta { margin-top: 0.8cqh; font-family: var(--mono); font-size: 1.3cqh; letter-spacing: 0.12em; color: var(--ink-3); }
+  #reading.empty #r-text { color: var(--ink-2); }
+
+  /* 2027 と 2127 の間の線 */
+  .divider {
+    flex: none;
+    position: relative;
+    height: 3cqh;
+    margin: 0 -3cqh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .divider::before {
+    content: "";
+    position: absolute;
+    left: 3cqh; right: 3cqh; top: 50%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #ffb45455 30%, #ffb45455 70%, transparent);
+  }
+  .divider span {
+    position: relative;
+    padding: 0 1.6cqh;
+    background: #000;
+    font-family: var(--mono);
+    font-size: 1.2cqh;
+    letter-spacing: 0.4em;
+    color: #ffb454aa;
+  }
+
+  /* ===================================================================
+     下：2027 いま（聞こえたよ・コトハの気分・ボタン）
+     =================================================================== */
+  #now, #journey {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    top: var(--future-h);
+    transition: top 0.9s ease, opacity 0.5s, visibility 0.5s;
+    display: flex;
+    flex-direction: column;
+    z-index: 2;
+  }
+  #now { padding: 1.4cqh 3cqh 2.6cqh; gap: 1.4cqh; }
+  .scene-listen #now, .scene-confirm #now, .scene-eat #now { opacity: 0; visibility: hidden; }
+  .n-head { display: flex; align-items: baseline; gap: 1.4cqh; flex: none; }
+  .n-head .title { font-size: 1.9cqh; letter-spacing: 0.2em; color: var(--ink-2); }
+
+  /* 聞こえたことば：下から浮かんで、少しずつ上へのぼりながら消える */
+  #heard {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 0.9cqh;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(transparent, #000 35%);
+            mask-image: linear-gradient(transparent, #000 35%);
+  }
+  #heard .w {
+    display: flex;
+    align-items: baseline;
+    gap: 1.2cqh;
+    font-size: 2.2cqh;
+    line-height: 1.4;
+    color: var(--ink-2);
+    word-break: auto-phrase;
+    will-change: transform, opacity;
+  }
+  #heard .w:last-child { font-size: 2.9cqh; color: var(--ink); }
+  #heard .w::before {
+    content: "";
+    flex: none;
+    width: 0.9cqh; height: 0.9cqh;
+    border-radius: 50%;
+    background: var(--c);
+    box-shadow: 0 0 1cqh var(--c);
+    transform: translateY(-0.2cqh);
+  }
+  #heard .none { font-size: 1.9cqh; color: var(--ink-3); }
+
+  /* コトハの気分（小さく） */
+  #mood {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2.4cqh;
+  }
+  #mood .m-name { font-size: 1.35cqh; letter-spacing: 0.25em; color: var(--ink-2); display: flex; justify-content: space-between; }
+  #mood .m-name small { font-family: var(--mono); font-size: 1.15cqh; color: var(--ink-3); letter-spacing: 0.1em; }
+  #mood .bar { margin-top: 0.7cqh; height: 0.6cqh; border-radius: 0.3cqh; background: #ffffff14; overflow: hidden; }
+  #mood .bar i { display: block; height: 100%; width: 50%; background: var(--c); box-shadow: 0 0 1cqh var(--c); transition: width 1s, background 1s; }
+
+  .n-actions { flex: none; display: grid; grid-template-columns: 1.4fr 1fr; gap: 1.6cqh; }
+  .btn {
+    min-height: 6.4cqh;
+    padding: 1cqh 1.6cqh;
+    border-radius: 1.4cqh;
+    border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.03);
+    font-size: 2cqh;
+    letter-spacing: 0.12em;
+    line-height: 1.3;
+    transition: background 0.2s, border-color 0.2s, transform 0.15s;
+  }
+  .btn small { display: block; font-family: var(--mono); font-size: 1.05cqh; letter-spacing: 0.2em; color: var(--ink-3); margin-top: 0.3cqh; }
+  .btn:hover, .btn.leap-hover { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.4); }
+  .btn:active { transform: scale(0.97); }
+  .btn.main { border-color: #ffb45499; color: #ffd9a8; background: rgba(255,180,84,0.08); box-shadow: 0 0 2.4cqh #ffb45422; }
+  .btn.main:hover, .btn.main.leap-hover { background: rgba(255,180,84,0.2); border-color: var(--future); }
+  .n-guide { flex: none; text-align: center; font-size: 1.6cqh; letter-spacing: 0.12em; color: var(--ink-3); }
+  .n-guide b { font-weight: normal; color: var(--ink-2); }
+
+  /* 未来へ・戻るの間は、下にお知らせだけを出す */
+  #banner {
+    position: absolute;
+    inset: 1.4cqh 3cqh 2.6cqh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.2cqh;
+    text-align: center;
+    opacity: 0; visibility: hidden;
+    transition: opacity 0.6s, visibility 0.6s;
+  }
+  #banner.low { justify-content: flex-end; }   /* 玉がのぼっている間は、文を下に寄せる（玉と重ならないように） */
+  #banner .big { font-size: 2.8cqh; letter-spacing: 0.12em; line-height: 1.6; word-break: auto-phrase; }
+  #banner .big b { font-weight: normal; color: var(--future); }
+  .scene-future #banner, .scene-return #banner { opacity: 1; visibility: visible; }
+  .scene-future .n-head .title, .scene-return .n-head .title { opacity: 0; }
+  .scene-future #heard, .scene-future #mood, .scene-future .n-actions, .scene-future .n-guide,
+  .scene-return #heard, .scene-return #mood, .scene-return .n-actions, .scene-return .n-guide { opacity: 0; visibility: hidden; }
+
+  /* Leap の案内（しばらく手がかざされないときだけ） */
+  #hint {
+    margin-left: auto;
+    font-size: 1.5cqh;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    opacity: 0;
+    transition: opacity 0.8s;
+    white-space: nowrap;
+  }
+  #hint.on { opacity: 1; animation: breathe 2.4s ease-in-out infinite; }
+  @keyframes breathe { 50% { opacity: 0.45; } }
+
+  /* ===================================================================
+     旅立ち：聞く・確かめる・食べる
+     =================================================================== */
+  #journey {
+    padding: 2cqh 3.4cqh 2.6cqh;
+    opacity: 0; visibility: hidden;
+    background: linear-gradient(#000, #05121a 30%, #000);
+  }
+  .scene-listen #journey, .scene-confirm #journey, .scene-eat #journey { opacity: 1; visibility: visible; }
+  .j-head { flex: none; display: flex; align-items: center; justify-content: space-between; }
+  .j-head .title { font-size: 1.9cqh; letter-spacing: 0.2em; color: #ffd9a8; }
+  .steps { display: flex; gap: 0.8cqh; }
+  .steps span {
+    padding: 0.5cqh 1.2cqh;
+    border-radius: 2cqh;
+    border: 1px solid rgba(255,255,255,0.12);
+    font-size: 1.3cqh;
+    letter-spacing: 0.1em;
+    color: var(--ink-3);
+    transition: all 0.4s;
+  }
+  .steps span.on { color: #000; background: var(--future); border-color: var(--future); }
+  .steps span.done { color: var(--future); border-color: #ffb45466; }
+  .j-body { flex: 1; min-height: 0; position: relative; }
+  .j-part {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.6cqh;
+    text-align: center;
+    opacity: 0; visibility: hidden;
+    transition: opacity 0.5s, visibility 0.5s;
+  }
+  .scene-listen #j-listen, .scene-confirm #j-confirm, .scene-eat #j-eat { opacity: 1; visibility: visible; }
+  #j-eat { justify-content: flex-end; padding-bottom: 2cqh; }
+  .prompt { font-size: 4.4cqh; line-height: 1.5; letter-spacing: 0.06em; word-break: auto-phrase; }
+  .prompt-en { font-size: 1.7cqh; letter-spacing: 0.06em; color: var(--ink-3); font-family: var(--jp); }
+  .listening { position: relative; width: 12cqh; height: 12cqh; margin-top: 2cqh; }
+  .listening i {
+    position: absolute; inset: 0;
+    border-radius: 50%;
+    border: 0.25cqh solid var(--future);
+    opacity: 0;
+    animation: ripple 2.4s ease-out infinite;
+  }
+  .listening i:nth-child(2) { animation-delay: 0.8s; }
+  .listening i:nth-child(3) { animation-delay: 1.6s; }
+  .listening b {
+    position: absolute; left: 50%; top: 50%;
+    width: 2.6cqh; height: 2.6cqh; margin: -1.3cqh 0 0 -1.3cqh;
+    border-radius: 50%;
+    background: var(--future);
+    box-shadow: 0 0 3cqh var(--future);
+  }
+  @keyframes ripple { 0% { transform: scale(0.2); opacity: 0.9; } 100% { transform: scale(1); opacity: 0; } }
+  .small-note { font-size: 1.8cqh; letter-spacing: 0.15em; color: var(--ink-2); }
+
+  .q { font-size: 2.1cqh; letter-spacing: 0.15em; color: var(--ink-2); }
+  #draft {
+    max-width: 100%;
+    font-size: var(--ds, 4.4cqh);
+    line-height: 1.5;
+    word-break: auto-phrase;
+    overflow-wrap: anywhere;
+    max-height: 6em;
+    overflow: hidden;
+    color: #fff;
+  }
+  #draft::before { content: "「"; color: var(--future); }
+  #draft::after  { content: "」"; color: var(--future); }
+  #draft.new { animation: appear 0.7s ease-out; }
+  @keyframes appear { from { opacity: 0; transform: translateY(1cqh); } }
+  .how { display: flex; flex-direction: column; gap: 0.9cqh; margin-top: 1cqh; }
+  .how div { font-size: 1.9cqh; letter-spacing: 0.08em; color: var(--ink-2); }
+  .how div small { display: block; font-size: 1.3cqh; color: var(--ink-3); letter-spacing: 0.05em; }
+  .how .palm { color: #ffd9a8; }
+
+  .j-actions { flex: none; display: flex; gap: 1.6cqh; justify-content: center; }
+  .j-actions .btn { min-width: 18cqh; }
+  #btn-send { display: none; min-width: 26cqh; font-size: 2.6cqh; }
+  .scene-confirm #btn-send { display: block; }
+  .scene-eat .j-actions { visibility: hidden; }
+  .j-time { flex: none; height: 0.4cqh; margin-top: 2cqh; border-radius: 0.2cqh; background: #ffffff10; overflow: hidden; }
+  .j-time i { display: block; height: 100%; width: 100%; background: var(--future); opacity: 0.7; }
+
+  /* ===================================================================
+     ことばが光の玉になって、2027 から 2127 へのぼる
+     =================================================================== */
+  #flight { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+  #beam {
+    position: absolute;
+    left: 50%; width: 0.3cqh; margin-left: -0.15cqh;
+    top: 10%; bottom: 19%;
+    background: linear-gradient(#ffb45400, #ffb454aa 20%, #ffb454aa 80%, #ffb45400);
+    box-shadow: 0 0 2cqh #ffb45466;
+    opacity: 0;
+    transition: opacity 1s;
+  }
+  #flyer {
+    position: absolute;
+    left: 50%; top: 70%;
+    width: 0; height: 0;
+    opacity: 0;
+    transition: opacity 0.6s;
+  }
+  #flyer.on { opacity: 1; }
+  .f-orb {
+    position: absolute;
+    left: -3.5cqh; top: -3.5cqh;
+    width: 7cqh; height: 7cqh;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff 0 18%, var(--future) 45%, transparent 72%);
+    box-shadow: 0 0 5cqh var(--future), 0 0 12cqh #ffb45466;
+  }
+  #flyer.grow .f-orb { animation: grow 2.2s ease-out; }
+  @keyframes grow { 0% { transform: scale(0); } 60% { transform: scale(0.3); } 100% { transform: scale(1); } }
+  .f-text {
+    position: absolute;
+    left: 50%; bottom: 6cqh;
+    width: 44cqh;
+    transform: translateX(-50%);
+    text-align: center;
+    font-size: 3.2cqh;
+    line-height: 1.5;
+    word-break: auto-phrase;
+    color: #fff;
+    opacity: 0;
+  }
+  #flyer.grow .f-text { animation: gather 2.4s ease-in forwards; }
+  @keyframes gather { 0% { opacity: 1; } 40% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(5cqh) scale(0.2); } }
+  .f-year {
+    position: absolute;
+    left: 5.4cqh; top: -1.6cqh;
+    font-family: var(--mono);
+    font-size: 3.2cqh;
+    font-weight: 300;
+    letter-spacing: 0.1em;
+    color: var(--future);
+    text-shadow: 0 0 1.6cqh #ffb45488;
+    opacity: 0;
+  }
+  .scene-future .f-year { opacity: 1; }
+
+  /* ===================================================================
+     コトハの心（3D グラフ）。「コトハの心を見る」で開く
+     =================================================================== */
+  #mind {
+    position: absolute;
+    inset: 2cqh 1.6cqh;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    background: rgba(0, 6, 10, 0.97);
+    border: 1px solid rgba(63,224,240,0.25);
+    border-radius: 2cqh;
+    box-shadow: 0 0 6cqh #000;
+    opacity: 0; visibility: hidden;
+    transform: scale(0.97);
+    transition: opacity 0.4s, visibility 0.4s, transform 0.4s;
+    overflow: hidden;
+  }
+  .mind-open #mind { opacity: 1; visibility: visible; transform: none; }
+  .m-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 2cqh 2.4cqh 0; }
+  .m-head .title { font-size: 2.3cqh; letter-spacing: 0.2em; }
+  .m-head .btn { min-height: 5cqh; font-size: 1.8cqh; }
+  .m-time { flex: none; height: 0.3cqh; margin: 1.4cqh 2.4cqh 0; background: #ffffff10; }
+  .m-time i { display: block; height: 100%; width: 100%; background: var(--accent); opacity: 0.6; }
+  .graph { position: relative; flex: none; height: 68%; }
+  .m-foot {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 0.8cqh;
+    padding: 0 2.4cqh 2.4cqh;
+    font-size: 1.6cqh;
+    letter-spacing: 0.1em;
+    color: var(--ink-3);
+  }
+
   #space {
     position: absolute;
     inset: 0;
@@ -162,17 +623,19 @@
   }
   .hud-readout > div:hover, .hud-readout > div.leap-hover { background: rgba(255,255,255,0.07); }
   .hud-readout > div.on { background: rgba(255,255,255,0.10); }
-  .hud-readout .x { color: var(--affection); }
-  .hud-readout .y { color: var(--energy); }
-  .hud-readout .z { color: var(--tension); }
+  .hud-readout .name { font-family: var(--jp); font-size: 1.25cqh; letter-spacing: 0.2em; }
+  .hud-readout .v { font-size: 3.4cqh; font-weight: 300; letter-spacing: 0.04em; color: var(--ink); }
+  .hud-readout .x .name { color: var(--affection); }
+  .hud-readout .y .name { color: var(--energy); }
+  .hud-readout .z .name { color: var(--tension); }
 
-  /* 軸の説明カード（欄を押すと出て、AXIS_SECONDS 秒で消える）。数字の下に出て、日記の上に重なる */
+  /* 軸の説明カード（欄を押すと出て、AXIS_SECONDS 秒で消える）。グラフの下に出る */
   #axis-card {
     position: absolute;
     z-index: 5;
-    left: 3cqh; right: 3cqh; top: calc(100% + 1cqh);
+    left: 2.4cqh; right: 2.4cqh; top: calc(100% + 1cqh);
     padding: 2cqh 2.4cqh 2.2cqh;
-    background: rgba(4, 16, 22, 0.97);   /* 日記の上に重なるので、ほぼ透けない */
+    background: rgba(4, 16, 22, 0.98);
     border: 1px solid rgba(255,255,255,0.12);
     border-left: 0.5cqh solid var(--c, var(--accent));
     border-radius: 1.2cqh;
@@ -188,21 +651,16 @@
   #axis-card .row { margin-top: 1cqh; font-size: 1.6cqh; color: var(--ink-2); line-height: 1.6; display: flex; gap: 1cqh; }
   #axis-card .row b { flex: none; color: var(--c); font-weight: normal; }
   #axis-card .time { position: absolute; left: 0; bottom: 0; height: 0.3cqh; background: var(--c); opacity: 0.6; }
-  .hud-readout .name { font-family: var(--jp); font-size: 1.25cqh; letter-spacing: 0.2em; }
-  .hud-readout .v { font-size: 3.4cqh; font-weight: 300; letter-spacing: 0.04em; color: var(--ink); }
-  .hud-readout .x .name { color: var(--affection); }
-  .hud-readout .y .name { color: var(--energy); }
-  .hud-readout .z .name { color: var(--tension); }
 
   /* 右下の小さな接続ランプ（brain が止まると赤くなる） */
   #link {
     position: absolute;
-    right: 1.6cqh; bottom: 1.2cqh;
+    right: 1.6cqh; bottom: 0.8cqh;
     font-family: var(--mono);
     font-size: 0.9cqh;
     letter-spacing: 0.25em;
     color: var(--ink-3);
-    z-index: 2;
+    z-index: 7;
   }
   #link::before {
     content: "";
@@ -215,681 +673,692 @@
   }
   #link.lost { color: var(--warn); }
   #link.lost::before { background: var(--warn); animation: pulse 1s infinite; }
-
-  /* ===== コトハの にっき（下） ===== */
-  .diary {
-    position: absolute;
-    left: 0; right: 0; bottom: 0;
-    top: var(--graph-h);
-    padding: 2.6cqh 3.4cqh 3cqh;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-  /* グラフとの境目：うすい光の線 */
-  .diary::before {
-    content: "";
-    position: absolute;
-    top: 0; left: 3.4cqh; right: 3.4cqh;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, #3fe0f055 30%, #3fe0f055 70%, transparent);
-  }
-  .diary-title {
-    display: flex;
-    align-items: baseline;
-    gap: 1.4cqh;
-    font-family: var(--jp);
-    font-size: 1.9cqh;
-    letter-spacing: 0.3em;
-    color: var(--ink);
-  }
-  .diary-title .en {
-    font-family: var(--mono);
-    font-size: 1cqh;
-    letter-spacing: 0.4em;
-    color: var(--ink-3);
-  }
-  #diary {
-    list-style: none;
-    margin-top: 2cqh;
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;          /* グー（Leap）・ドラッグ・ホイールでスクロールできる */
-    scrollbar-width: none;     /* スクロールバーは見せない */
-    touch-action: none;
-    user-select: none;
-    cursor: grab;
-    display: flex;
-    flex-direction: column;
-    gap: 1.8cqh;
-    /* 下のほうはふわっと消える */
-    -webkit-mask-image: linear-gradient(#000 70%, transparent);
-            mask-image: linear-gradient(#000 70%, transparent);
-  }
-  #diary::-webkit-scrollbar { display: none; }
-  #diary > li { flex: none; }
-  /* 下にスクロールしたときは、上のふちもふわっと消える */
-  #diary.scrolled {
-    -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 70%, transparent);
-            mask-image: linear-gradient(transparent, #000 12%, #000 70%, transparent);
-  }
-  #diary li {
-    word-break: auto-phrase;   /* ことばの途中で改行しない */
-    display: grid;
-    grid-template-columns: 7cqh 1fr;
-    gap: 1.4cqh;
-    font-size: 1.9cqh;
-    line-height: 1.7;
-    color: var(--ink-2);
-    animation: appear 0.8s ease-out;
-  }
-  #diary li:first-child { font-size: 2.4cqh; color: var(--ink); }
-  #diary .t {
-    font-family: var(--mono);
-    font-size: 1.2cqh;
-    letter-spacing: 0.1em;
-    color: var(--ink-3);
-    padding-top: 0.55em;
-  }
-  #diary li:first-child .t { color: var(--accent); }
-  #diary li.empty { display: block; font-size: 1.8cqh; color: var(--ink-3); }
-  @keyframes appear { from { opacity: 0; transform: translateY(0.8cqh); } }
 </style>
 </head>
 <body>
-<div class="stage">
+<div class="stage scene-normal" id="stage">
 
-  <!-- 3D グラフ（X 愛情・Y エネルギー・Z 緊張）と、その上に重ねる文字 -->
-  <section class="graph">
-    <canvas id="space"></canvas>
-
-    <div class="hud hud-state" id="state-box">
-      <div class="cap">STATE<span class="jp">いまの ようす</span></div>
-      <div id="state-value"><span id="state-dot"></span><span id="state-text">-</span></div>
-      <div id="state-sub">-</div>
-    </div>
-
-    <div class="hud hud-fullness" data-axis="f" data-leap-click>
-      <div class="cap">FULLNESS<span class="jp">まんぷく</span></div>
-      <div class="gauge" id="gauge"></div>
-      <div class="gauge-row">
-        <span id="fullness-word">-</span>
-        <span id="fullness-value">--%</span>
+  <!-- 上：2127 未来に届いたことば -->
+  <section id="future">
+    <div class="f-head">
+      <div>
+        <div class="era"><b>2127</b> · 100年後</div>
+        <div class="f-title">未来に届いたことば</div>
+        <div class="en">WORDS DELIVERED TO 2127</div>
+      </div>
+      <div class="f-count">
+        <div class="label">今日</div>
+        <span id="count">0</span><span class="unit">こ</span>
       </div>
     </div>
-
-    <div class="hud hud-readout">
-      <div class="x" data-axis="x" data-leap-click><span class="name">X 愛情</span><span class="v" id="x-value">-</span></div>
-      <div class="y" data-axis="y" data-leap-click><span class="name">Y エネルギー</span><span class="v" id="y-value">-</span></div>
-      <div class="z" data-axis="z" data-leap-click><span class="name">Z 緊張</span><span class="v" id="z-value">-</span></div>
+    <div id="orbs"></div>
+    <div id="reading">
+      <div id="r-label"></div>
+      <div id="r-text"></div>
+      <div id="r-meta"></div>
     </div>
-
-    <div id="axis-card"><div class="time"></div></div>
+    <div class="divider"><span>▲ 100 YEARS ▲</span></div>
   </section>
 
-  <!-- コトハの にっき -->
-  <section class="diary">
-    <div class="diary-title">コトハの にっき<span class="en">DIARY</span></div>
-    <ul id="diary"></ul>
+  <!-- 下：2027 いま -->
+  <section id="now">
+    <div class="n-head">
+      <span class="era"><b>2027</b> · いま</span>
+      <span class="title">聞こえたよ</span>
+      <span id="hint">✋ 手をかざして、さわってみて</span>
+    </div>
+    <div id="heard"></div>
+    <div id="mood">
+      <div><div class="m-name">きもち<small id="m-aff">--</small></div><div class="bar"><i id="bar-aff" style="--c: var(--affection)"></i></div></div>
+      <div><div class="m-name">おなか<small id="m-full">--</small></div><div class="bar"><i id="bar-full" style="--c: var(--accent)"></i></div></div>
+      <div><div class="m-name">ねむけ<small id="m-sleep">--</small></div><div class="bar"><i id="bar-sleep" style="--c: var(--sleep)"></i></div></div>
+    </div>
+    <div class="n-actions">
+      <button class="btn main" id="btn-start">ことばを 100年後へ預ける<small>SEND WORDS TO 2127</small></button>
+      <button class="btn" id="btn-mind">コトハの心を見る<small>KOTOHA'S MIND</small></button>
+    </div>
+    <div class="n-guide">コトハに「<b>ばいばい</b>」と言っても、ことばを預けられるよ</div>
+    <div id="banner"><div class="big" id="banner-text"></div></div>
+  </section>
+
+  <!-- 旅立ち：聞く・確かめる・食べる -->
+  <section id="journey">
+    <div class="j-head">
+      <span class="title">100年後へ ことばを預ける</span>
+      <div class="steps"><span id="step-1">1 話す</span><span id="step-2">2 確かめる</span><span id="step-3">3 送る</span></div>
+    </div>
+    <div class="j-body">
+      <div class="j-part" id="j-listen">
+        <div class="prompt">100年後の、<br>まだ会ったことのない<br>だれかへ、ひとこと</div>
+        <div class="prompt-en">Say a few words to someone you will never meet, 100 years from now.</div>
+        <div class="listening"><i></i><i></i><i></i><b></b></div>
+        <div class="small-note">コトハに 話しかけてね · きいているよ</div>
+      </div>
+      <div class="j-part" id="j-confirm">
+        <div class="q">このことばを、100年後へ送る？</div>
+        <div id="draft"></div>
+        <div class="how">
+          <div>ちがったら、もう一度 話してね<small>Not right? Just say it again.</small></div>
+          <div class="palm">✋ コトハに 手のひらを見せると 送れるよ<small>Show your open palm to send.</small></div>
+        </div>
+      </div>
+      <div class="j-part" id="j-eat">
+        <div class="small-note">コトハが ことばを たべているよ</div>
+      </div>
+    </div>
+    <div class="j-actions">
+      <button class="btn main" id="btn-send">送る<small>SEND</small></button>
+      <button class="btn" id="btn-cancel">やめる<small>CANCEL</small></button>
+    </div>
+    <div class="j-time"><i id="j-time"></i></div>
+  </section>
+
+  <!-- ことばが光の玉になってのぼる -->
+  <div id="flight">
+    <div id="beam"></div>
+    <div id="flyer"><div class="f-text" id="f-text"></div><div class="f-orb"></div><div class="f-year" id="f-year">2027</div></div>
+  </div>
+
+  <!-- コトハの心（3D グラフ） -->
+  <section id="mind">
+    <div class="m-head">
+      <span class="title">コトハの心<span class="en" style="margin-left: 1.4cqh">KOTOHA'S MIND</span></span>
+      <button class="btn" id="btn-mind-close">とじる</button>
+    </div>
+    <div class="m-time"><i id="m-time"></i></div>
+    <div class="graph">
+      <canvas id="space"></canvas>
+
+      <div class="hud hud-state" id="state-box">
+        <div class="cap">STATE<span class="jp">いまの ようす</span></div>
+        <div id="state-value"><span id="state-dot"></span><span id="state-text">-</span></div>
+        <div id="state-sub">-</div>
+      </div>
+
+      <div class="hud hud-fullness" data-axis="f" data-leap-click>
+        <div class="cap">FULLNESS<span class="jp">まんぷく</span></div>
+        <div class="gauge" id="gauge"></div>
+        <div class="gauge-row">
+          <span id="fullness-word">-</span>
+          <span id="fullness-value">--%</span>
+        </div>
+      </div>
+
+      <div class="hud hud-readout">
+        <div class="x" data-axis="x" data-leap-click><span class="name">X 愛情</span><span class="v" id="x-value">-</span></div>
+        <div class="y" data-axis="y" data-leap-click><span class="name">Y エネルギー</span><span class="v" id="y-value">-</span></div>
+        <div class="z" data-axis="z" data-leap-click><span class="name">Z 緊張</span><span class="v" id="z-value">-</span></div>
+      </div>
+
+      <div id="axis-card"><div class="time"></div></div>
+    </div>
+    <div class="m-foot">
+      <div>コトハの気分は、来てくれた人みんなの接し方で動きます。</div>
+      <div>数字や まんぷくを押すと、説明が出るよ · グーでつかむと 回せるよ</div>
+    </div>
   </section>
 
   <div id="link">LIVE</div>
 </div>
 
+<script src="graph.js"></script>
 <script>
 // =====================================================================
-//  1. サーバーから値をもらう（自分で書いた get_json と同じ考え方）
-//     住所に ?demo をつけると、brain なしで動きを確かめられる
+//  0. 会場で変えてよい値
 // =====================================================================
+const READ_SECONDS = 6;      // 玉を 1つ開いて読ませる間隔（秒）
+const READ_HOLD = 12;        // 玉を押したら、その玉をこの秒数読ませる
+const MAX_ORBS = 150;        // 玉を新しいものからいくつまで出すか
+const AUTO_TURN = 0.025;     // 玉の群れがひとりでに回る速さ（1秒に何ラジアン）
+const LEAP_TURN = 1 / 2;     // Leap のグーで回すときは、マウスの何倍にするか（グラフと同じ）
+const ALONE_AFTER = 8;       // 近くに人がいなくなってこの秒数で、呼びこみの画面（上を大きく）
+const GRAPH_SECONDS = 45;    // コトハの心（3D グラフ）を自動で閉じる秒数
+const HINT_AFTER = 30;       // 手をかざさない時間がこの秒数続いたら、Leap の案内を出す
+const HEARD_SECONDS = 10;    // 聞こえたことばを出す秒数（brain の HEARD_SECONDS とそろえる）
+const RISE_SECONDS = 7;      // 未来へ：玉が 2027 から 2127 へのぼる秒数
+const YOURS_SECONDS = 20;    // 戻ったあとも、その人の玉を「あなたのことば」として光らせる秒数
+const NEIGHBOR_TEXT = "となりの画面で、コトハが<br><b>2127年の研究所</b>に つくよ";
 
-const DEMO = new URLSearchParams(location.search).has("demo");
+// 言語ごとの玉の色（点数では変えない）。lang は voice.py の文字にする AI が返す "ja" "en" など
+const LANG = {
+  ja: { name: "日本語",   color: "#ffb454" },
+  en: { name: "English",  color: "#3fe0d0" },
+  fr: { name: "Français", color: "#a98bff" },
+  zh: { name: "中文",     color: "#ff6fae" },
+  tr: { name: "Türkçe",   color: "#5aa8ff" },
+};
+const OTHER_LANG = { name: "", color: "#9fb0bb" };
+function langOf(code) { return LANG[String(code || "").slice(0, 2).toLowerCase()] || OTHER_LANG; }
 
-// サーバーから届いた最新の値
-let target = { affection: 0.5, energy: 0.5, tension: 0, fullness: 0.5 };
-// 画面に表示している値（target に向かって、なめらかに近づく）
-const shown = { affection: 0.5, energy: 0.5, tension: 0, fullness: 0.5 };
-let latest = null;
 
-async function get_json() {
-  if (DEMO) return demoState();
-  const res = await fetch("/state");
+// =====================================================================
+//  1. brain から値をもらう（0.5秒ごと）。?demo のときは、にせの brain（下の 7）から
+// =====================================================================
+const params = new URLSearchParams(location.search);
+const DEMO = params.has("demo");
+const stage = document.getElementById("stage");
+const $ = id => document.getElementById(id);
+
+let latest = null;           // いちばん新しい /state
+let scene = "normal";
+let sceneStart = performance.now();   // その場面になった時刻（この PC の時計で）
+let sceneLimit = null;
+let nearAt = performance.now();       // 最後に近くに人がいた時刻
+let yoursUntil = 0;          // 戻ったあと「あなたのことば」を光らせる期限
+let lastSent = null;
+
+async function getState() {
+  if (DEMO) return demo.state();
+  const res = await fetch("/state", { cache: "no-store" });
   return await res.json();
 }
 
-async function update() {
-  const link = document.getElementById("link");
+async function command(action) {     // ボタン → brain（始める・送る・やめる）
+  if (DEMO) { demo.command(action); update(); return; }
   try {
-    const data = await get_json();
+    await fetch("/command", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+  } catch (e) { /* brain が止まっているとき。何もしない */ }
+  setTimeout(update, 150);                 // すぐ画面に反映させる
+}
+
+async function update() {
+  const link = $("link");
+  try {
+    const data = await getState();
     latest = data;
-    target = {
-      affection: data.affection ?? 0.5,
-      energy: data.energy ?? 0.5,
-      tension: data.tension ?? data.stress ?? 0,   // サーバーの名前が tension でも stress でも読める
-      fullness: data.fullness ?? 0.5,
-    };
-    showState(data);
-    showDiary(data.diary);
+    receive(data);
     link.textContent = DEMO ? "DEMO" : "LIVE";
     link.className = "";
   } catch (e) {
-    // brain.py が止まっているとき。値は最後のまま残す
+    // brain.py が止まっているとき。画面は最後のまま残す
     link.textContent = "SIGNAL LOST";
     link.className = "lost";
   }
 }
+function receive(data) {
+  const now = performance.now();
+  // 場面が変わった・時計が 0.7秒以上ずれたら、場面の始まりを合わせ直す（言い直すと確かめるの時間が 0 に戻る）
+  const start = now - (data.scene_time || 0) * 1000;
+  const changed = data.scene !== scene;
+  if (changed || Math.abs(start - sceneStart) > 700) sceneStart = start;
+  if (changed) enterScene(scene, data.scene, data);
+  scene = data.scene || "normal";
+  sceneLimit = data.scene_limit || null;
+  if (data.near) nearAt = now;
+  if (data.sent) lastSent = data.sent;
 
-setInterval(update, 500);
-update();
+  syncOrbs(data.messages || []);
+  syncHeard(data.heard || []);
+  showMood(data);
+  showDraft(data.draft);
+  kotohaGraph.update(data);
+}
 
-// ?demo のときのにせものの値
-function demoState() {
-  const t = performance.now() / 1000;
-  return {
-    affection: 0.5 + 0.35 * Math.sin(t * 0.21),
-    energy: 0.55 + 0.3 * Math.sin(t * 0.13 + 1),
-    tension: 0.4 + 0.3 * Math.sin(t * 0.17 + 2),
-    fullness: 0.5 + 0.45 * Math.sin(t * 0.09),
-    state: Math.sin(t * 0.05) > 0.6 ? "sleeping" : "awake",
-    sleep_time: t, time: t,
-    diary: [
-      { time: "14:32", text: "あかい ふくの ひとが 「かわいいね」って いってくれた。うれしくて ちょっと まわった。" },
-      { time: "14:18", text: "ピストルで うたれた。びっくりして かくれた。" },
-      { time: "13:55", text: "ことばの たばを たべた。おなかいっぱい。" },
-      { time: "13:40", text: "ねむくなってきた。" },
-      { time: "13:12", text: "たくさん なでてもらった。" },
-    ],
-  };
+// 場面が変わったとき
+function enterScene(from, to, data) {
+  if (to !== "normal") closeMind();
+  if (from === "return" && to === "normal") yoursUntil = performance.now() + YOURS_SECONDS * 1000;
+  if (to === "listen" || to === "confirm" || to === "eat") yoursUntil = 0;
+  const flyer = $("flyer");
+  if (to === "eat") {
+    $("f-text").textContent = data.sent ? data.sent.text : "";
+    flyer.classList.remove("grow"); void flyer.offsetWidth; flyer.classList.add("grow");
+  }
 }
 
 
 // =====================================================================
-//  2. まんぷく・いまの ようす
+//  2. 上：今日のことば（光の玉）
 // =====================================================================
+const orbsBox = $("orbs");
+const orbs = new Map();      // no → { el, msg, a（円柱のどの向きか）, h（高さ 0〜1）, depth }
+const GOLDEN = 2.399963;     // 玉をむらなく散らす角度（黄金角）
+let rot = 0;                 // 群れの回り具合
+let shownCount = 0, countReady = false, prevPending = null;
 
-// ゲージの目盛り（20個）を作っておく
-const gauge = document.getElementById("gauge");
-for (let i = 0; i < 20; i++) gauge.appendChild(document.createElement("i"));
+// 番号から、毎回同じ 0〜1 の数を作る（ページを開き直しても玉の場所が変わらない）
+function hash(n) { const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); }
 
-function fullnessWord(v) {
-  if (v < 0.15) return "STARVING";
-  if (v < 0.4) return "HUNGRY";
-  if (v < 0.75) return "SATISFIED";
-  return "FULL";
+function syncOrbs(messages) {
+  const list = messages.slice(-MAX_ORBS);
+  const keep = new Set(list.map(m => m.no));
+  for (const [no, o] of orbs) if (!keep.has(no)) { o.el.remove(); orbs.delete(no); }
+  for (const m of list) {
+    if (orbs.has(m.no)) continue;
+    const el = document.createElement("button");
+    el.className = "orb";
+    el.type = "button";
+    el.style.setProperty("--c", langOf(m.lang).color);
+    el.innerHTML = '<i></i><span class="tag">あなたのことば</span>';
+    el.addEventListener("click", () => { if (!dragMoved) openOrb(m.no, READ_HOLD); });
+    orbsBox.appendChild(el);
+    orbs.set(m.no, { el, msg: m, a: m.no * GOLDEN, h: 0.1 + 0.8 * hash(m.no), depth: 1 });
+  }
 }
-function fullnessColor(v) {
-  return v < 0.15 ? "#ff6a4a" : v < 0.4 ? "#ffc040" : "#3fe0f0";
+
+// グー（Leap）・マウス・タッチでつかんで、左右に動かすと群れが回る
+let drag = null, dragMoved = false;
+orbsBox.addEventListener("pointerdown", e => {
+  drag = { x: e.clientX, rot, turn: Math.PI / Math.max(1, orbsBox.clientWidth) * (e.pointerId === 77 ? LEAP_TURN : 1) };
+  dragMoved = false;
+});
+window.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x;
+  if (Math.abs(dx) > 8) dragMoved = true;
+  rot = drag.rot + dx * drag.turn;
+});
+window.addEventListener("pointerup", () => { drag = null; setTimeout(() => { dragMoved = false; }, 50); });   // click は pointerup のすぐあとに来るので、それが済んでから戻す
+window.addEventListener("pointercancel", () => { drag = null; });
+
+// 玉を動かす（毎フレーム）
+function moveOrbs(dt, t, pendingNo, openNo, yoursNo) {
+  const steer = orbs.get(pendingNo ?? yoursNo);
+  if (steer && !drag) {
+    let diff = -(steer.a + rot);                         // 手前の真ん中（角度 0）までの残り
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));   // いちばん近い回り方にする（-π〜π）
+    rot += diff * Math.min(1, dt * 1.5);
+  } else if (!drag) rot += dt * AUTO_TURN;
+  const W = orbsBox.clientWidth, H = orbsBox.clientHeight;
+  const R = W * 0.4;
+  for (const [no, o] of orbs) {
+    const a = o.a + rot;
+    o.depth = Math.cos(a);
+    const k = (o.depth + 1) / 2;                       // 1＝手前、0＝向こう側
+    const x = W / 2 + R * Math.sin(a);
+    const y = H * (0.08 + 0.84 * o.h) + Math.sin(t * 0.6 + no) * H * 0.015;
+    const s = 0.5 + 0.5 * k;
+    o.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${s})`;
+    o.el.style.opacity = (0.18 + 0.82 * k).toFixed(2);
+    o.el.style.zIndex = no === yoursNo ? 200 : Math.round(k * 100);
+    o.el.classList.toggle("back", o.depth < -0.15);
+    o.el.classList.toggle("hidden", no === pendingNo);
+    o.el.classList.toggle("open", no === openNo && no !== yoursNo);
+    o.el.classList.toggle("yours", no === yoursNo);
+  }
 }
 
-let gaugeKey = "";
-function drawGauge(v) {
-  const cells = gauge.children;
-  const on = Math.round(v * cells.length);
-  const color = fullnessColor(v);
-  if (gaugeKey !== on + color) {              // 変わったときだけ塗り直す
-    gaugeKey = on + color;
-    for (let i = 0; i < cells.length; i++) {
-      cells[i].style.background = i < on ? color : "";
-      cells[i].style.boxShadow = i < on ? `0 0 0.8cqh ${color}88` : "";
+// 玉の今の場所（舞台の中の px）。のぼる玉の行き先に使う
+function orbPoint(no) {
+  const o = orbs.get(no);
+  const s = stage.getBoundingClientRect();
+  if (!o) { const b = orbsBox.getBoundingClientRect(); return { x: b.left + b.width / 2 - s.left, y: b.top + b.height / 2 - s.top }; }
+  const r = o.el.getBoundingClientRect();
+  return { x: r.left + r.width / 2 - s.left, y: r.top + r.height / 2 - s.top };
+}
+
+// ---- 開いて読ませる ----
+let readNo = null, readUntil = 0, cardNo = undefined, cardYours = false;
+const recent = [];           // 最近読ませた玉（すぐに同じ玉をくり返さない）
+
+function openOrb(no, seconds) {
+  readNo = no;
+  readUntil = performance.now() + seconds * 1000;
+  recent.push(no);
+  if (recent.length > 6) recent.shift();
+}
+
+function pickNext(pendingNo) {
+  const all = [...orbs.values()].filter(o => o.msg.no !== pendingNo);
+  if (all.length === 0) { readNo = null; return; }
+  let pool = all.filter(o => o.depth > 0.25 && !recent.includes(o.msg.no));   // 手前にある玉から選ぶ
+  if (pool.length === 0) pool = all.filter(o => !recent.includes(o.msg.no));
+  if (pool.length === 0) pool = all;
+  openOrb(pool[Math.floor(Math.random() * pool.length)].msg.no, READ_SECONDS);
+}
+
+function readSize(text, big) {
+  const n = [...text].length;
+  const base = n <= 20 ? 3.6 : n <= 45 ? 3.0 : n <= 90 ? 2.5 : 2.1;
+  return (big ? base * 1.12 : base) + "cqh";
+}
+
+// 下のカードに、開いた玉のことばを出す（変わったときだけ、ふわっと入れかえる）
+function showCard(no, yours) {
+  if (no === cardNo && yours === cardYours) return;
+  const first = cardNo === undefined;
+  cardNo = no; cardYours = yours;
+  const card = $("reading");
+  const fill = () => {
+    const o = no != null ? orbs.get(no) : null;
+    if (!o) {
+      card.classList.add("empty");
+      card.style.setProperty("--c", "var(--future)");
+      $("r-label").textContent = "";
+      $("r-text").textContent = "まだ だれも 送っていない。最初のひとことを、100年後へ。";
+      $("r-text").className = "short";
+      $("r-text").style.setProperty("--rs", "2.6cqh");
+      $("r-meta").textContent = "";
+    } else {
+      const m = o.msg, lang = langOf(m.lang);
+      card.classList.remove("empty");
+      card.style.setProperty("--c", yours ? "var(--future)" : lang.color);
+      $("r-label").textContent = yours ? "あなたのことば · 2127年に とどいた" : "";
+      $("r-text").textContent = m.text;
+      $("r-text").className = [...m.text].length <= 60 ? "short" : "";
+      $("r-text").style.setProperty("--rs", readSize(m.text, stage.classList.contains("alone")));
+      $("r-meta").textContent = [m.time, lang.name, `今日 ${m.no}こ目`].filter(Boolean).join("  ·  ");
     }
-  }
-  document.getElementById("fullness-value").textContent = Math.round(v * 100) + "%";
-  document.getElementById("fullness-word").textContent = fullnessWord(v);
-}
-
-function clock(seconds) {
-  const s = Math.floor(seconds || 0);
-  const h = String(Math.floor(s / 3600)).padStart(2, "0");
-  const m = String(Math.floor(s / 60) % 60).padStart(2, "0");
-  const sec = String(s % 60).padStart(2, "0");
-  return h + ":" + m + ":" + sec;
-}
-
-const STATE_TEXT = { awake: "AWAKE", sleeping: "SLEEPING", waking: "WAKING UP" };
-
-function showState(data) {
-  const state = data.state || "awake";
-  document.getElementById("state-box").className = "hud hud-state " + state;
-  document.getElementById("state-text").textContent = STATE_TEXT[state] || state.toUpperCase();
-  document.getElementById("state-sub").textContent =
-    state === "sleeping" ? "SLEEP " + clock(data.sleep_time) : "ENERGY " + Math.round((data.energy ?? 0) * 100) + "%";
+    card.classList.remove("fade");
+  };
+  if (first) { fill(); return; }
+  card.classList.add("fade");
+  setTimeout(fill, 400);
 }
 
 
 // =====================================================================
-//  3. コトハの にっき
-//     サーバーの /state に "diary" が入るようになったら表示される
-//     diary: [{"time": "14:02", "text": "..."}, ...]（新しい順）
+//  3. 下：聞こえたことば・コトハの気分
 // =====================================================================
+const heardBox = $("heard");
+let heardItems = [];         // { text, born（この PC の時計で聞こえた時刻）, el }
 
-let lastDiary = null;
-
-function showDiary(items) {
-  const key = JSON.stringify(items || []);
-  if (lastDiary === key) return;             // 変わっていなければ書き直さない
-  lastDiary = key;
-
-  const list = document.getElementById("diary");
-  list.innerHTML = "";
-  if (!items || items.length === 0) {
-    const li = document.createElement("li");
-    li.className = "empty";
-    li.textContent = "（まだ なにも かいていない）";
-    list.appendChild(li);
-    return;
+function syncHeard(list) {
+  const now = performance.now();
+  let added = false;
+  for (const h of list) {
+    const born = now - (h.ago || 0) * 1000;
+    if (heardItems.some(x => x.text === h.text && Math.abs(x.born - born) < 1500)) continue;
+    const el = document.createElement("div");
+    el.className = "w";
+    el.style.setProperty("--c", langOf(h.lang).color);
+    el.textContent = h.text;
+    heardItems.push({ text: h.text, born, el });
+    added = true;
   }
-  for (const item of items.slice(0, 30)) {    // 新しい順に30件まで（brain も 30件残す）
-    const li = document.createElement("li");
-    const t = document.createElement("span");
-    t.className = "t";
-    t.textContent = item.time || "";
-    const body = document.createElement("span");
-    body.textContent = item.text ?? item;
-    li.append(t, body);
-    list.appendChild(li);
-  }
-  list.scrollTop = 0;                           // 新しい日記が来たら、いちばん上（最新）に戻る
-  diaryScrolled();
+  if (!added) return;
+  heardItems.sort((a, b) => a.born - b.born);
+  while (heardItems.length > 5) heardItems.shift().el.remove();
+  for (const x of heardItems) heardBox.appendChild(x.el);   // 古い順に並べる（新しいものがいちばん下）
 }
 
-// 日記のスクロール：グー（Leap）・マウス・タッチでつかんで上下に動かす。
-// 紙をつかむように、手を上げると下の（古い）日記が出てくる。
-// DIARY_RETURN 秒だれも触らなければ、ゆっくりいちばん上（最新）に戻る（次の人のため）
-const DIARY_RETURN = 20;
-const diaryList = document.getElementById("diary");
-let diaryDrag = null;
-let diaryTouched = 0;
-
-function diaryScrolled() {
-  diaryList.classList.toggle("scrolled", diaryList.scrollTop > 2);
+function moveHeard(now) {
+  const px = stage.clientHeight / 100;                 // 1cqh が何 px か
+  heardItems = heardItems.filter(x => {
+    const age = (now - x.born) / 1000;
+    if (age > HEARD_SECONDS) { x.el.remove(); return false; }
+    const fadeIn = Math.min(1, age * 3);
+    const fadeOut = Math.pow(1 - age / HEARD_SECONDS, 0.6);
+    x.el.style.opacity = (fadeIn * fadeOut).toFixed(2);
+    x.el.style.transform = `translateY(${(-age * 0.5 * px).toFixed(1)}px)`;   // 少しずつ上へのぼる（でも 2127 には届かない）
+    return true;
+  });
+  let none = heardBox.querySelector(".none");
+  if (heardItems.length === 0 && !none) {
+    none = document.createElement("div");
+    none.className = "none";
+    none.textContent = "コトハに 話しかけてみて";
+    heardBox.appendChild(none);
+  } else if (heardItems.length > 0 && none) none.remove();
 }
-diaryList.addEventListener("scroll", diaryScrolled);
-diaryList.addEventListener("pointerdown", e => {
-  diaryDrag = { y: e.clientY, top: diaryList.scrollTop };
-  diaryTouched = performance.now();
-  try { diaryList.setPointerCapture(e.pointerId); } catch (_) {}   // Leap の手（にせのポインター）ではつかめないので、失敗しても止めない
-});
-diaryList.addEventListener("pointermove", e => {
-  if (!diaryDrag) return;
-  diaryList.scrollTop = diaryDrag.top + (diaryDrag.y - e.clientY);
-  diaryTouched = performance.now();
-});
-const diaryRelease = () => { diaryDrag = null; diaryTouched = performance.now(); };
-diaryList.addEventListener("pointerup", diaryRelease);
-diaryList.addEventListener("pointercancel", diaryRelease);
-diaryList.addEventListener("wheel", () => { diaryTouched = performance.now(); });
-setInterval(() => {
-  if (!diaryDrag && diaryList.scrollTop > 0 && performance.now() - diaryTouched > DIARY_RETURN * 1000) {
-    diaryList.scrollTo({ top: 0, behavior: "smooth" });
-  }
-}, 1000);
+
+function showMood(d) {
+  const aff = d.affection ?? 0.5, full = d.fullness ?? 0.5, energy = d.energy ?? 0.5;
+  $("bar-aff").style.width = (aff * 100) + "%";
+  $("m-aff").textContent = aff >= 0.65 ? "ごきげん" : aff <= 0.35 ? "ふきげん" : "ふつう";
+  $("bar-full").style.width = (full * 100) + "%";
+  $("bar-full").style.setProperty("--c", kotohaGraph.fullnessColor(full));
+  $("m-full").textContent = full >= 0.75 ? "いっぱい" : full < 0.15 ? "ぺこぺこ" : full < 0.4 ? "すいた" : "ふつう";
+  const sleeping = d.state === "sleeping";
+  $("bar-sleep").style.width = ((sleeping ? 1 : 1 - energy) * 100) + "%";
+  $("m-sleep").textContent = sleeping ? "ねている" : energy <= 0.15 ? "ねむい" : energy >= 0.6 ? "げんき" : "ふつう";
+}
 
 
 // =====================================================================
-//  4. 3D グラフ（X 愛情・Y エネルギー・Z 緊張）
+//  4. 旅立ち（聞く・確かめる・食べる・未来へ・戻る）
 // =====================================================================
-
-const canvas = document.getElementById("space");
-const ctx = canvas.getContext("2d");
-const css = getComputedStyle(document.documentElement);
-const COLOR = {
-  ink: css.getPropertyValue("--ink").trim(),
-  x: css.getPropertyValue("--affection").trim(),
-  y: css.getPropertyValue("--energy").trim(),
-  z: css.getPropertyValue("--tension").trim(),
-  accent: css.getPropertyValue("--accent").trim(),
-};
-const FONT = `Consolas, "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif`;
-
-let W = 0, H = 0, dpr = 1;
-function resize() {
-  dpr = window.devicePixelRatio || 1;
-  W = canvas.clientWidth;
-  H = canvas.clientHeight;
-  canvas.width = W * dpr;
-  canvas.height = H * dpr;
+let draftKey = "";
+function showDraft(draft) {
+  const key = draft ? draft.text : "";
+  if (key === draftKey) return;
+  draftKey = key;
+  const el = $("draft");
+  el.textContent = key;
+  const n = [...key].length;
+  el.style.setProperty("--ds", (n <= 16 ? 4.6 : n <= 32 ? 3.8 : n <= 70 ? 3.0 : 2.4) + "cqh");
+  el.classList.remove("new"); void el.offsetWidth; el.classList.add("new");   // 言い直すと、ふわっと入れかわる
 }
-new ResizeObserver(resize).observe(canvas);
 
-// ドラッグで回せる。ダブルクリックで元に戻る
-// Leap の手でも、グーでにぎって動かすと回る（leap_cursor.js がドラッグを送る）
-// 回る量：画面で 1px 動かすと TURN だけ回る。Leap の手は少し動かすだけでカーソルが大きく動くので、
-// グーでつかんだとき（pointerId 77 は leap_cursor.js のにせのポインター）だけ LEAP_TURN 倍にする（2026-12-18、koki）
-const TURN = 0.008;
-const LEAP_TURN = 1 / 2;
-let dragYaw = 0, dragPitch = 0, dragging = null;
-canvas.addEventListener("pointerdown", e => { dragging = { x: e.clientX, y: e.clientY, yaw: dragYaw, pitch: dragPitch, turn: e.pointerId === 77 ? TURN * LEAP_TURN : TURN }; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} });   // Leap の手（にせのポインター）だとつかめないので、失敗しても止めない
-canvas.addEventListener("pointermove", e => {
-  if (!dragging) return;
-  dragYaw = dragging.yaw + (e.clientX - dragging.x) * dragging.turn;
-  dragPitch = dragging.pitch + (e.clientY - dragging.y) * dragging.turn;   // 上下も止めずに、ぐるっと一周できる
-});
-canvas.addEventListener("pointerup", () => { dragging = null; });
-canvas.addEventListener("dblclick", () => { dragYaw = 0; dragPitch = 0; });
+$("btn-start").addEventListener("click", () => command("start"));
+$("btn-send").addEventListener("click", () => command("send"));
+$("btn-cancel").addEventListener("click", () => command("cancel"));
 
-// ---------------------------------------------------------------------
-//  軸の説明：下の 3つの欄と、右上のまんぷくを押す（マウス・タッチ・Leap で指を押しこむ）と、
-//  その軸の説明カードが出て、その軸だけ明るくなる。AXIS_SECONDS 秒で消える。もう一度押しても消える
-//  文はここを書きかえる
-// ---------------------------------------------------------------------
-const AXIS_SECONDS = 8;
-const AXIS_TEXT = {
-  x: { title: "X 愛情", color: "--affection",
-       lead: "コトハが どれだけ あなたを すきか",
-       rows: [["上がる", "えがお・手をひらく・ピース・ILoveYou・「かわいい」"],
-              ["下がる", "グー・👎・しかめっつら"]] },
-  y: { title: "Y エネルギー", color: "--energy",
-       lead: "げんきさ",
-       rows: [["", "時間がたつと下がり、0 になると ねむる。しばらくすると おきる。"]] },
-  f: { title: "まんぷく", color: "--accent",
-       lead: "コトハの おなかの ぐあい",
-       rows: [["へる", "時間がたつと すこしずつ（約17分で からっぽ）"],
-              ["ふえる", "「ばいばい」と言うと、みんなの ことばの たばを たべて いっぱいになる"]] },
-  z: { title: "Z 緊張", color: "--tension",
-       lead: "どきどき・こわさ",
-       rows: [["上がる", "グー・👎・しかめっつら"],
-              ["下がる", "えがお・ピース・手をひらく"]] },
-};
+const ease = p => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
 
-let focusAxis = null;      // いま説明している軸（"x" "y" "z"）。なければ null
-let focusUntil = 0;
-const axisCard = document.getElementById("axis-card");
-
-function showAxis(key) {
-  document.querySelectorAll("[data-axis]").forEach(d => d.classList.toggle("on", d.dataset.axis === key));
-  if (!key) {
-    focusAxis = null;
-    axisCard.classList.remove("show");
-    return;
+function journeyFrame(now, elapsed) {
+  // 残り時間の線
+  $("j-time").style.width = sceneLimit ? (Math.max(0, 1 - elapsed / sceneLimit) * 100) + "%" : "0%";
+  // 手順の 1 2 3
+  const step = { listen: 1, confirm: 2, eat: 3 }[scene] || 0;
+  for (let i = 1; i <= 3; i++) {
+    $("step-" + i).className = i < step ? "done" : i === step ? "on" : "";
   }
-  const a = AXIS_TEXT[key];
-  focusAxis = key;
-  focusUntil = performance.now() + AXIS_SECONDS * 1000;
-  axisCard.style.setProperty("--c", `var(${a.color})`);
-  axisCard.innerHTML =
-    `<div class="title">${a.title}</div><div class="lead">${a.lead}</div>` +
-    a.rows.map(([k, t]) => `<div class="row">${k ? `<b>${k}</b>` : ""}<span>${t}</span></div>`).join("") +
-    `<div class="time"></div>`;
-  axisCard.classList.add("show");
-}
 
-document.querySelectorAll("[data-axis]").forEach(d => {
-  d.addEventListener("click", () => showAxis(focusAxis === d.dataset.axis ? null : d.dataset.axis));
-});
-
-// 残り時間の線を縮め、時間が来たら閉じる（draw から毎フレーム呼ぶ）
-function updateAxisCard(now) {
-  if (!focusAxis) return;
-  const left = (focusUntil - now) / (AXIS_SECONDS * 1000);
-  if (left <= 0) { showAxis(null); return; }
-  const bar = axisCard.querySelector(".time");
-  if (bar) bar.style.width = (left * 100) + "%";
-}
-
-// 説明中は、ほかの軸をうすくする
-function axisAlpha(key, base = 1) {
-  const isAxis = focusAxis === "x" || focusAxis === "y" || focusAxis === "z";   // まんぷく（f）のときは、うすくしない
-  return isAxis && focusAxis !== key ? base * 0.18 : base;
-}
-
-let yaw = 0, pitch = 0, scale = 1, cx = 0, cy = 0;
-
-// 3D の点 [x, y, z]（それぞれ 0〜1）を、画面の位置に変える
-function project(p) {
-  const x = p[0] - 0.5, y = p[1] - 0.5, z = p[2] - 0.5;
-  const x1 = x * Math.cos(yaw) - z * Math.sin(yaw);
-  const z1 = x * Math.sin(yaw) + z * Math.cos(yaw);
-  const y2 = y * Math.cos(pitch) - z1 * Math.sin(pitch);
-  const z2 = y * Math.sin(pitch) + z1 * Math.cos(pitch);
-  const persp = CAMERA / (CAMERA - z2);        // 手前ほど大きく見える（カメラが近いほど強くなる）
-  return { x: cx + x1 * scale * persp, y: cy - y2 * scale * persp, depth: z2 };
-}
-
-// カメラの近さ。小さいほど近く、遠近感が強くなる（2 より小さくはしない）
-const CAMERA = 2.3;
-// グラフの大きさ。1 で画面の幅いっぱい。大きくすると、回したときに端が少しはみ出す
-const ZOOM = 1.08;
-
-function line(a, b, color, width = 1, dash = []) {
-  const p = project(a), q = project(b);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width;
-  ctx.setLineDash(dash);
-  ctx.beginPath();
-  ctx.moveTo(p.x, p.y);
-  ctx.lineTo(q.x, q.y);
-  ctx.stroke();
-  ctx.setLineDash([]);
-}
-
-function text(str, pt, color, size, align = "center", weight = "") {
-  const p = project(pt);
-  ctx.font = `${weight} ${size}px ${FONT}`;
-  // 画面の端からはみ出しそうなときは、内側に寄せて全部読めるようにする
-  const half = ctx.measureText(str).width / 2 + 6;
-  if (align === "center") p.x = Math.max(half, Math.min(W - half, p.x));
-  ctx.textAlign = align;
-  ctx.textBaseline = "middle";
-  ctx.strokeStyle = "rgba(0,0,0,0.85)";   // 文字のまわりを黒でふちどって、線と重なっても読めるように
-  ctx.lineWidth = 5;
-  ctx.lineJoin = "round";
-  ctx.strokeText(str, p.x, p.y);
-  ctx.fillStyle = color;
-  ctx.fillText(str, p.x, p.y);
-}
-
-// グラフの大きさと真ん中の位置を決める。
-// どの向きに回しても大きさが変わらないように、「中心から軸の先までの長さ」だけで決める。
-// 上の文字（ようす・まんぷく）と下の数字の分だけ、上下をあけておく
-const AXIS = 0.64;   // 中心から軸の先（矢印）までの長さ
-function fit() {
-  const padX = W * 0.04;
-  const padTop = H * 0.13, padBottom = H * 0.12;
-  const reach = 2 * AXIS * CAMERA / (CAMERA - AXIS * 0.6);
-  scale = Math.min((W - padX * 2) / reach, (H - padTop - padBottom) / reach) * ZOOM;
-  cx = W / 2;
-  cy = padTop + (H - padTop - padBottom) / 2;
-}
-
-// 中心（0.5, 0.5, 0.5）を通る水平な面に、同心円を描く
-function drawRing(radius, color, width = 1) {
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width;
-  ctx.beginPath();
-  for (let i = 0; i <= 96; i++) {
-    const a = i / 96 * Math.PI * 2;
-    const p = project([0.5 + Math.cos(a) * radius, 0.5, 0.5 + Math.sin(a) * radius]);
-    if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+  // 光の玉
+  const flyer = $("flyer"), beam = $("beam");
+  const s = stage.getBoundingClientRect();
+  if (scene === "eat") {
+    const j = document.querySelector("#journey .j-body").getBoundingClientRect();
+    flyer.style.top = (j.top + j.height * 0.42 - s.top) + "px";
+    flyer.classList.add("on");
+    beam.style.opacity = 0;
+  } else if (scene === "future" && elapsed < RISE_SECONDS + 0.6) {
+    const p = ease(Math.min(1, elapsed / RISE_SECONDS));
+    const y0 = s.height * 0.8;                         // 下のお知らせの文の、少し上から
+    const to = orbPoint(latest && latest.sent ? latest.sent.no : null);
+    flyer.style.top = (y0 + (to.y - y0) * p) + "px";
+    flyer.style.left = (s.width / 2 + (to.x - s.width / 2) * Math.max(0, (p - 0.75) / 0.25)) + "px";
+    flyer.style.transform = `scale(${1 - 0.7 * p})`;
+    $("f-year").textContent = 2027 + Math.round(100 * p);
+    flyer.classList.toggle("on", elapsed < RISE_SECONDS);
+    beam.style.opacity = elapsed < RISE_SECONDS ? 1 : 0;
+  } else {
+    flyer.classList.remove("on");
+    flyer.style.left = "50%";
+    flyer.style.transform = "";
+    beam.style.opacity = 0;
   }
-  ctx.stroke();
+
+  // 下のお知らせ
+  $("banner").classList.toggle("low", scene === "future" && elapsed < RISE_SECONDS);
+  if (scene === "future") {
+    $("banner-text").innerHTML = elapsed < RISE_SECONDS ? "あなたのことばが、<br><b>100年後</b>へ のぼっていく" : NEIGHBOR_TEXT;
+  } else if (scene === "return") {
+    const no = latest && latest.sent ? latest.sent.no : "";
+    $("banner-text").innerHTML = `コトハが もどってきた<br>あなたのことばは、今日 <b>${no}こ目</b> として 2127年に とどいたよ`;
+  }
 }
 
-function arrow(from, to, color) {
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 14;
-  line(from, to, color, 2.5);
-  const a = project(from), b = project(to);
-  const ang = Math.atan2(b.y - a.y, b.x - a.x);
-  const s = Math.max(8, H * 0.016);
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(b.x, b.y);
-  ctx.lineTo(b.x - s * Math.cos(ang - 0.4), b.y - s * Math.sin(ang - 0.4));
-  ctx.lineTo(b.x - s * Math.cos(ang + 0.4), b.y - s * Math.sin(ang + 0.4));
-  ctx.closePath();
-  ctx.fill();
-  ctx.shadowBlur = 0;
+
+// =====================================================================
+//  5. コトハの心（3D グラフ）を開く・閉じる
+// =====================================================================
+let mindUntil = 0;
+function openMind() {
+  if (scene !== "normal") return;
+  stage.classList.add("mind-open");
+  mindUntil = performance.now() + GRAPH_SECONDS * 1000;
+  kotohaGraph.open();
 }
+function closeMind() {
+  if (!stage.classList.contains("mind-open")) return;
+  stage.classList.remove("mind-open");
+  kotohaGraph.close();
+}
+$("btn-mind").addEventListener("click", openMind);
+$("btn-mind-close").addEventListener("click", closeMind);
 
-// コトハが通ってきた道（あしあと）
-const trail = [];
-let trailTimer = 0;
 
-// 鼓動の色（ようすで変わる）
-const STATE_RGB = { awake: "63,224,240", sleeping: "143,134,255", waking: "255,192,64" };
-
+// =====================================================================
+//  6. 毎フレーム：場面の見た目・玉・聞こえたことば・Leap の案内
+// =====================================================================
 let lastFrame = performance.now();
-let pulse = 0;
+let lastHand = performance.now();
 
-function draw(now) {
+function frame(now) {
   const dt = Math.min(0.1, (now - lastFrame) / 1000);
   lastFrame = now;
-
-  // 表示している値を、届いた値になめらかに近づける
-  const k = 1 - Math.exp(-dt * 5);
-  for (const key in shown) shown[key] += (target[key] - shown[key]) * k;
-
-  // ゆっくり首を振るように回る（ドラッグした分も足す）
   const t = now / 1000;
-  const baseYaw = Math.PI / 4 + dragYaw;
-  const basePitch = 0.22 + dragPitch;
-  fit();
-  yaw = baseYaw + Math.sin(t * 0.16) * 0.28;
-  pitch = basePitch + Math.sin(t * 0.11) * 0.04;
+  const elapsed = (now - sceneStart) / 1000;
 
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, W, H);
+  // 舞台の場面（CSS がこれを見て、上下の大きさや出すものを変える）
+  const alone = scene === "normal" && now - nearAt > ALONE_AFTER * 1000;
+  // 送ったばかりの玉：のぼり終わるまでは群れに入れない。のぼり終わったら「あなたのことば」
+  const sentNo = latest && latest.sent ? latest.sent.no : null;
+  const pendingNo = (scene === "eat" || (scene === "future" && elapsed < RISE_SECONDS)) ? sentNo : null;
+  const cls = "stage scene-" + scene + (alone ? " alone" : "") + (pendingNo != null ? " rising" : "") +
+              (stage.classList.contains("mind-open") ? " mind-open" : "");
+  if (stage.className !== cls) stage.className = cls;
+  let yoursNo = null;
+  if ((scene === "future" && elapsed >= RISE_SECONDS) || scene === "return") yoursNo = sentNo;
+  else if (scene === "normal" && now < yoursUntil && lastSent) yoursNo = lastSent.no;
 
-  // --- 中心を通る水平な面の同心円（枠のかわりに、奥行きの手がかりにする） ---
-  for (let i = 1; i <= 5; i++) {
-    drawRing(i / 10, i === 5 ? "rgba(63,224,240,0.22)" : "rgba(255,255,255,0.07)", i === 5 ? 1.3 : 1);
+  // 今日の数（のぼっている玉は、着いてから数える）
+  const count = (latest?.today || 0) - (pendingNo != null && orbs.has(pendingNo) ? 1 : 0);
+  if (latest && (count !== shownCount || !countReady)) {
+    const el = $("count");
+    el.textContent = count;
+    if (countReady && count > shownCount) { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
+    shownCount = count;
+    countReady = true;
+  }
+  // のぼり終わった瞬間：その玉をぱっと光らせる
+  if (prevPending != null && pendingNo == null && orbs.has(prevPending)) {
+    const o = orbs.get(prevPending);
+    o.el.classList.remove("arrive"); void o.el.offsetWidth; o.el.classList.add("arrive");
+  }
+  prevPending = pendingNo;
+
+  // 読ませる玉
+  if (yoursNo != null) {
+    readNo = yoursNo;
+  } else if (readNo == null || now > readUntil || !orbs.has(readNo) || readNo === pendingNo) {
+    pickNext(pendingNo);
+  }
+  moveOrbs(dt, t, pendingNo, readNo, yoursNo);
+  showCard(readNo, yoursNo != null);
+
+  moveHeard(now);
+  journeyFrame(now, elapsed);
+
+  // コトハの心：残り時間の線と、自動で閉じる
+  if (stage.classList.contains("mind-open")) {
+    const left = (mindUntil - now) / (GRAPH_SECONDS * 1000);
+    $("m-time").style.width = Math.max(0, left * 100) + "%";
+    if (left <= 0) closeMind();
   }
 
-  // --- 軸：中心（0.5）で十字に交わる。プラス側は明るく矢印つき、マイナス側は少し暗く ---
-  const A = AXIS;
-  // （軸の説明中は、ほかの軸をうすくする：axisAlpha）
-  ctx.globalAlpha = axisAlpha("x", 0.4); line([0.5 - A,0.5,0.5], [0.5,0.5,0.5], COLOR.x, 2.5);
-  ctx.globalAlpha = axisAlpha("y", 0.4); line([0.5,0.5 - A,0.5], [0.5,0.5,0.5], COLOR.y, 2.5);
-  ctx.globalAlpha = axisAlpha("z", 0.4); line([0.5,0.5,0.5 - A], [0.5,0.5,0.5], COLOR.z, 2.5);
-  ctx.globalAlpha = axisAlpha("x"); arrow([0.5,0.5,0.5], [0.5 + A,0.5,0.5], COLOR.x);
-  ctx.globalAlpha = axisAlpha("y"); arrow([0.5,0.5,0.5], [0.5,0.5 + A,0.5], COLOR.y);
-  ctx.globalAlpha = axisAlpha("z"); arrow([0.5,0.5,0.5], [0.5,0.5,0.5 + A], COLOR.z);
-  ctx.globalAlpha = 1;
+  // Leap の案内：Leap がつながっていて、しばらく手がかざされていないときだけ
+  const leap = window.leapState;
+  if (leap && leap.hand) lastHand = now;
+  const hint = !!leap && now - leap.at < 3000 && now - lastHand > HINT_AFTER * 1000 && scene === "normal";
+  $("hint").classList.toggle("on", hint);
 
-  // 目盛り：0.1 ごとに小さな点、0 と 1 には数字
-  for (let i = 0; i <= 10; i++) {
-    const v = i / 10;
-    if (i === 5) continue;
-    for (const pt of [[v,0.5,0.5], [0.5,v,0.5], [0.5,0.5,v]]) {
-      const q = project(pt);
-      ctx.fillStyle = i % 5 === 0 ? "rgba(255,255,255,0.7)" : "rgba(255,255,255,0.3)";
-      ctx.beginPath(); ctx.arc(q.x, q.y, i % 5 === 0 ? 2.6 : 1.6, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-  const ts = Math.max(9, W * 0.022);
-  for (const v of [0, 1]) {
-    const s = v.toFixed(1);
-    text(s, [v,0.44,0.5], "#7d8c96", ts);         // X の目盛り
-    text(s, [0.44,v,0.5], "#7d8c96", ts);         // Y の目盛り
-    text(s, [0.5,0.44,v], "#7d8c96", ts);         // Z の目盛り
-  }
-  text("0.5", [0.45,0.45,0.45], "#7d8c96", ts);   // 中心
-
-  const fs = Math.max(12, W * 0.034);
-  ctx.globalAlpha = axisAlpha("x"); text("X 愛情", [0.5 + A + 0.09,0.5,0.5], COLOR.x, fs, "center", "bold");
-  ctx.globalAlpha = axisAlpha("y"); text("Y エネルギー", [0.5,0.5 + A + 0.07,0.5], COLOR.y, fs, "center", "bold");
-  ctx.globalAlpha = axisAlpha("z"); text("Z 緊張", [0.5,0.5,0.5 + A + 0.09], COLOR.z, fs, "center", "bold");
-  ctx.globalAlpha = 1;
-  updateAxisCard(now);
-
-  // --- コトハの点 ---
-  const X = shown.affection, Y = shown.energy, Z = shown.tension;
-  const P = [X, Y, Z];
-  const state = latest?.state || "awake";
-  const rgb = STATE_RGB[state] || STATE_RGB.awake;
-
-  // あしあと：0.2 秒ごとに今の場所を覚えて、古いものほどうすく描く
-  trailTimer += dt;
-  if (trailTimer > 0.2) {
-    trailTimer = 0;
-    trail.push(P.slice());
-    if (trail.length > 90) trail.shift();
-  }
-  for (let i = 1; i < trail.length; i++) {
-    const a = i / trail.length;
-    line(trail[i - 1], trail[i], `rgba(${rgb},${a * 0.45})`, 1 + a * 1.5);
-  }
-
-  // 点から中心の水平な面へ下ろした線と、そこから X 軸・Z 軸へ引いた線
-  // （どこにいるかが読み取りやすくなる）
-  const F = [X, 0.5, Z];                  // 水平な面に落ちた影
-  line(P, F, COLOR.y, 1.3, [5,5]);
-  line(F, [X,0.5,0.5], COLOR.z, 1.3, [5,5]);
-  line(F, [0.5,0.5,Z], COLOR.x, 1.3, [5,5]);
-  for (const [s, c] of [[F, "rgba(255,255,255,0.8)"], [[X,0.5,0.5], COLOR.x], [[0.5,0.5,Z], COLOR.z]]) {
-    const q = project(s);
-    ctx.fillStyle = c;
-    ctx.beginPath(); ctx.arc(q.x, q.y, 3.5, 0, Math.PI * 2); ctx.fill();
-  }
-
-  // 鼓動：起きているときは速く、寝ているときはゆっくり
-  const period = state === "sleeping" ? 4.0 : state === "waking" ? 0.6 : 1.6;
-  pulse = (pulse + dt / period) % 1;
-  const p = project(P);
-  const r = Math.max(8, W * 0.02);
-  const ring = r + pulse * r * 5;
-  ctx.strokeStyle = `rgba(${rgb},${(1 - pulse) * 0.8})`;
-  ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(p.x, p.y, ring, 0, Math.PI * 2); ctx.stroke();
-
-  const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 5);
-  glow.addColorStop(0, `rgba(${rgb},0.45)`);
-  glow.addColorStop(1, `rgba(${rgb},0)`);
-  ctx.fillStyle = glow;
-  ctx.beginPath(); ctx.arc(p.x, p.y, r * 5, 0, Math.PI * 2); ctx.fill();
-
-  // まんぷくの輪：点のまわりを、まんぷくの分だけ囲む
-  const fr = r * 2.1;
-  ctx.lineCap = "round";
-  ctx.strokeStyle = "rgba(255,255,255,0.12)";
-  ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.arc(p.x, p.y, fr, 0, Math.PI * 2); ctx.stroke();
-  const fc = fullnessColor(shown.fullness);
-  ctx.strokeStyle = fc;
-  ctx.shadowColor = fc;
-  ctx.shadowBlur = 10;
-  ctx.beginPath();
-  ctx.arc(p.x, p.y, fr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * shown.fullness);
-  ctx.stroke();
-  ctx.shadowBlur = 0;
-  ctx.lineCap = "butt";
-
-  ctx.fillStyle = "#ffffff";
-  ctx.shadowColor = `rgb(${rgb})`;
-  ctx.shadowBlur = 20;
-  ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = `rgb(${rgb})`;
-  ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.5, 0, Math.PI * 2); ctx.fill();
-
-  // 点の横の名前ラベル（ようすと、まんぷく）
-  const ls = Math.max(12, W * 0.032);
-  const lx = p.x + fr + r * 0.8, ly = p.y - r * 1.2;
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  ctx.lineJoin = "round";
-  ctx.font = `bold ${ls}px ${FONT}`;
-  ctx.strokeStyle = "rgba(0,0,0,0.85)";
-  ctx.lineWidth = 5;
-  ctx.strokeText("KOTOHA", lx, ly);
-  ctx.fillStyle = COLOR.ink;
-  ctx.fillText("KOTOHA", lx, ly);
-  ctx.font = `${ls * 0.6}px ${FONT}`;
-  const sub = (STATE_TEXT[state] || state.toUpperCase()) + "  ·  " + Math.round(shown.fullness * 100) + "%";
-  ctx.strokeText(sub, lx, ly + ls * 0.95);
-  ctx.fillStyle = `rgb(${rgb})`;
-  ctx.fillText(sub, lx, ly + ls * 0.95);
-
-  // 下の数字
-  document.getElementById("x-value").textContent = X.toFixed(2);
-  document.getElementById("y-value").textContent = Y.toFixed(2);
-  document.getElementById("z-value").textContent = Z.toFixed(2);
-
-  drawGauge(shown.fullness);
-
-  requestAnimationFrame(draw);
+  requestAnimationFrame(frame);
 }
 
-requestAnimationFrame(draw);
+
+// =====================================================================
+//  7. ?demo のときの、にせの brain（見た目を確かめるため。本番では使わない）
+//     ?demo         … 場面が順番に進む（約1分で一回り）
+//     ?demo=confirm … その場面で止める（listen / confirm / eat / future / return / alone / empty）
+//     &t=3          … その場面の 3秒目から始める
+// =====================================================================
+const demo = (() => {
+  const fixed = params.get("demo") || null;
+  const now = () => performance.now() / 1000;
+  const hhmm = () => new Date().toTimeString().slice(0, 5);
+  const SEED = [
+    ["10:04", "ja", "100年後のあなたへ。今日も空はきれいですか。"],
+    ["10:17", "en", "I hope you still have someone to laugh with."],
+    ["10:31", "ja", "元気でいてね。"],
+    ["10:48", "fr", "Prends soin de ceux que tu aimes."],
+    ["11:02", "ja", "ひいひいひいひい孫へ。おばあちゃんは、ここで笑っていたよ。"],
+    ["11:20", "zh", "愿你被温柔地爱着。"],
+    ["11:35", "tr", "Gelecekteki dostum, merhaba!"],
+    ["11:52", "ja", "ことばを選ぶのって、むずかしいけど、楽しいよ。"],
+    ["12:10", "en", "From 2027, with love."],
+    ["12:26", "ja", "あなたのことを思って、このことばを選びました。"],
+  ];
+  const DRAFTS = [
+    ["ja", "100年後のだれかへ。あなたが今日、だれかに やさしくできますように。"],
+    ["en", "Hello from 2027. Please look at the stars for me."],
+    ["ja", "未来のあなたへ、ありがとう。"],
+  ];
+  const LIMIT = { listen: 20, confirm: 30, eat: 30, future: 35, return: 5 };
+  const AUTO = { normal: 24, listen: 4, confirm: 7, eat: 4, future: 14, return: 5 };
+  let messages = fixed === "empty" ? [] : SEED.map(([time, lang, text], i) => ({ no: i + 1, time, lang, text }));
+  let scene = "normal", start = now() - Number(params.get("t") || 0), draft = null, sent = null, heard = [], near = true;
+  let pick = 0, said = {};
+
+  function go(s) { scene = s; start = now(); said = {}; }
+  function hear(text, lang) { heard.unshift({ text, lang, at: now() }); heard = heard.slice(0, 5); }
+  function makeDraft() { const [lang, text] = DRAFTS[pick++ % DRAFTS.length]; draft = { text, lang }; }
+  function send() {
+    if (scene !== "confirm" || !draft) return;
+    sent = { no: messages.length + 1, time: hhmm(), text: draft.text, lang: draft.lang };
+    messages = messages.concat([sent]);
+    draft = null;
+    go("eat");
+  }
+  function command(a) {
+    if (a === "start" && scene === "normal") { draft = null; go("listen"); }
+    else if (a === "send") send();
+    else if (a === "cancel" && (scene === "listen" || scene === "confirm")) { draft = null; go("normal"); }
+  }
+
+  // 場面を止めるとき：その場面に必要なものをそろえる
+  if (fixed && fixed !== "empty") {
+    if (["confirm", "eat", "future", "return"].includes(fixed)) { scene = "confirm"; makeDraft(); }
+    if (["eat", "future", "return"].includes(fixed)) send();
+    if (LIMIT[fixed]) scene = fixed;
+    if (fixed === "alone") near = false;
+    start = now() - Number(params.get("t") || 0);
+  }
+
+  function tick() {
+    const t = now() - start;
+    if (fixed === "normal" || fixed === "alone") {          // 止めた「ふだん」でも、ときどきことばが聞こえる
+      const k = Math.floor(t / 4);
+      if (!said[k]) { said[k] = 1; const w = [["こんにちは、コトハ", "ja"], ["かわいいね", "ja"], ["Hello!", "en"]][k % 3]; hear(w[0], w[1]); }
+    }
+    if (fixed) return;
+    if (scene === "normal") {
+      near = t < 12;
+      if (t > 2 && !said.a) { said.a = 1; hear("こんにちは、コトハ", "ja"); }
+      if (t > 5 && !said.b) { said.b = 1; hear("かわいいね", "ja"); }
+      if (t > 8 && !said.c) { said.c = 1; hear("Hello!", "en"); }
+      if (t > AUTO.normal) { near = true; go("listen"); }
+    } else if (scene === "listen" && t > AUTO.listen) { makeDraft(); hear(draft.text, draft.lang); go("confirm"); }
+    else if (scene === "confirm" && t > AUTO.confirm) send();
+    else if (scene === "eat" && t > AUTO.eat) go("future");
+    else if (scene === "future" && t > AUTO.future) go("return");
+    else if (scene === "return" && t > AUTO.return) go("normal");
+  }
+
+  function state() {
+    tick();
+    const t = now();
+    return {
+      affection: 0.5 + 0.35 * Math.sin(t * 0.21),
+      energy: 0.55 + 0.3 * Math.sin(t * 0.13 + 1),
+      tension: 0.4 + 0.3 * Math.sin(t * 0.17 + 2),
+      fullness: 0.5 + 0.45 * Math.sin(t * 0.09),
+      state: "awake", sleep_time: 0, time: t,
+      today: messages.length, messages,
+      scene, scene_time: Math.round((t - start) * 10) / 10, scene_limit: LIMIT[scene] || null,
+      draft, sent, near: scene !== "normal" || near,
+      heard: heard.filter(h => t - h.at < 10).map(h => ({ text: h.text, lang: h.lang, ago: Math.round((t - h.at) * 10) / 10 })),
+    };
+  }
+  return { state, command };
+})();
+
+// ここから動き始める（にせの brain ができてから）
+setInterval(update, 500);
+update();
+requestAnimationFrame(frame);
 </script>
 <script src="leap_cursor.js"></script>
 </body>

@@ -162,7 +162,11 @@
   // ---- leap_sensor.py につなぐ（切れても EventSource が自分でつなぎ直す）----
   const url = `http://${location.hostname || "localhost"}:8001/leap`;
   const source = new EventSource(url);
-  source.onmessage = e => onHand(JSON.parse(e.data));
+  source.onmessage = e => {
+    const d = JSON.parse(e.data);
+    window.leapState = { hand: !!d.hand, at: performance.now() };   // ページが「Leap がつながっているか・手があるか」を知るため（Leap の案内に使う）
+    onHand(d);
+  };
   source.onerror = () => onHand({ hand: false });
 
   // ためしに動かすための入り口（ブラウザのコンソールから leapCursor({hand:true,x:.5,y:.5,near:0,press:false})）

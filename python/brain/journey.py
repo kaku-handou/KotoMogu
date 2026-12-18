@@ -135,10 +135,15 @@ class Journey:
 
     #----- モニターへ -----
 
+    def limit(self): #今の場面が最長で何秒か
+        return {"listen": LISTEN_WAIT, "confirm": CONFIRM_WAIT, "eat": EAT_MAX,
+                "future": FUTURE_SECONDS, "return": RETURN_SECONDS}.get(self.scene)
+
     def state(self, now): #/state に入れるもの
         return {
             "scene": self.scene,
             "scene_time": round(now - self.scene_start, 1), #その場面になってからの秒数
+            "scene_limit": self.limit(), #その場面の長さ（モニターの残り時間の線に使う）。ふだんは None
             "draft": self.draft,
             "sent": self.sent,
             "near": self.is_near(now),
