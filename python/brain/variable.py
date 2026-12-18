@@ -1,3 +1,4 @@
+import math
 import random
 import time
 
@@ -150,6 +151,14 @@ energy_times = 0.001
 waking_times = 0.2
 probability = 0.5
 
+#気分の波（だれもいなくても、愛情と緊張がゆっくり揺れる）
+#来場者の働きかけは「気分の中心」を動かし、本当の値は中心のまわりを波で回る
+#大きさは来場者1回分（0.05〜0.1）と同じくらい。大きくしすぎると、働きかけが波に埋もれる
+MOOD_WAVE = {
+    "affection": {"size": 0.08, "period": 30}, #size：中心から何まで揺れるか　period：1周の秒数
+    "tension": {"size": 0.08, "period": 45},   #愛情とずらして、同じ輪をくり返さないようにする
+}
+
 def add(value, amount):
     value += amount
     if value > 1:
@@ -162,6 +171,7 @@ class Variable: #KOTOHAのステータスの設計図
     def __init__(self): #コンストラクタ
         self.affection = 0.5
         self.tension = 0.5
+        self.center = {"affection": 0.5, "tension": 0.5} #気分の中心（来場者の働きかけで動く）
         self.energy = 1.0
         self.fullness = 1.0
         self.state = "awake"
@@ -169,8 +179,14 @@ class Variable: #KOTOHAのステータスの設計図
         self.time = 0.0
         self.diary = [] #コトハの日記。{"time": "14:02", "text": "..."} が新しい順に並ぶ
 
+    def wave(self): #中心に波を足して、本当の値を決める
+        for key, w in MOOD_WAVE.items():
+            value = add(self.center[key], w["size"] * math.sin(2 * math.pi * self.time / w["period"]))
+            setattr(self, key, value)
+
     def update(self, dt):
         self.time += dt
+        self.wave()
         self.fullness = add(self.fullness, -fullness_times * dt)
 
         if self.state == "awake":
@@ -193,19 +209,24 @@ class Variable: #KOTOHAのステータスの設計図
 
     def write_diary(self, text):
         page = {"time": time.strftime("%H:%M"), "text": text}
-        self.diary = ([page] + self.diary)[:6] #いちばん上に足して、新しい6件だけ残す
+        self.diary = ([page] + self.diary)[:30] #いちばん上に足して、新しい30件だけ残す（モニターでグーでスクロールして読める）
 
     def apply(self, kind, what, times=1):
         if kind in EFFECTS and what in EFFECTS[kind]:
-            self.affection = add(self.affection, EFFECTS[kind][what].get("affection", 0)*times)
-            self.tension = add(self.tension, EFFECTS[kind][what].get("tension", 0)*times)
+            for key in MOOD_WAVE: #動かすのは中心。波はそのまま続く
+                self.center[key] = add(self.center[key], EFFECTS[kind][what].get(key, 0)*times)
+            self.wave()
 
         else:
             print(f"(variable) unknown EFFECTS: {what}, {kind}")
 
     def finish_video(self, name): #動画を流し終わったときの変化
         for key, amount in VIDEOS[name].items():
-            setattr(self, key, add(getattr(self, key), amount))
+            if key in MOOD_WAVE: #愛情・緊張は中心を動かす
+                self.center[key] = add(self.center[key], amount)
+            else:
+                setattr(self, key, add(getattr(self, key), amount))
+        self.wave()
 
     def random_idle_motion(self):
         tmp_dict = {}

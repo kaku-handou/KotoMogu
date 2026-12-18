@@ -110,7 +110,16 @@
   }
 
   /* 右上：まんぷく */
-  .hud-fullness { top: 2.4cqh; right: 2.6cqh; text-align: right; }
+  .hud-fullness {
+    top: 1.4cqh; right: 1.4cqh; text-align: right;
+    padding: 1cqh 1.2cqh;                     /* 押せる（さわると、まんぷくの説明が出る）。枠の線は出さず、近づくと中が光る */
+    border-radius: 1cqh;
+    pointer-events: auto;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .hud-fullness:hover, .hud-fullness.leap-hover { background: rgba(255,255,255,0.07); }
+  .hud-fullness.on { background: rgba(255,255,255,0.10); }
   .gauge {
     display: grid;
     grid-template-columns: repeat(20, 1fr);
@@ -142,7 +151,43 @@
     grid-template-columns: repeat(3, 1fr);
     text-align: center;
   }
-  .hud-readout > div { display: flex; flex-direction: column; gap: 0.2cqh; }
+  /* 3つの欄は押せる（さわると、その軸の説明が出る）。枠の線は出さず、近づくと中が光る */
+  .hud-readout > div {
+    display: flex; flex-direction: column; gap: 0.2cqh;
+    margin: 0 1.2cqh; padding: 0.8cqh 0;
+    border-radius: 1cqh;
+    pointer-events: auto;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .hud-readout > div:hover, .hud-readout > div.leap-hover { background: rgba(255,255,255,0.07); }
+  .hud-readout > div.on { background: rgba(255,255,255,0.10); }
+  .hud-readout .x { color: var(--affection); }
+  .hud-readout .y { color: var(--energy); }
+  .hud-readout .z { color: var(--tension); }
+
+  /* 軸の説明カード（欄を押すと出て、AXIS_SECONDS 秒で消える）。数字の下に出て、日記の上に重なる */
+  #axis-card {
+    position: absolute;
+    z-index: 5;
+    left: 3cqh; right: 3cqh; top: calc(100% + 1cqh);
+    padding: 2cqh 2.4cqh 2.2cqh;
+    background: rgba(4, 16, 22, 0.97);   /* 日記の上に重なるので、ほぼ透けない */
+    border: 1px solid rgba(255,255,255,0.12);
+    border-left: 0.5cqh solid var(--c, var(--accent));
+    border-radius: 1.2cqh;
+    font-family: var(--jp);
+    opacity: 0; transform: translateY(1cqh);
+    transition: opacity 0.3s, transform 0.3s;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  #axis-card.show { opacity: 1; transform: none; }
+  #axis-card .title { font-size: 2.2cqh; font-weight: bold; color: var(--c); letter-spacing: 0.1em; }
+  #axis-card .lead { margin-top: 0.8cqh; font-size: 2.1cqh; color: var(--ink); }
+  #axis-card .row { margin-top: 1cqh; font-size: 1.6cqh; color: var(--ink-2); line-height: 1.6; display: flex; gap: 1cqh; }
+  #axis-card .row b { flex: none; color: var(--c); font-weight: normal; }
+  #axis-card .time { position: absolute; left: 0; bottom: 0; height: 0.3cqh; background: var(--c); opacity: 0.6; }
   .hud-readout .name { font-family: var(--jp); font-size: 1.25cqh; letter-spacing: 0.2em; }
   .hud-readout .v { font-size: 3.4cqh; font-weight: 300; letter-spacing: 0.04em; color: var(--ink); }
   .hud-readout .x .name { color: var(--affection); }
@@ -209,13 +254,24 @@
     margin-top: 2cqh;
     flex: 1;
     min-height: 0;
-    overflow: hidden;
+    overflow-y: auto;          /* グー（Leap）・ドラッグ・ホイールでスクロールできる */
+    scrollbar-width: none;     /* スクロールバーは見せない */
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
     display: flex;
     flex-direction: column;
     gap: 1.8cqh;
     /* 下のほうはふわっと消える */
     -webkit-mask-image: linear-gradient(#000 70%, transparent);
             mask-image: linear-gradient(#000 70%, transparent);
+  }
+  #diary::-webkit-scrollbar { display: none; }
+  #diary > li { flex: none; }
+  /* 下にスクロールしたときは、上のふちもふわっと消える */
+  #diary.scrolled {
+    -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 70%, transparent);
+            mask-image: linear-gradient(transparent, #000 12%, #000 70%, transparent);
   }
   #diary li {
     word-break: auto-phrase;   /* ことばの途中で改行しない */
@@ -253,7 +309,7 @@
       <div id="state-sub">-</div>
     </div>
 
-    <div class="hud hud-fullness">
+    <div class="hud hud-fullness" data-axis="f" data-leap-click>
       <div class="cap">FULLNESS<span class="jp">まんぷく</span></div>
       <div class="gauge" id="gauge"></div>
       <div class="gauge-row">
@@ -263,10 +319,12 @@
     </div>
 
     <div class="hud hud-readout">
-      <div class="x"><span class="name">X 愛情</span><span class="v" id="x-value">-</span></div>
-      <div class="y"><span class="name">Y エネルギー</span><span class="v" id="y-value">-</span></div>
-      <div class="z"><span class="name">Z 緊張</span><span class="v" id="z-value">-</span></div>
+      <div class="x" data-axis="x" data-leap-click><span class="name">X 愛情</span><span class="v" id="x-value">-</span></div>
+      <div class="y" data-axis="y" data-leap-click><span class="name">Y エネルギー</span><span class="v" id="y-value">-</span></div>
+      <div class="z" data-axis="z" data-leap-click><span class="name">Z 緊張</span><span class="v" id="z-value">-</span></div>
     </div>
+
+    <div id="axis-card"><div class="time"></div></div>
   </section>
 
   <!-- コトハの にっき -->
@@ -419,7 +477,7 @@ function showDiary(items) {
     list.appendChild(li);
     return;
   }
-  for (const item of items.slice(0, 6)) {     // 新しい順に6件まで
+  for (const item of items.slice(0, 30)) {    // 新しい順に30件まで（brain も 30件残す）
     const li = document.createElement("li");
     const t = document.createElement("span");
     t.className = "t";
@@ -429,7 +487,41 @@ function showDiary(items) {
     li.append(t, body);
     list.appendChild(li);
   }
+  list.scrollTop = 0;                           // 新しい日記が来たら、いちばん上（最新）に戻る
+  diaryScrolled();
 }
+
+// 日記のスクロール：グー（Leap）・マウス・タッチでつかんで上下に動かす。
+// 紙をつかむように、手を上げると下の（古い）日記が出てくる。
+// DIARY_RETURN 秒だれも触らなければ、ゆっくりいちばん上（最新）に戻る（次の人のため）
+const DIARY_RETURN = 20;
+const diaryList = document.getElementById("diary");
+let diaryDrag = null;
+let diaryTouched = 0;
+
+function diaryScrolled() {
+  diaryList.classList.toggle("scrolled", diaryList.scrollTop > 2);
+}
+diaryList.addEventListener("scroll", diaryScrolled);
+diaryList.addEventListener("pointerdown", e => {
+  diaryDrag = { y: e.clientY, top: diaryList.scrollTop };
+  diaryTouched = performance.now();
+  try { diaryList.setPointerCapture(e.pointerId); } catch (_) {}   // Leap の手（にせのポインター）ではつかめないので、失敗しても止めない
+});
+diaryList.addEventListener("pointermove", e => {
+  if (!diaryDrag) return;
+  diaryList.scrollTop = diaryDrag.top + (diaryDrag.y - e.clientY);
+  diaryTouched = performance.now();
+});
+const diaryRelease = () => { diaryDrag = null; diaryTouched = performance.now(); };
+diaryList.addEventListener("pointerup", diaryRelease);
+diaryList.addEventListener("pointercancel", diaryRelease);
+diaryList.addEventListener("wheel", () => { diaryTouched = performance.now(); });
+setInterval(() => {
+  if (!diaryDrag && diaryList.scrollTop > 0 && performance.now() - diaryTouched > DIARY_RETURN * 1000) {
+    diaryList.scrollTo({ top: 0, behavior: "smooth" });
+  }
+}, 1000);
 
 
 // =====================================================================
@@ -469,6 +561,71 @@ canvas.addEventListener("pointermove", e => {
 });
 canvas.addEventListener("pointerup", () => { dragging = null; });
 canvas.addEventListener("dblclick", () => { dragYaw = 0; dragPitch = 0; });
+
+// ---------------------------------------------------------------------
+//  軸の説明：下の 3つの欄と、右上のまんぷくを押す（マウス・タッチ・Leap で指を押しこむ）と、
+//  その軸の説明カードが出て、その軸だけ明るくなる。AXIS_SECONDS 秒で消える。もう一度押しても消える
+//  文はここを書きかえる
+// ---------------------------------------------------------------------
+const AXIS_SECONDS = 8;
+const AXIS_TEXT = {
+  x: { title: "X 愛情", color: "--affection",
+       lead: "コトハが どれだけ あなたを すきか",
+       rows: [["上がる", "えがお・手をひらく・ピース・ILoveYou・「かわいい」"],
+              ["下がる", "グー・👎・しかめっつら"]] },
+  y: { title: "Y エネルギー", color: "--energy",
+       lead: "げんきさ",
+       rows: [["", "時間がたつと下がり、0 になると ねむる。しばらくすると おきる。"]] },
+  f: { title: "まんぷく", color: "--accent",
+       lead: "コトハの おなかの ぐあい",
+       rows: [["へる", "時間がたつと すこしずつ（約17分で からっぽ）"],
+              ["ふえる", "「ばいばい」と言うと、みんなの ことばの たばを たべて いっぱいになる"]] },
+  z: { title: "Z 緊張", color: "--tension",
+       lead: "どきどき・こわさ",
+       rows: [["上がる", "グー・👎・しかめっつら"],
+              ["下がる", "えがお・ピース・手をひらく"]] },
+};
+
+let focusAxis = null;      // いま説明している軸（"x" "y" "z"）。なければ null
+let focusUntil = 0;
+const axisCard = document.getElementById("axis-card");
+
+function showAxis(key) {
+  document.querySelectorAll("[data-axis]").forEach(d => d.classList.toggle("on", d.dataset.axis === key));
+  if (!key) {
+    focusAxis = null;
+    axisCard.classList.remove("show");
+    return;
+  }
+  const a = AXIS_TEXT[key];
+  focusAxis = key;
+  focusUntil = performance.now() + AXIS_SECONDS * 1000;
+  axisCard.style.setProperty("--c", `var(${a.color})`);
+  axisCard.innerHTML =
+    `<div class="title">${a.title}</div><div class="lead">${a.lead}</div>` +
+    a.rows.map(([k, t]) => `<div class="row">${k ? `<b>${k}</b>` : ""}<span>${t}</span></div>`).join("") +
+    `<div class="time"></div>`;
+  axisCard.classList.add("show");
+}
+
+document.querySelectorAll("[data-axis]").forEach(d => {
+  d.addEventListener("click", () => showAxis(focusAxis === d.dataset.axis ? null : d.dataset.axis));
+});
+
+// 残り時間の線を縮め、時間が来たら閉じる（draw から毎フレーム呼ぶ）
+function updateAxisCard(now) {
+  if (!focusAxis) return;
+  const left = (focusUntil - now) / (AXIS_SECONDS * 1000);
+  if (left <= 0) { showAxis(null); return; }
+  const bar = axisCard.querySelector(".time");
+  if (bar) bar.style.width = (left * 100) + "%";
+}
+
+// 説明中は、ほかの軸をうすくする
+function axisAlpha(key, base = 1) {
+  const isAxis = focusAxis === "x" || focusAxis === "y" || focusAxis === "z";   // まんぷく（f）のときは、うすくしない
+  return isAxis && focusAxis !== key ? base * 0.18 : base;
+}
 
 let yaw = 0, pitch = 0, scale = 1, cx = 0, cy = 0;
 
@@ -595,14 +752,14 @@ function draw(now) {
 
   // --- 軸：中心（0.5）で十字に交わる。プラス側は明るく矢印つき、マイナス側は少し暗く ---
   const A = AXIS;
-  ctx.globalAlpha = 0.4;
-  line([0.5 - A,0.5,0.5], [0.5,0.5,0.5], COLOR.x, 2.5);
-  line([0.5,0.5 - A,0.5], [0.5,0.5,0.5], COLOR.y, 2.5);
-  line([0.5,0.5,0.5 - A], [0.5,0.5,0.5], COLOR.z, 2.5);
+  // （軸の説明中は、ほかの軸をうすくする：axisAlpha）
+  ctx.globalAlpha = axisAlpha("x", 0.4); line([0.5 - A,0.5,0.5], [0.5,0.5,0.5], COLOR.x, 2.5);
+  ctx.globalAlpha = axisAlpha("y", 0.4); line([0.5,0.5 - A,0.5], [0.5,0.5,0.5], COLOR.y, 2.5);
+  ctx.globalAlpha = axisAlpha("z", 0.4); line([0.5,0.5,0.5 - A], [0.5,0.5,0.5], COLOR.z, 2.5);
+  ctx.globalAlpha = axisAlpha("x"); arrow([0.5,0.5,0.5], [0.5 + A,0.5,0.5], COLOR.x);
+  ctx.globalAlpha = axisAlpha("y"); arrow([0.5,0.5,0.5], [0.5,0.5 + A,0.5], COLOR.y);
+  ctx.globalAlpha = axisAlpha("z"); arrow([0.5,0.5,0.5], [0.5,0.5,0.5 + A], COLOR.z);
   ctx.globalAlpha = 1;
-  arrow([0.5,0.5,0.5], [0.5 + A,0.5,0.5], COLOR.x);
-  arrow([0.5,0.5,0.5], [0.5,0.5 + A,0.5], COLOR.y);
-  arrow([0.5,0.5,0.5], [0.5,0.5,0.5 + A], COLOR.z);
 
   // 目盛り：0.1 ごとに小さな点、0 と 1 には数字
   for (let i = 0; i <= 10; i++) {
@@ -624,9 +781,11 @@ function draw(now) {
   text("0.5", [0.45,0.45,0.45], "#7d8c96", ts);   // 中心
 
   const fs = Math.max(12, W * 0.034);
-  text("X 愛情", [0.5 + A + 0.09,0.5,0.5], COLOR.x, fs, "center", "bold");
-  text("Y エネルギー", [0.5,0.5 + A + 0.07,0.5], COLOR.y, fs, "center", "bold");
-  text("Z 緊張", [0.5,0.5,0.5 + A + 0.09], COLOR.z, fs, "center", "bold");
+  ctx.globalAlpha = axisAlpha("x"); text("X 愛情", [0.5 + A + 0.09,0.5,0.5], COLOR.x, fs, "center", "bold");
+  ctx.globalAlpha = axisAlpha("y"); text("Y エネルギー", [0.5,0.5 + A + 0.07,0.5], COLOR.y, fs, "center", "bold");
+  ctx.globalAlpha = axisAlpha("z"); text("Z 緊張", [0.5,0.5,0.5 + A + 0.09], COLOR.z, fs, "center", "bold");
+  ctx.globalAlpha = 1;
+  updateAxisCard(now);
 
   // --- コトハの点 ---
   const X = shown.affection, Y = shown.energy, Z = shown.tension;
