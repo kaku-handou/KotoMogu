@@ -44,6 +44,9 @@ public class Blinker : MonoBehaviour
     [SerializeField] private float holdSeconds = 0.04f;
     [SerializeField] private float openSeconds = 0.12f;
 
+    [Header("眠るときに目をとじる・起きるときに開く速さ (秒)")]
+    [SerializeField] private float eyeFadeSeconds = 0.5f;
+
     /// <summary>true の間は目を閉じたまま (寝ている動きなどで使う)</summary>
     public bool KeepClosed { get; set; }
 
@@ -53,6 +56,8 @@ public class Blinker : MonoBehaviour
     private float nextBlinkTime;
     private float blinkStartTime = -1f;
     private int blinksLeft;
+    private float closedAmount; // 0 = 開いている、1 = とじている (眠るとき用)
+    private float lastBlinkAmount; // 前のフレームのまばたきのとじ具合
 
     private float BlinkLength => closeSeconds + holdSeconds + openSeconds;
 
@@ -123,30 +128,42 @@ public class Blinker : MonoBehaviour
             // 切り替わった瞬間だけ目を開けておき、あとはアニメーションに任せる
             if (prevMode != EyeMode.Off) targetRenderer.SetBlendShapeWeight(shapeIndex, 0f);
             blinkStartTime = -1f;
+            closedAmount = 0f;
             return;
         }
 
         if (prevMode != EyeMode.Blink && mode == EyeMode.Blink) ScheduleNext();
 
-        float weight;
+        // まばたきの途中で眠り始めたら、そのとじ具合から続けてとじる (一瞬開くのを防ぐ)
+        if (mode == EyeMode.Closed && blinkStartTime >= 0f)
+            closedAmount = Mathf.Max(closedAmount, lastBlinkAmount);
+
+        // 眠る・起きるときは、目を eyeFadeSeconds かけてゆっくりとじる・開く
+        float target = mode == EyeMode.Closed ? 1f : 0f;
+        float step = eyeFadeSeconds > 0f ? Time.deltaTime / eyeFadeSeconds : 1f;
+        closedAmount = Mathf.MoveTowards(closedAmount, target, step);
+
+        float blinkAmount = 0f;
 
         if (mode == EyeMode.Closed)
         {
-            weight = closedWeight;
             blinkStartTime = -1f;
         }
         else
         {
-            if (blinkStartTime < 0f && Time.time >= nextBlinkTime)
+            // 目が開ききるまでは、まばたきを始めない
+            if (blinkStartTime < 0f && closedAmount <= 0f && Time.time >= nextBlinkTime)
             {
                 blinksLeft = Random.value < doubleBlinkChance ? 2 : 1;
                 blinkStartTime = Time.time;
             }
 
-            weight = blinkStartTime >= 0f ? closedWeight * EvaluateBlink(Time.time - blinkStartTime) : 0f;
+            if (blinkStartTime >= 0f) blinkAmount = EvaluateBlink(Time.time - blinkStartTime);
         }
+        lastBlinkAmount = blinkAmount;
 
-        targetRenderer.SetBlendShapeWeight(shapeIndex, weight);
+        float eased = Mathf.SmoothStep(0f, 1f, closedAmount);
+        targetRenderer.SetBlendShapeWeight(shapeIndex, closedWeight * Mathf.Max(eased, blinkAmount));
     }
 
     /// <summary>瞬き開始からの経過時間 t に対して 0 (開) 〜 1 (閉) を返す</summary>

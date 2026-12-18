@@ -302,6 +302,11 @@ perception/leap_sensor.py（Leap 1台 → 人差し指の先の位置）─ http
   6. Ctrl+S で保存 → Play。`Departure` の部品の右上の「⋮」→「飛び立つ（試し）」「戻る（試し）」で、4面ともコトハが小さくなって消える・ぽんと戻るかを見る（動画がまだないので、小さくなって消えるほう）。
   7. よければ File → Build Profiles → Build で exe を作り直し、`C:\kotoha exe` に置く。
 
+## まばたき（2026-12-19、koki が決めて Claude が作成）
+- `Blinker.cs`（Kotoha のルートに付いている）が、シェイプキー `EyeBlinking` を動かす。前からあったが、両方のシーンでオフになっていたので、目が開けっ放しだった。オンにした。
+- ふだんは 2〜6秒ごとにランダムにまばたき（20% で 2回続ける）。`sleepV1`・`sleepV2`・`sleepingV1`・`sleepingV2`・`die`・`dieJump` の間は目をとじたまま（Inspector の `stateRules`）。眠る・起きるときは `eyeFadeSeconds`（0.5秒）でゆっくりとじる・開く。
+- 確かめたこと：Unity の部品でコンパイルできた。**エディタの Play と exe での見え方は、まだ**（koki が見る）。
+
 ## AI 動画を Unity の中で流す（2026-12-15〜）
 3D では作れない動きを、コトハの 4面の画像をまねて作った AI 動画で見せる。exe を動かしたまま、3D のコトハの上に動画を重ねて流す。
 
