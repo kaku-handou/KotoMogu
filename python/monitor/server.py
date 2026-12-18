@@ -1,4 +1,4 @@
-from http.server import HTTPServer, SimpleHTTPRequestHandler
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 import  threading
 import json
 
@@ -32,7 +32,9 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 def start_monitor(kotoha):
-    server = HTTPServer(("localhost", 8000), Handler)
+    #受付を何人でも出せる版。1人だけの版だと、Chrome が先にあけておく空の接続で /state が止まる
+    server = ThreadingHTTPServer(("localhost", 8000), Handler)
+    server.daemon_threads = True #brain を止めたら、受付もいっしょに終わる
     server.kotoha = kotoha
     t = threading.Thread(target=server.serve_forever, daemon=True)
     t.start()

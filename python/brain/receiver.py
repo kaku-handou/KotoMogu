@@ -20,8 +20,15 @@ class Receiver:
             except BlockingIOError:
                 break
 
-            text = data.decode("utf-8") #バイトから文字への変換
-            message = json.loads(text) #文字から辞書への変換
+            try:
+                text = data.decode("utf-8") #バイトから文字への変換
+                message = json.loads(text) #文字から辞書への変換
+            except ValueError: #読めないデータ（途中で切れた JSON など）は捨てて、次を読む
+                print("(receiver) 読めないデータを捨てました:", data[:100])
+                continue
+            if not isinstance(message, dict): #{...} の形でなければ捨てる
+                print("(receiver) 形のちがうデータを捨てました:", data[:100])
+                continue
 
             event = self.to_event(message)
             if event is not None:

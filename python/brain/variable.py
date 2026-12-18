@@ -263,6 +263,12 @@ class Variable: #KOTOHAのステータスの設計図
             keys = list(tmp_dict.keys())
             values = list(tmp_dict.values())
 
+            #どの動きの重みも 0 のときは、何もしない（くじを引くとエラーで brain が止まる）
+            #例：眠くて・おなかがすいて・愛情が低いときの ILoveYou
+            if sum(values) <= 0:
+                print(f'(variable) COMMAND: {what} はどの動きも重み 0 なので、何もしない')
+                return None
+
             motion = random.choices(keys, values)[0]
 
             if motion.isupper():

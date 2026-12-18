@@ -32,8 +32,12 @@ class UnityLink:
                 data, sender = self.finished_sock.recvfrom(4096)
             except BlockingIOError:
                 break
-            message = json.loads(data.decode("utf-8"))
-            if message.get("type") == "finished":
+            try:
+                message = json.loads(data.decode("utf-8"))
+            except ValueError: #読めないデータは捨てて、次を読む
+                print("(unity_link) 読めないデータを捨てました:", data[:100])
+                continue
+            if isinstance(message, dict) and message.get("type") == "finished":
                 finished.append(Finished(motion=message.get("motion", "")))
         return finished
 
