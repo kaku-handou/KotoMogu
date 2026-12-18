@@ -478,6 +478,45 @@
   .scene-future .f-year { opacity: 1; }
 
   /* ===================================================================
+     未来の動画（コトハが 2127年の研究所に着く）。玉がのぼり終わったら、画面いっぱいに流す
+     =================================================================== */
+  #future-video {
+    position: absolute; inset: 0;
+    z-index: 5;
+    background: #000;
+    opacity: 0; visibility: hidden;
+    transition: opacity 0.8s, visibility 0.8s;
+    pointer-events: none;
+  }
+  .video-on #future-video { opacity: 1; visibility: visible; }
+  #fv { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }   /* 縦の動画は画面いっぱい、横長はまん中 */
+  #fv-words {
+    position: absolute;
+    left: 4cqh; right: 4cqh; bottom: 9cqh;
+    text-align: center;
+    opacity: 0; transform: translateY(1.5cqh);
+    transition: opacity 1.2s, transform 1.2s;
+  }
+  #fv-words.on { opacity: 1; transform: none; }
+  .fv-label {
+    font-size: 1.9cqh;
+    letter-spacing: 0.3em;
+    color: var(--future);
+    text-shadow: 0 0 1.6cqh #000, 0 0 1.6cqh #ffb45466;
+  }
+  #fv-text {
+    margin-top: 1.4cqh;
+    font-size: var(--fs, 4cqh);
+    line-height: 1.5;
+    word-break: auto-phrase;
+    overflow-wrap: anywhere;
+    color: #fff;
+    text-shadow: 0 0 1.2cqh #000, 0 0 3cqh #000, 0 0 2cqh #ffb45455;   /* 明るい絵の上でも読めるように */
+  }
+  #fv-text::before { content: "「"; color: var(--future); }
+  #fv-text::after  { content: "」"; color: var(--future); }
+
+  /* ===================================================================
      コトハの心（3D グラフ）。「コトハの心を見る」で開く
      =================================================================== */
   #mind {
@@ -759,6 +798,15 @@
     <div id="flyer"><div class="f-text" id="f-text"></div><div class="f-orb"></div><div class="f-year" id="f-year">2027</div></div>
   </div>
 
+  <!-- 未来の動画：コトハが 2127年の研究所に着き、その人のことばを渡す -->
+  <div id="future-video">
+    <video id="fv" muted playsinline preload="auto"></video>
+    <div id="fv-words">
+      <div class="fv-label">2127年に とどいた · ARRIVED IN 2127</div>
+      <div id="fv-text"></div>
+    </div>
+  </div>
+
   <!-- コトハの心（3D グラフ） -->
   <section id="mind">
     <div class="m-head">
@@ -817,7 +865,9 @@ const HINT_AFTER = 30;       // 手をかざさない時間がこの秒数続い
 const HEARD_SECONDS = 10;    // 聞こえたことばを出す秒数（brain の HEARD_SECONDS とそろえる）
 const RISE_SECONDS = 7;      // 未来へ：玉が 2027 から 2127 へのぼる秒数
 const YOURS_SECONDS = 20;    // 戻ったあとも、その人の玉を「あなたのことば」として光らせる秒数
-const NEIGHBOR_TEXT = "となりの画面で、コトハが<br><b>2127年の研究所</b>に つくよ";
+const FUTURE_VIDEO = "videos/future.mp4";   // 未来の動画（コトハが 2127年の研究所に着く）。monitor/videos に置く。なければ飛ばす
+const FUTURE_TEXT_AT = 3;    // 未来の動画の何秒目に、その人のことばを重ねるか（動画の「ことばを渡す瞬間」に合わせる）
+const AFTER_VIDEO = 3;       // 動画のあと、群れに加わった玉を見せる秒数。brain の FUTURE_SECONDS ＝ RISE_SECONDS ＋ 動画の長さ ＋ これ
 
 // 言語ごとの玉の色（点数では変えない）。lang は voice.py の文字にする AI が返す "ja" "en" など
 const LANG = {
@@ -903,7 +953,9 @@ function enterScene(from, to, data) {
   if (to === "eat") {
     $("f-text").textContent = data.sent ? data.sent.text : "";
     flyer.classList.remove("grow"); void flyer.offsetWidth; flyer.classList.add("grow");
+    loadFutureVideo();
   }
+  if (to === "eat" || to === "future") showFutureText(data.sent);
 }
 
 
@@ -1126,6 +1178,47 @@ $("btn-cancel").addEventListener("click", () => command("cancel"));
 
 const ease = p => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
 
+// 未来の動画。ページを開いたときと、旅立ちで食べ始めたとき（まだ読めていなければ）に読みこむ
+// ＝ 動画をあとから monitor/videos に入れても、ページを開き直さなくてよい
+const fv = $("fv");
+let fvLength = 0;            // 動画の長さ（秒）。読めていなければ 0 ＝ 動画を飛ばす
+let fvPlaying = false;
+fv.addEventListener("loadedmetadata", () => { if (isFinite(fv.duration)) fvLength = fv.duration; });
+fv.addEventListener("error", () => { fvLength = 0; });
+function loadFutureVideo() {
+  if (fvLength > 0) return;
+  fv.src = FUTURE_VIDEO + "?t=" + Date.now();   // 前に読めなかったときの記録を使わない
+  fv.load();
+}
+loadFutureVideo();
+
+// 未来へ：0〜RISE_SECONDS 玉がのぼる → 動画（fvLength 秒）→ 玉が群れに加わる
+function videoEnd() { return RISE_SECONDS + fvLength; }
+
+// 動画を流す・止める。流している間は true
+function futureVideoFrame(elapsed) {
+  const on = scene === "future" && fvLength > 0 && elapsed >= RISE_SECONDS && elapsed < videoEnd();
+  if (on && !fvPlaying) {
+    fvPlaying = true;
+    const at = elapsed - RISE_SECONDS;
+    fv.currentTime = at > 0.5 ? at : 0;            // ページを開き直したときは、途中から
+    fv.play().catch(e => { if (e.name !== "AbortError") fvLength = 0; });   // 流せなければ、動画を飛ばす
+  } else if (!on && fvPlaying) {
+    fvPlaying = false;
+    fv.pause();
+  }
+  $("fv-words").classList.toggle("on", on && elapsed - RISE_SECONDS >= FUTURE_TEXT_AT);
+  return on;
+}
+
+function showFutureText(sent) {
+  const text = sent ? sent.text : "";
+  const n = [...text].length;
+  const el = $("fv-text");
+  el.textContent = text;
+  el.style.setProperty("--fs", (n <= 16 ? 4.4 : n <= 32 ? 3.6 : n <= 70 ? 2.9 : 2.3) + "cqh");
+}
+
 function journeyFrame(now, elapsed) {
   // 残り時間の線
   $("j-time").style.width = sceneLimit ? (Math.max(0, 1 - elapsed / sceneLimit) * 100) + "%" : "0%";
@@ -1163,7 +1256,8 @@ function journeyFrame(now, elapsed) {
   // 下のお知らせ
   $("banner").classList.toggle("low", scene === "future" && elapsed < RISE_SECONDS);
   if (scene === "future") {
-    $("banner-text").innerHTML = elapsed < RISE_SECONDS ? "あなたのことばが、<br><b>100年後</b>へ のぼっていく" : NEIGHBOR_TEXT;
+    $("banner-text").innerHTML = elapsed < RISE_SECONDS ? "あなたのことばが、<br><b>100年後</b>へ のぼっていく"
+                                                        : "あなたのことばが、<br><b>2127年の研究所</b>に とどいたよ";
   } else if (scene === "return") {
     const no = latest && latest.sent ? latest.sent.no : "";
     $("banner-text").innerHTML = `コトハが もどってきた<br>あなたのことばは、今日 <b>${no}こ目</b> として 2127年に とどいたよ`;
@@ -1204,14 +1298,15 @@ function frame(now) {
 
   // 舞台の場面（CSS がこれを見て、上下の大きさや出すものを変える）
   const alone = scene === "normal" && now - nearAt > ALONE_AFTER * 1000;
-  // 送ったばかりの玉：のぼり終わるまでは群れに入れない。のぼり終わったら「あなたのことば」
+  // 送ったばかりの玉：のぼって、未来の動画が終わるまでは群れに入れない。そのあと「あなたのことば」
+  const inVideo = futureVideoFrame(elapsed);
   const sentNo = latest && latest.sent ? latest.sent.no : null;
-  const pendingNo = (scene === "eat" || (scene === "future" && elapsed < RISE_SECONDS)) ? sentNo : null;
+  const pendingNo = (scene === "eat" || (scene === "future" && elapsed < videoEnd())) ? sentNo : null;
   const cls = "stage scene-" + scene + (alone ? " alone" : "") + (pendingNo != null ? " rising" : "") +
-              (stage.classList.contains("mind-open") ? " mind-open" : "");
+              (inVideo ? " video-on" : "") + (stage.classList.contains("mind-open") ? " mind-open" : "");
   if (stage.className !== cls) stage.className = cls;
   let yoursNo = null;
-  if ((scene === "future" && elapsed >= RISE_SECONDS) || scene === "return") yoursNo = sentNo;
+  if ((scene === "future" && elapsed >= videoEnd()) || scene === "return") yoursNo = sentNo;
   else if (scene === "normal" && now < yoursUntil && lastSent) yoursNo = lastSent.no;
 
   // 今日の数（のぼっている玉は、着いてから数える）
@@ -1286,8 +1381,8 @@ const demo = (() => {
     ["en", "Hello from 2027. Please look at the stars for me."],
     ["ja", "未来のあなたへ、ありがとう。"],
   ];
-  const LIMIT = { listen: 20, confirm: 30, eat: 30, future: 35, return: 5 };
-  const AUTO = { normal: 24, listen: 4, confirm: 7, eat: 4, future: 14, return: 5 };
+  const LIMIT = { listen: 20, confirm: 30, eat: 30, future: 25, return: 5 };
+  const AUTO = { normal: 24, listen: 4, confirm: 7, eat: 4, return: 5 };   // 未来へは、のぼる＋動画＋AFTER_VIDEO 秒
   let messages = fixed === "empty" ? [] : SEED.map(([time, lang, text], i) => ({ no: i + 1, time, lang, text }));
   let scene = "normal", start = now() - Number(params.get("t") || 0), draft = null, sent = null, heard = [], near = true;
   let pick = 0, said = {};
@@ -1333,7 +1428,7 @@ const demo = (() => {
     } else if (scene === "listen" && t > AUTO.listen) { makeDraft(); hear(draft.text, draft.lang); go("confirm"); }
     else if (scene === "confirm" && t > AUTO.confirm) send();
     else if (scene === "eat" && t > AUTO.eat) go("future");
-    else if (scene === "future" && t > AUTO.future) go("return");
+    else if (scene === "future" && t > videoEnd() + AFTER_VIDEO) go("return");
     else if (scene === "return" && t > AUTO.return) go("normal");
   }
 
