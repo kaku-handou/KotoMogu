@@ -4,20 +4,19 @@
 //  使い方：ページの </body> の前に  <script src="leap_cursor.js"></script>  を 1行書くだけ。
 //  デザインを作り直しても、この行を入れれば同じように動く。
 //
-//  ・手をかざす        → 画面にカーソルが出る（本物のマウスは動かさない）
-//  ・ボタンの上で止める → 輪が満ちて、DWELL_MS でクリック
+//  ・手をかざす          → 画面にカーソルが出る（本物のマウスは動かさない）
+//  ・指をモニターへ押しこむ → 見えないガラスの板にさわったら、カーソルの下のものをクリック
+//      近づくほどカーソルの輪が小さくなり、さわった瞬間に光る。指を引くと、また押せる
 //      押せるもの：button、a、input、select、label、[onclick]、data-leap-click を付けたもの
 //      押せるものの上にいる間は、その要素に class="leap-hover" が付く（CSS で光らせられる）
-//  ・グー（にぎる）     → その場所でドラッグ（にぎった所に pointerdown、動かすと pointermove、
-//                         ひらくと pointerup）。今のグラフはこれで回る
+//  ・グー（にぎる）       → その場所でドラッグ（にぎった所に pointerdown、動かすと pointermove、
+//                           ひらくと pointerup）。今のグラフはこれで回る
 //
-//  手の位置は perception/leap_sensor.py が http://localhost:8001/leap から送ってくる。
+//  手の位置・板にさわったかは perception/leap_sensor.py が http://localhost:8001/leap から送ってくる
+//  （板の位置 TOUCH_Z もそちらで決める）。
 //  leap_sensor.py が動いていなくても、ページはふつうに動く（つながるまで静かに待つ）。
 // =====================================================================
 (() => {
-  const DWELL_MS = 1000;        // 止めてからクリックまで
-  const STILL_PX = 40;          // 止めている間、これ以上動いたら数え直し
-  const COOLDOWN_MS = 1200;     // クリックしたあと、同じものを続けて押さないための休み
   const CLICKABLE = "button, a[href], input, select, textarea, label, [onclick], [data-leap-click]";
   const POINTER_ID = 77;        // 本物のマウスと区別するための番号
 
@@ -28,13 +27,11 @@
       position: fixed; left: 0; top: 0; z-index: 99999;
       width: 64px; height: 64px; margin: -32px 0 0 -32px;
       pointer-events: none; display: none;
-      transition: opacity 0.2s;
     }
     #leap-cursor svg { width: 100%; height: 100%; overflow: visible; }
     #leap-cursor .dot  { fill: #3fe0f0; transition: r 0.15s; }
-    #leap-cursor .ring { fill: none; stroke: rgba(63,224,240,0.35); stroke-width: 2; }
-    #leap-cursor .fill { fill: none; stroke: #3fe0f0; stroke-width: 4; stroke-linecap: round;
-                         transform: rotate(-90deg); transform-origin: 32px 32px; }
+    #leap-cursor .ring { fill: none; stroke: rgba(63,224,240,0.55); stroke-width: 2.5; }
+    #leap-cursor.hover .ring { stroke: #3fe0f0; }
     #leap-cursor.grab .dot { r: 14; }
     #leap-cursor.grab .ring { stroke: #3fe0f0; }
     #leap-cursor.clicked .ring { animation: leap-pop 0.35s ease-out; }
@@ -42,27 +39,21 @@
   `;
   document.head.appendChild(style);
 
-  const R = 26, LEN = 2 * Math.PI * R;
+  const R_FAR = 26, R_NEAR = 9;   // 輪の大きさ：遠いとき〜板にさわる直前
   const cursor = document.createElement("div");
   cursor.id = "leap-cursor";
   cursor.innerHTML = `<svg viewBox="0 0 64 64">
-      <circle class="ring" cx="32" cy="32" r="${R}"/>
-      <circle class="fill" cx="32" cy="32" r="${R}" stroke-dasharray="0 ${LEN}"/>
+      <circle class="ring" cx="32" cy="32" r="${R_FAR}"/>
       <circle class="dot" cx="32" cy="32" r="7"/>
     </svg>`;
   document.body.appendChild(cursor);
-  const fillRing = cursor.querySelector(".fill");
+  const ring = cursor.querySelector(".ring");
 
   // ---- 状態 ----
   let x = 0, y = 0;
   let hover = null;            // いま上にいる押せるもの
-  let dwellStart = 0, dwellX = 0, dwellY = 0;
-  let cooldownUntil = 0, lastClicked = null;
+  let wasPress = false;
   let dragTarget = null;       // グーでつかんでいる要素
-
-  function setProgress(p) {
-    fillRing.setAttribute("stroke-dasharray", `${LEN * p} ${LEN}`);
-  }
 
   function pointer(type, target) {
     target.dispatchEvent(new PointerEvent(type, {
@@ -77,9 +68,7 @@
     if (hover) hover.classList.remove("leap-hover");
     hover = el;
     if (hover) hover.classList.add("leap-hover");
-    dwellStart = performance.now(); dwellX = x; dwellY = y;
-    if (el !== lastClicked) lastClicked = null;
-    setProgress(0);
+    cursor.classList.toggle("hover", !!hover);
   }
 
   function release() {
@@ -87,11 +76,16 @@
     cursor.classList.remove("grab");
   }
 
+  function flash() {
+    cursor.classList.remove("clicked"); void cursor.offsetWidth; cursor.classList.add("clicked");
+  }
+
   function onHand(d) {
     if (!d.hand) {
       cursor.style.display = "none";
       release();
       setHover(null);
+      wasPress = false;
       return;
     }
     x = d.x * window.innerWidth;
@@ -112,25 +106,17 @@
     } else if (!d.grab && dragTarget) {
       release();
     }
-    if (dragTarget) return;
+    if (dragTarget) { ring.setAttribute("r", R_FAR); wasPress = !!d.press; return; }
 
-    // ---- 止めてクリック ----
+    // ---- 押しこんでクリック ----
     setHover(under ? under.closest(CLICKABLE) : null);
-    if (!hover) return;
-    const now = performance.now();
-    if (Math.hypot(x - dwellX, y - dwellY) > STILL_PX) {
-      dwellStart = now; dwellX = x; dwellY = y;      // 動いたら数え直し
+    const near = d.near || 0;
+    ring.setAttribute("r", d.press ? R_NEAR : R_FAR - (R_FAR - R_NEAR) * near);
+    if (d.press && !wasPress) {            // 板にさわった瞬間だけ（さわったままでは押し続けない）
+      flash();
+      if (hover) hover.click();
     }
-    if (now < cooldownUntil || hover === lastClicked) { setProgress(0); return; }
-    const p = Math.min(1, (now - dwellStart) / DWELL_MS);
-    setProgress(p);
-    if (p >= 1) {
-      hover.click();
-      lastClicked = hover;                    // 一度離れるまで、同じものは押さない
-      cooldownUntil = now + COOLDOWN_MS;
-      setProgress(0);
-      cursor.classList.remove("clicked"); void cursor.offsetWidth; cursor.classList.add("clicked");
-    }
+    wasPress = !!d.press;
   }
 
   // ---- leap_sensor.py につなぐ（切れても EventSource が自分でつなぎ直す）----
@@ -139,6 +125,6 @@
   source.onmessage = e => onHand(JSON.parse(e.data));
   source.onerror = () => onHand({ hand: false });
 
-  // ためしに動かすための入り口（ブラウザのコンソールから leapCursor({hand:true,x:.5,y:.5,grab:false})）
+  // ためしに動かすための入り口（ブラウザのコンソールから leapCursor({hand:true,x:.5,y:.5,near:0,press:false})）
   window.leapCursor = onHand;
 })();
