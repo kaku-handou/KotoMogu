@@ -31,29 +31,29 @@ openai==3.66.0                      # LLM でことばを採点する（brain/ll
 sounddevice==0.5.6                  # マイクの音を録る（perception/voice.py）
 webrtcvad-wheels==2.0.14.post1      # 人の声かどうかを見分ける（perception/voice.py）
 
-# ---------- マウス操作（Leap でモニターを動かす実験用）----------
-PyAutoGUI==0.9.54                   # マウスを動かす・クリックする（leap_sensor.py）
-
-# ---------- Leap Motion 用の部品を組み立てるのに必要なもの ----------
-cffi==2.1.1                         # C 言語の部品を Python から呼ぶ
-build==1.6.1                        # 部品を組み立てる道具
+# ---------- Leap Motion（サブモニターを手で操作する。perception/leap_sensor.py）----------
+# 公式の部品（leapc-python-bindings）を 2026-12-18 に MSI PC でビルドしたもの。
+# ネットのお店（PyPI）には無いので、python/wheels/ に入れて Git で持ち運ぶ。
+# ビルドし直さなくても、Python 3.11（64bit）の Windows ならそのまま入る。
+# ※ 下の 2行は「python フォルダから」pip を動かす前提の書き方（上の使い方どおり）
+cffi==2.1.1                         # C 言語の部品を Python から呼ぶ（leapc-cffi が使う）
+wheels/leapc_cffi-0.0.1-cp311-cp311-win_amd64.whl   # Leap の C の部品（LeapC.dll 入り）
+wheels/leap-0.0.1-py3-none-any.whl                  # Python から Leap を使う部品
 
 
 # =============================================================
-#  Leap（pip だけでは入らないもの。Leap を使う PC だけ）
+#  Leap を使う PC で、ほかに要るもの
 # =============================================================
-# leap / leapc-cffi は、ネットのお店（PyPI）には置いていません。
-# その PC で「組み立て（ビルド）」して入れます。
+#  ・Ultraleap Gemini 5.20（手を読むソフト）。Steam でダウンロードしたあと、
+#    C:\Program Files (x86)\Steam\steamapps\common\Ultraleap Gemini\ にある
+#    Ultraleap_Tracking_Installer_Gemini_5.20.0-2024.04.24.exe を実行して入れる。
+#    サービス UltraleapTracking が動いていれば OK。
+#  ・確かめ：python -c "import leap"  でエラーが出なければ OK
 #
-#  1. Steam で「Ultraleap Gemini」（5.20）を入れる
-#  2. Visual Studio Installer で
-#       「C++ によるデスクトップ開発」と「Windows 11 SDK」を入れる
-#  3. ユーザー環境変数 LEAPSDK_INSTALL_LOCATION を設定する
-#       C:\Program Files (x86)\Steam\steamapps\common\Ultraleap Gemini\LeapSDK
-#  4. 公式の部品をダウンロードする（KotoMogu の外に置く）
-#       git clone https://github.com/ultraleap/leapc-python-bindings.git
-#  5. .venv を有効にした状態で、leapc-python-bindings フォルダで
-#       python -m build leapc-cffi
-#       pip install leapc-cffi\dist\leapc_cffi-0.0.1.tar.gz
-#       pip install -e leapc-python-api
-#  6. 確かめ：python -c "import leap"  でエラーが出なければ OK
+#  もし部品をビルドし直すとき（Python の版を変えたときなど）：
+#   1. Visual Studio Installer で「C++ によるデスクトップ開発」と「Windows 11 SDK」を入れる
+#   2. git clone https://github.com/ultraleap/leapc-python-bindings.git（KotoMogu の外に置く）
+#   3. そのフォルダで（日本語の Windows では PYTHONUTF8=1 がないと文字コードのエラーになる）
+#        $env:PYTHONUTF8 = "1"
+#        ...\KotoMogu\python\.venv\Scripts\python.exe -m pip wheel .\leapc-cffi .\leapc-python-api -w .\wheels --no-deps
+#   4. できた 2つの .whl を KotoMogu\python\wheels\ に置き換える

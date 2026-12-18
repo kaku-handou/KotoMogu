@@ -459,9 +459,9 @@ function resize() {
 new ResizeObserver(resize).observe(canvas);
 
 // ドラッグで回せる。ダブルクリックで元に戻る
-// （あとで Leap の手の位置から dragYaw と dragPitch を決めれば、手で回せる）
+// Leap の手でも、グーでにぎって動かすと回る（leap_cursor.js がドラッグを送る）
 let dragYaw = 0, dragPitch = 0, dragging = null;
-canvas.addEventListener("pointerdown", e => { dragging = { x: e.clientX, y: e.clientY, yaw: dragYaw, pitch: dragPitch }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener("pointerdown", e => { dragging = { x: e.clientX, y: e.clientY, yaw: dragYaw, pitch: dragPitch }; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} });   // Leap の手（にせのポインター）だとつかめないので、失敗しても止めない
 canvas.addEventListener("pointermove", e => {
   if (!dragging) return;
   dragYaw = dragging.yaw + (e.clientX - dragging.x) * 0.008;
@@ -728,5 +728,6 @@ function draw(now) {
 
 requestAnimationFrame(draw);
 </script>
+<script src="leap_cursor.js"></script>
 </body>
 </html>
