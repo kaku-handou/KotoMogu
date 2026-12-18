@@ -552,12 +552,16 @@ new ResizeObserver(resize).observe(canvas);
 
 // ドラッグで回せる。ダブルクリックで元に戻る
 // Leap の手でも、グーでにぎって動かすと回る（leap_cursor.js がドラッグを送る）
+// 回る量：画面で 1px 動かすと TURN だけ回る。Leap の手は少し動かすだけでカーソルが大きく動くので、
+// グーでつかんだとき（pointerId 77 は leap_cursor.js のにせのポインター）だけ LEAP_TURN 倍にする（2026-12-18、koki）
+const TURN = 0.008;
+const LEAP_TURN = 1 / 2;
 let dragYaw = 0, dragPitch = 0, dragging = null;
-canvas.addEventListener("pointerdown", e => { dragging = { x: e.clientX, y: e.clientY, yaw: dragYaw, pitch: dragPitch }; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} });   // Leap の手（にせのポインター）だとつかめないので、失敗しても止めない
+canvas.addEventListener("pointerdown", e => { dragging = { x: e.clientX, y: e.clientY, yaw: dragYaw, pitch: dragPitch, turn: e.pointerId === 77 ? TURN * LEAP_TURN : TURN }; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} });   // Leap の手（にせのポインター）だとつかめないので、失敗しても止めない
 canvas.addEventListener("pointermove", e => {
   if (!dragging) return;
-  dragYaw = dragging.yaw + (e.clientX - dragging.x) * 0.008;
-  dragPitch = dragging.pitch + (e.clientY - dragging.y) * 0.008;   // 上下も止めずに、ぐるっと一周できる
+  dragYaw = dragging.yaw + (e.clientX - dragging.x) * dragging.turn;
+  dragPitch = dragging.pitch + (e.clientY - dragging.y) * dragging.turn;   // 上下も止めずに、ぐるっと一周できる
 });
 canvas.addEventListener("pointerup", () => { dragging = null; });
 canvas.addEventListener("dblclick", () => { dragYaw = 0; dragPitch = 0; });

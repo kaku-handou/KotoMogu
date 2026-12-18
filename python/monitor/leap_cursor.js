@@ -15,6 +15,11 @@
 //  手の位置・板にさわったかは perception/leap_sensor.py が http://localhost:8001/leap から送ってくる
 //  （板の位置 TOUCH_Z もそちらで決める）。
 //  leap_sensor.py が動いていなくても、ページはふつうに動く（つながるまで静かに待つ）。
+//
+//  なめらかに動かすしくみ（2026-12-18）：手の位置は 1秒に約57回しか届かず、画面の描き直し（60回以上）と
+//  合わないので、届いた位置へ飛ぶとコマ落ちのようにカクつく。そこで、届いた位置を時刻つきで覚えておき、
+//  画面を描き直すたびに「少し前（届く間隔の 1.3倍）」の時刻の位置を、前後 2つの間から計算して描く（約20ms 遅れる）。
+//  グーで回すときも、この位置を使う。
 // =====================================================================
 (() => {
   const CLICKABLE = "button, a[href], input, select, textarea, label, [onclick], [data-leap-click]";
@@ -50,7 +55,11 @@
   const ring = cursor.querySelector(".ring");
 
   // ---- 状態 ----
-  let x = 0, y = 0;
+  let x = 0, y = 0;            // いま画面に描いているカーソルの位置（なめらかにつないだもの）
+  let shown = false;           // カーソルが出ているか
+  let samples = [];            // 届いた位置 [{t, x, y}]（新しいものが最後。数個だけ残す）
+  let gap = 1000 / 57;         // データが届く間隔（ms）。届くたびに測りなおす
+  const BEHIND = 1.3;          // 描く時刻を「届く間隔」の何倍だけ前にするか（届くのが少しおくれても、前後 2つがそろうように）
   let hover = null;            // いま上にいる押せるもの
   let wasPress = false;
   let dragTarget = null;       // グーでつかんでいる要素
@@ -83,15 +92,26 @@
   function onHand(d) {
     if (!d.hand) {
       cursor.style.display = "none";
+      shown = false;
       release();
       setHover(null);
       wasPress = false;
       return;
     }
-    x = d.x * window.innerWidth;
-    y = d.y * window.innerHeight;
-    cursor.style.display = "block";
-    cursor.style.transform = `translate(${x}px, ${y}px)`;
+    const now = performance.now();
+    const tx = d.x * window.innerWidth, ty = d.y * window.innerHeight;
+    if (!shown) {                          // 手が入ってきたときは、その場所にすぐ出す
+      samples = [];
+      x = tx; y = ty;
+      shown = true;
+      cursor.style.display = "block";
+      draw();
+    } else {
+      const g = now - samples[samples.length - 1].t;
+      if (g > 4 && g < 60) gap += (g - gap) * 0.1;   // 届く間隔をゆっくり測りなおす（とびぬけた値は無視）
+    }
+    samples.push({ t: now, x: tx, y: ty });
+    if (samples.length > 8) samples.shift();
 
     const under = document.elementFromPoint(x, y);
 
@@ -101,8 +121,6 @@
       cursor.classList.add("grab");
       setHover(null);
       pointer("pointerdown", dragTarget);
-    } else if (d.grab && dragTarget) {
-      pointer("pointermove", dragTarget);   // つかんだ要素に送り続ける（外に出ても離れない）
     } else if (!d.grab && dragTarget) {
       release();
     }
@@ -118,6 +136,28 @@
     }
     wasPress = !!d.press;
   }
+
+  function draw() {
+    cursor.style.transform = `translate(${x}px, ${y}px)`;
+  }
+
+  // ---- 画面を描き直すたびに、目的地へ少しずつ進める ----
+  function frame() {
+    requestAnimationFrame(frame);
+    if (!shown) return;
+    const at = performance.now() - gap * BEHIND;   // この時刻の位置を描く
+    let a = samples[0], b = samples[samples.length - 1];
+    for (let i = samples.length - 1; i > 0; i--) {
+      if (samples[i - 1].t <= at) { a = samples[i - 1]; b = samples[i]; break; }
+    }
+    const k = b.t > a.t ? Math.max(0, Math.min(1, (at - a.t) / (b.t - a.t))) : 1;   // a と b の間のどこか
+    const nx = a.x + (b.x - a.x) * k, ny = a.y + (b.y - a.y) * k;
+    if (nx === x && ny === y) return;
+    x = nx; y = ny;
+    draw();
+    if (dragTarget) pointer("pointermove", dragTarget);   // つかんだ要素に送り続ける（外に出ても離れない）
+  }
+  requestAnimationFrame(frame);
 
   // ---- leap_sensor.py につなぐ（切れても EventSource が自分でつなぎ直す）----
   const url = `http://${location.hostname || "localhost"}:8001/leap`;
