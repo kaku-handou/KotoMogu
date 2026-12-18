@@ -9,6 +9,7 @@ using UnityEngine;
 //   {"type": "play", "motion": "greet"}                   → 動きを再生する
 //   {"type": "bool", "name": "sleeping", "value": true}     → スイッチを ON / OFF する
 //   {"type": "bool", "name": "away", "value": true}         → コトハが光になって飛び立つ（false で戻る。Departure）
+//   {"type": "look", "x": 0.4, "y": 0.5, "on": true}        → 近くの人の顔のほうへ頭を向ける（0.1秒ごと。HeadLook）
 //
 // "motion" と同じ名前の動画があれば、3D の動きのかわりに動画を流す（VideoActionPlayer）。
 //
@@ -21,10 +22,13 @@ public class CommandReceiver : MonoBehaviour
     [System.Serializable]
     private class Command
     {
-        public string type;    // 命令の種類（"play" / "bool"）
+        public string type;    // 命令の種類（"play" / "bool" / "look"）
         public string motion;  // play のとき：動きの名前（Python の unity_link.py の "motion" とそろえる）
         public string name;    // bool のとき：スイッチの名前
         public bool value;     // bool のとき：ON(true) / OFF(false)
+        public float x = 0.5f; // look のとき：カメラの映像の中の顔の位置（0〜1）
+        public float y = 0.5f;
+        public bool on;        // look のとき：見る(true) / 見ない(false)
     }
 
     // Python に送る「終わったよ」の形
@@ -38,6 +42,7 @@ public class CommandReceiver : MonoBehaviour
     [SerializeField] private ActionPlayer player;
     [SerializeField] private VideoActionPlayer video;
     [SerializeField] private Departure departure;   // 飛び立つ・戻る係（順4）
+    [SerializeField] private HeadLook look;         // 顔のほうへ頭を向ける係（空なら同じオブジェクトから探す）
     [SerializeField] private int port = 5005;
     [SerializeField] private int finishedPort = 5006;
 
@@ -66,6 +71,7 @@ public class CommandReceiver : MonoBehaviour
         }
 
         sender = new UdpClient(AddressFamily.InterNetwork);
+        if (look == null) look = GetComponent<HeadLook>();
         player.Finished += OnBodyFinished;
         if (video != null) video.Finished += SendFinished;
     }
@@ -128,6 +134,10 @@ public class CommandReceiver : MonoBehaviour
         else if (cmd.type == "play")
         {
             Play(cmd.motion);
+        }
+        else if (cmd.type == "look")
+        {
+            if (look != null) look.SetTarget(cmd.x, cmd.y, cmd.on);  // 0.1秒ごとに来るので、つながっていなくても何も言わない
         }
         else if (cmd.type == "bool" && cmd.name == "away")
         {

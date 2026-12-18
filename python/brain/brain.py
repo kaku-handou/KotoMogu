@@ -27,6 +27,9 @@ VIDEO_TIMEOUT = 30  #流し始めてこの秒数たっても「終わったよ�
 video = None        #今流している動画の名前。流していないときは None
 video_start = 0
 
+#顔のほうを見ない旅立ちの場面（食べる動画の間・飛び立って舞台にいない間）
+LOOK_OFF_SCENES = ("eat", "future")
+
 
 def find_word(text):
     text = text.lower()
@@ -118,6 +121,12 @@ while True:
 
             v.near = visitors > 0 #近くに人がいる間は眠らない。眠っていたら起きる
             journey.see(visitors, now)
+
+            #近くの人の顔のほうへ頭を向ける（どの動きの間に向けるかは Unity の HeadLook が決める）
+            #眠っている・動画の途中・食べる・未来へ の間は見ない
+            looking = (visitors > 0 and v.state != "sleeping" and video is None
+                       and journey.scene not in LOOK_OFF_SCENES)
+            unity.look(event.x, event.y, looking)
 
         #Speech
         if isinstance(event, Speech):

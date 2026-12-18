@@ -45,3 +45,11 @@ class UnityLink:
         message = {"type": "bool", "name": name, "value": value}
         data = json.dumps(message).encode("utf-8")
         self.sock.sendto(data, self.address)
+
+    def look(self, x, y, on): #顔の位置（カメラの映像の 0〜1）を見る。on が False なら、見るのをやめる（0.1秒ごとに送る）
+        message = {"type": "look", "x": x, "y": y, "on": on}
+        data = json.dumps(message).encode("utf-8")
+        try:
+            self.sock.sendto(data, self.address)
+        except OSError: #Unity がいなくても brain は止まらない（何度も送るので、念のため）
+            pass

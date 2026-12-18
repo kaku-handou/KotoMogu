@@ -114,7 +114,7 @@ perception/leap_sensor.py（Leap 1台 → 人差し指の先の位置）─ http
 
 | ポート | 向き | 中身 |
 |---|---|---|
-| 5005 | brain → Unity | `{"type":"play","motion":...}`、`{"type":"bool","name":...,"value":...}` |
+| 5005 | brain → Unity | `{"type":"play","motion":...}`、`{"type":"bool","name":...,"value":...}`、`{"type":"look","x":0.4,"y":0.5,"on":true}`（顔のほうを見る。0.1秒ごと） |
 | 5006 | Unity → brain | `{"type":"finished","motion":"greet"}`（動きや動画が終わったとき。unity_link.py の `poll()` で受ける） |
 | 5007 | センサー → brain | `face` / `face_pos` / `speech` / `llm` / `hand`（下の表） |
 | 5008 | → llm.py | STT のテキストを LLM で採点 |
@@ -306,6 +306,19 @@ perception/leap_sensor.py（Leap 1台 → 人差し指の先の位置）─ http
 - `Blinker.cs`（Kotoha のルートに付いている）が、シェイプキー `EyeBlinking` を動かす。前からあったが、両方のシーンでオフになっていたので、目が開けっ放しだった。オンにした。
 - ふだんは 2〜6秒ごとにランダムにまばたき（20% で 2回続ける）。`sleepV1`・`sleepV2`・`sleepingV1`・`sleepingV2`・`die`・`dieJump` の間は目をとじたまま（Inspector の `stateRules`）。眠る・起きるときは `eyeFadeSeconds`（0.5秒）でゆっくりとじる・開く。
 - 確かめたこと：Unity の部品でコンパイルできた。**エディタの Play と exe での見え方は、まだ**（koki が見る）。
+
+## 顔のほうを見る（2026-12-19、koki が決めて Claude が作成）
+- 骨組みは `Armature → Hips → chest → head`。頭の形・目の玉（`Sphère.001`・`.002`）・耳の先は `head` の骨の子なので、首がなくても `head` を回せば頭ごと向く。今ある `non` は頭を約 ±45°、`EarScratch` は約 70° 回していて、形はこわれない。
+- **brain**（brain.py）：顔の位置（face.py の一番大きい近くの顔の鼻の先、0.1秒ごと）が届くたびに、Unity へ `look` を送る。`on` は「近くに人がいる・眠っていない・動画の途中でない・旅立ちの食べる／未来へ の場面でない」とき true（`LOOK_OFF_SCENES`）。聞く・確かめるの間も見る。
+- **Unity**（`HeadLook.cs`、Kotoha のルートに付いている。`CommandReceiver.cs` が `look` を渡す）：**動きに抗わず、動きの上に向きを足す**。Animator が頭を置いたあと（LateUpdate）、「コトハの体の真上」を軸に左右、「体の横」を軸に上下に回して足す（頭の骨は前に傾いているので、骨の向きでは回さない）。idle の小さなゆれは残る。
+  - 見る動き（`lookStates`）：`idle`・`sitV1〜3`・`sitting`・`sitEnd`・`greet`・`bow`・`jumpV1`・`jumpV2`。ほかの動き（首ふり・耳かき・宙返り・眠る・死ぬ・寝ころぶ）では、足す量を `fadeSeconds`（0.5秒）でゼロにして動きにまかせる。
+  - 向ける量：左右 `maxYaw` ±35°・上下 `maxPitch` ±15°。映像の左はし〜右はしを `yawPerScreen` 70°、上〜下を `pitchPerScreen` 45° として計算。`followSeconds`（0.3秒）でなめらかに追う。brain から `timeoutSeconds`（1秒）何も来なければ見るのをやめる。
+  - **左右・上下の向きは本番の置き場所で 1回確かめる**（ペッパーズゴーストは鏡なので左右が逆になりうる）。逆なら Inspector の `flipX`・`flipY` をオン。
+  - 2026-12-19、koki が exe で試して「めちゃくちゃ綺麗に向く。ただ左右が逆」→ 2つのシーンで `flipX` をオンにした（シーンのファイルに `flipX: 1`）。上下はまだ確かめていない。
+  - Animator が頭を置き直さなかったコマ（見えない間など）に向きを重ねがけしないしくみ入り。
+  - エディタで試す：Play 中に HeadLook の「⋮」→「右を見る（試し）」など（5秒）。
+- 確かめたこと：Unity の部品で C# がコンパイルできた。にせの Unity・にせのセンサーで、brain が「近くに人 → 見る・だれもいない → 見ない・聞く場面 → 見る・食べる場面 → 見ない」を送った。koki が exe と本物のカメラで試し、きれいに向いた（左右は逆だったので `flipX` で直した。直したあとの exe は、まだ）。
+- 気になる点：近くに同じくらいの大きさの顔が 2つあると、見る相手が入れかわって首が行き来するかもしれない（気になれば「少しの間は同じ人を見続ける」を足す）。目の玉も動かす案は、首がうまくいってから相談。
 
 ## AI 動画を Unity の中で流す（2026-12-15〜）
 3D では作れない動きを、コトハの 4面の画像をまねて作った AI 動画で見せる。exe を動かしたまま、3D のコトハの上に動画を重ねて流す。

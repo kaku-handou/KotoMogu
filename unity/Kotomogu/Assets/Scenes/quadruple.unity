@@ -2168,6 +2168,20 @@ MonoBehaviour:
   closeSeconds: 0.06
   holdSeconds: 0.04
   openSeconds: 0.12
+--- !u!114 &2004614183
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2004614176}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ebfe22288aa54d89a80ac0128755b438, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HeadLook
+  animator: {fileID: 2004614180}
+  flipX: 1
 --- !u!1001 &4912902239941990142
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2316,6 +2330,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 750074228820892260, guid: 3dedc353193fc46459d18b34bacfcd65, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2004614182}
+    - targetCorrespondingSourceObject: {fileID: 750074228820892260, guid: 3dedc353193fc46459d18b34bacfcd65, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2004614183}
   m_SourcePrefab: {fileID: 100100000, guid: 3dedc353193fc46459d18b34bacfcd65, type: 3}
 --- !u!4 &4912902239941990143 stripped
 Transform:
