@@ -12,6 +12,9 @@ GONE_WAIT = 5       #聞く・確かめるの間に、近くの人が見えな�
 EAT_MAX = 30        #食べる：Unity から「終わったよ」が来なくても、この秒数で次へ
 FUTURE_SECONDS = 25 #未来へ：モニターで玉がのぼる（7秒）→ 研究所の動画 → 群れに加わる（3秒）。本物の動画が届いたら「7 ＋ 動画の長さ ＋ 3」にする（今は 15秒の動画のつもりの仮の値）
 RETURN_SECONDS = 5  #戻る：その人の玉を「あなたのことば」として光らせる
+GREET_AFTER = 1.2   #戻る：コトハが舞台にぽんと現れて（Unity の Departure、0.8秒）この秒数たったら、あいさつの動き
+GREET_MOTION = "greet"
+FLY_MOTION = "fly1"  #未来へ：羽ばたいて飛び立つ AI 動画（Unity の videos/fly1.mp4）。なければ、コトハが小さくなって消える
 LEAVE_SECONDS = 10  #近くの人がこの秒数いなかったら、次に来るのは別の人とみなす（また誘ってよい）
 HEARD_SECONDS = 10  #聞こえたことばを、モニターに何秒出すか
 HEARD_MAX = 5       #聞こえたことばを、いくつまで覚えるか
@@ -33,11 +36,18 @@ class Journey:
         self.near_since = None  #今の人が近くに来た時刻
         self.last_near = 0.0    #最後に近くに人が見えた時刻
         self.invited = False    #今の人を、もう誘ったか（自分から始めたときも含む）
+        self.greeted = False    #戻ったあいさつを、もうしたか
 
     def go(self, scene, now):
         self.scene = scene
         self.scene_start = now
         print(f"(journey) 場面：{scene}")
+        if scene == "future":
+            self.unity.play(FLY_MOTION)          #羽ばたいて 2127年へ飛び立つ動画
+            self.unity.set_bool("away", True)   #動画のあと、舞台にコトハがいないようにする
+        elif scene == "return":
+            self.unity.set_bool("away", False)  #コトハが舞台にぽんと戻る
+            self.greeted = False
 
     def busy(self): #食べる・未来へ・戻るの途中
         return self.scene in BUSY
@@ -130,6 +140,9 @@ class Journey:
                 self.go("return", now)
 
         elif self.scene == "return":
+            if t >= GREET_AFTER and not self.greeted:
+                self.greeted = True
+                self.unity.play(GREET_MOTION)  #「ただいま」のあいさつ
             if t >= RETURN_SECONDS:
                 self.go("normal", now)
 

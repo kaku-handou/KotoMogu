@@ -8,6 +8,7 @@ using UnityEngine;
 //
 //   {"type": "play", "motion": "greet"}                   → 動きを再生する
 //   {"type": "bool", "name": "sleeping", "value": true}     → スイッチを ON / OFF する
+//   {"type": "bool", "name": "away", "value": true}         → コトハが光になって飛び立つ（false で戻る。Departure）
 //
 // "motion" と同じ名前の動画があれば、3D の動きのかわりに動画を流す（VideoActionPlayer）。
 //
@@ -36,6 +37,7 @@ public class CommandReceiver : MonoBehaviour
 
     [SerializeField] private ActionPlayer player;
     [SerializeField] private VideoActionPlayer video;
+    [SerializeField] private Departure departure;   // 飛び立つ・戻る係（順4）
     [SerializeField] private int port = 5005;
     [SerializeField] private int finishedPort = 5006;
 
@@ -126,6 +128,11 @@ public class CommandReceiver : MonoBehaviour
         else if (cmd.type == "play")
         {
             Play(cmd.motion);
+        }
+        else if (cmd.type == "bool" && cmd.name == "away")
+        {
+            if (departure != null) departure.SetAway(cmd.value);
+            else Debug.LogWarning("[CommandReceiver] Departure がつながっていないので、飛び立てません");
         }
         else if (cmd.type == "bool")
         {

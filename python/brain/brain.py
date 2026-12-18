@@ -14,6 +14,7 @@ unity = UnityLink()
 journey = Journey(v, unity, memory) #旅立ちの係（聞く → 確かめる → 食べる → 未来へ → 戻る）
 start_monitor(v, journey, memory)
 unity.set_bool("sleeping", False) #brain は起きた状態で始まる。起動し直したとき、Unity のコトハが眠ったままにならないように
+unity.set_bool("away", False)     #旅立ちの途中で起動し直したとき、Unity のコトハが消えたままにならないように
 
 #基準値
 state = v.state

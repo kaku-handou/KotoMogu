@@ -514,6 +514,56 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 331603640}
   m_CullTransparentMesh: 1
+--- !u!1 &365492944
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 365492946}
+  - component: {fileID: 365492945}
+  m_Layer: 0
+  m_Name: Departure
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &365492945
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 365492944}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c5eb4788c2fd314085a960e9492236b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Departure
+  kotoha: {fileID: 4912902239941990143}
+  video: {fileID: 879476658}
+  waitVideoSeconds: 0.3
+  shrinkSeconds: 0.6
+  growSeconds: 0.8
+  maxAwaySeconds: 90
+--- !u!4 &365492946
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 365492944}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -58.86658, y: 10.88406, z: -97.19087}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0
@@ -1042,21 +1092,6 @@ VideoPlayer:
   m_WaitForFirstFrame: 1
   m_FrameReadyEventEnabled: 0
   m_VideoShaders: []
---- !u!114 &879476658
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 879476655}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6b1f0c9d27e84a53b8d4e1a7c05f392e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::VideoActionPlayer
-  player: {fileID: 879476656}
-  screen: {fileID: 485222853}
-  fadeSeconds: 0.3
 --- !u!4 &879476657
 Transform:
   m_ObjectHideFlags: 0
@@ -1072,6 +1107,21 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &879476658
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 879476655}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b1f0c9d27e84a53b8d4e1a7c05f392e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VideoActionPlayer
+  player: {fileID: 879476656}
+  screen: {fileID: 485222853}
+  fadeSeconds: 0.3
 --- !u!1 &892582037
 GameObject:
   m_ObjectHideFlags: 0
@@ -2047,6 +2097,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CommandReceiver
   player: {fileID: 2004614179}
   video: {fileID: 879476658}
+  departure: {fileID: 365492945}
   port: 5005
   finishedPort: 5006
 --- !u!114 &2004614178
@@ -2254,6 +2305,11 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 2004614182}
   m_SourcePrefab: {fileID: 100100000, guid: 3dedc353193fc46459d18b34bacfcd65, type: 3}
+--- !u!4 &4912902239941990143 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 81940167333183710, guid: 3dedc353193fc46459d18b34bacfcd65, type: 3}
+  m_PrefabInstance: {fileID: 4912902239941990142}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -2268,3 +2324,4 @@ SceneRoots:
   - {fileID: 4912902239941990142}
   - {fileID: 864770368}
   - {fileID: 879476657}
+  - {fileID: 365492946}
