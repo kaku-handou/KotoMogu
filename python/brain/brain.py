@@ -10,6 +10,7 @@ v = Variable()
 receiver = Receiver()
 start_monitor(v)
 unity = UnityLink()
+unity.set_bool("sleeping", False) #brain は起きた状態で始まる。起動し直したとき、Unity のコトハが眠ったままにならないように
 
 #基準値
 state = v.state

@@ -46,10 +46,18 @@ perception/leap_sensor.py（Leap 1台 → 人差し指の先の位置）─ http
 - `python/monitor/` … server.py（brain の中で起動）、index.html（サブモニター）、leap_cursor.js（Leap の手でページを操作）
 - `python/wheels/` … Leap の部品（leapc-cffi・leap）をビルドしたもの。requirements.txt から入る
 - `python/models/` … hand_landmarker.task、face_landmarker.task、gesture_recognizer.task
+- `python/launcher.py` … 起こす係（全部を起動して、止まったら起動し直す）。`KOTOHA起動.bat`（KotoMogu 直下）から起動する
 - `unity/Kotomogu/` … Unity プロジェクト（`.fbx` は Git に入れず各 PC に手で置く）
 
 ## 動かし方
-- Python は `python/.venv`（Python 3.11）に統一。`python` フォルダで `-m` を付けて起動する
+- **本番は `KOTOHA起動.bat` をダブルクリックするだけ**（`python/launcher.py`、起こす係。2026-12-19、Claude）。**終わりは、その黒い窓を閉じる（または Ctrl+C）と全部止まる**（Windows の「ジョブ」の入れ物に入れているので、Unity の exe と Chrome もいっしょに止まる。Camo Studio は残す）。
+  - やること：番号の口（5005〜5008・8000・8001）が空いているか調べる（前のものが残っていたら、何もしないで終わる）→ Camo Studio を起動 → llm・brain・目・耳・Leap・Unity の exe を順に起動（目は、Camo のカメラが見えるまで最大20秒待ってから。先に起動すると内蔵カメラを使い始めて、Camo に変わらないため）→ brain のサーバーが返事をしたら、サブモニターを Chrome の全画面で開く（1回だけ）。
+  - どれかが止まったら「★ brain が止まりました（…回目）」と出して、3秒後に起動し直す。すぐ止まるのが続くと待ち時間を 6・12・24・30秒とのばす（あきらめない）。
+  - 表示は全部その窓に `[brain] …` のように並び、`python/logs/名前_日付.log` にも時刻つきで残る（Git には入らない）。Unity の詳しい記録は別で、`%USERPROFILE%\AppData\LocalLow\DefaultCompany\Kotomogu\Player.log`。窓の文字はマウスで選べないようにしてある（選ぶと Windows が表示を止めて、プログラムまで止まるため）。
+  - 設定は launcher.py の上：`UNITY_EXE`（今は `C:\kotoha exe\Kotomogu.exe`。見つからなければ飛ばす）、`USE_CAMO`、`CHROME_POSITION`、2台の PC に分けるときは `PROGRAMS` の要らない行の頭に `#`。
+  - brain は起動したとき、Unity に `sleeping` = False を送る（起動し直したとき、Unity のコトハが眠ったままにならないように）。起動し直すと、性格の値・満腹度・日記は最初に戻る。
+  - 確かめたこと（2026-12-19）：本番どおりに全部起動し、Camo を使った。brain を無理やり止めると 3秒後に起動し直し、2秒で `/state` が戻った。llm を 2回止めても起動し直した。起こす係を無理やり止めると（窓を閉じたのと同じ）、Unity と Chrome も含めて全部消えた。5007 をふさぐと、何も起動せずに終わった。**Ctrl+C での止め方と、長時間の動きはまだ試していない。**
+- 1つずつ動かすとき：Python は `python/.venv`（Python 3.11）に統一。`python` フォルダで `-m` を付けて起動する
   1. `python -m brain.llm`
   2. `python -m brain.brain`
   3. `python -m perception.eyes`（iPhone を使うときは、先に Camo Studio を起動しておく）
@@ -172,7 +180,7 @@ perception/leap_sensor.py（Leap 1台 → 人差し指の先の位置）─ http
    - 案（まだ決めていない、2026-12-19 に Claude が出した）：だれも手をかざさない時間が続いたら、サブモニターのすみに小さな手の案内（「手をかざしてね」）を出す。初めての人は Leap で操作できることに気づかないため
 5. 本番の位置で、カメラ（顔の近さ `NEAR_SIZE`・表情のしきい値）とマイクを調整する
 6. AI 動画を増やす（上の「AI 動画」の章の足し方で）
-7. 展示用：全部を 1回で起動するバッチ、2台の PC での分担（送り先 IP の変数化、receiver を `0.0.0.0` で受ける、ファイアウォール）
+7. 展示用：2台の PC での分担（送り先 IP の変数化、receiver を `0.0.0.0` で受ける、ファイアウォール）。全部を 1回で起動するバッチ（起こす係）は 2026-12-19 に済み
 
 ## 本番前の準備（2026-12-19、koki が「絶対に本番を成功させたい」）
 **済み（MSI PC、2026-12-19、Claude）：** 電源プラン「バランス」の、電源につないでいるときの設定を変えた（前は 3分でスリープ・3分で画面オフだった。展示中に PC ごと止まるおそれがあった）。
