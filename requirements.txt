@@ -12,7 +12,8 @@
 #   2. このリストをまとめて入れる（KotoMogu フォルダにある requirements.txt を指す）
 #        python -m pip install --upgrade pip
 #        pip install -r ..\requirements.txt
-#   3. Leap Motion を使う PC だけ、いちばん下の「Leap」の手順もやる
+#      （Leap の部品も python/wheels/ から一緒に入る。ビルドは要らない）
+#   3. Leap Motion を使う PC だけ、いちばん下の「Leap を使う PC で、ほかに要るもの」もやる
 #
 # ■ 版の番号（==）について
 #   いま動いている版にそろえてあります。勝手に新しくすると動かなくなることがあるので、

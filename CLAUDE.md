@@ -56,7 +56,8 @@ perception/leap_sensor.py（Leap 1台 → 人差し指の先の位置）─ http
   4. `python -m perception.voice`
   5. `python -m perception.leap_sensor`（サブモニターを手で操作する）
   - `python -m perception.camera` … 見えているカメラの名前と映像を確かめる
-- サブモニター：brain 起動後に http://localhost:8000/monitor/ （`/monitor/` がないとフォルダの一覧が出る）。`?demo` を付けると brain なしでにせの値で動く
+- サブモニター：**サーバーは brain の中で一緒に起動する**（monitor/server.py、`127.0.0.1:8000`。起動時に `サーバー起動：http://localhost:8000` と出る）。brain 起動後に http://localhost:8000/monitor/ （`/monitor/` がないとフォルダの一覧が出る）。`?demo` を付けると brain なしでにせの値で動く
+  - brain なしで見た目だけ見るときは `python -m http.server 8000`（python フォルダで）→ `/monitor/?demo`。**brain と同時に動かさない**：Windows は両方の起動を許してしまい、`localhost` は http.server（`[::1]`）のほうへつながるので、HTML は出るのに `/state` が 404 になり brain とつながらない（2026-12-18 に実際に起きた。本番では起きないので、しくみは足していない）
 - サブモニターを縦のモニターに全画面で出す（MSI PC。縦のモニターは DISPLAY2、メイン画面の左上 `-1080,-840` にある。終わりは `Alt+F4`）：
   `& "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir="$env:TEMP\kotoha-monitor" --window-position=-1080,-840 --kiosk --no-first-run http://localhost:8000/monitor/`
   （`--user-data-dir` を分けないと、開いている Chrome に吸いこまれて全画面にならない）
@@ -67,7 +68,7 @@ perception/leap_sensor.py（Leap 1台 → 人差し指の先の位置）─ http
 ### PC が 2台ある（2026-12-12〜）
 - 前の開発 PC（ユーザー `nitro`）と、`MSI` の PC（ユーザー `okanami`、プロジェクトは `C:\KotoMogu`）。どちらも必要なものは入れてよい。
 - `.venv` は Git に入れない（中に PC の住所が書かれるので持ち運べない）。かわりに **`requirements.txt`（KotoMogu 直下）** から作る：`python` フォルダで `py -3.11 -m venv .venv` → `pip install -r ..\requirements.txt`。Leap の部品も `python/wheels/` から一緒に入る（ビルド不要）。
-- MSI PC の状態：Python 3.11.9（winget）と `python/.venv` は準備済み。`python` コマンドは Store の仮のものなので **`py -3.11`** を使う。`OPENAI_API_KEY`、Camo Studio、Ultraleap Gemini 5.20、Visual Studio 2026（C++・Windows 11 SDK）も入っている。
+- MSI PC の状態：Python 3.11.9（winget）と `python/.venv` は準備済み。`python` コマンドは Store の仮のものなので、起動は **`.venv\Scripts\python.exe -m ...`**（python フォルダで）、venv を作るときは **`py -3.11`** を使う。`OPENAI_API_KEY`、Camo Studio、Ultraleap Gemini 5.20、Visual Studio 2026（C++・Windows 11 SDK）も入っている。
 - カメラは camera.py の `CAMERAS`（`Camo` → `HD Webcam` → `HP`）を上から探し、見つかったものを使う。PC ごとに書き換えなくてよい。MSI PC の内蔵カメラは `HD Webcam`。
 - 新しい PC で Unity を初めて開くと空のシーン（Untitled）になる。`Assets/Scenes/quadruple.unity` をダブルクリックで開く（キャラやカメラが消えたように見えるだけ）。
 - Unity のビルド：File → Build Profiles → Windows → Build。exe は `Kotomogu_Data` などとフォルダごとで動く。終了は `Alt+F4`（Esc で閉じる仕組みはない）。ビルド先を Git に入れないよう `.gitignore` に `Builds/` を足すかは未決定。
@@ -84,11 +85,12 @@ perception/leap_sensor.py（Leap 1台 → 人差し指の先の位置）─ http
 - `perception/leap_sensor.py`：**人差し指の先**の位置（`POINT = "finger"`。手のひらの真ん中だとカーソルが指先よりかなり下に見えたので変えた。`"palm"` で戻せる）を画面の 0〜1 にして、8001 番から 1秒に 60回送る。左右 `X_RANGE`（±120mm）・高さ `Y_LOW`〜`Y_HIGH`（130〜550mm）を画面全体に当てる（縦 9:16 に合わせた。2026-12-18 に感度を下げるため ±100mm・130〜480mm から 2割広げた）。`Y_UP`（35mm＝範囲の 1/12）だけカーソルを上にずらす（縦のモニターで約5cm。koki の希望）。指を画面の上はしまで届かせるには、Leap から約 52cm の高さが要る。ふるえ止めは **One Euro フィルター**（2026-12-18、koki が「プルプルする・感度が高すぎる。ブレなく、ほんのちょっと遅れてついてきてほしい」）：指先そのものの速さで強さを変え、止まっているときは強く、速く動かすと弱くする。強さは `CALM`（0.8）と `FOLLOW`（0.006）。にせのふるえで試すと、止めた指のぶれは前のしくみの約半分（10→5px）、動かしたときの遅れは 27→36ms。`DEBUG_Z` のあいだ、直近1秒のぶれ幅（ふるえ止めなし／あり、px）も表示する。指は 1mm で約 4.5px 動く。グーは `grab_strength` が 0.8 を超えたら、0.5 を下回るまで続く。**本番の置き場所で、範囲としきい値を調整する。**
 - `monitor/leap_cursor.js`：カーソルを描き、
   - **指をモニターへ押しこむとクリック**（見えないガラスの板。2026-12-18 に koki が「1秒止める」から変えた）。Leap はモニターの真下・緑のランプが自分側なので、モニターへ近づくと z が小さくなる。leap_sensor.py の `TOUCH_Z`（今は 0＝Leap の真上）より奥に入ったら `press`、`RELEASE`（15mm）手前に引いたら離した。手を入れたとき最初から奥にいたら、一度手前に引くまで押さない。近づくほどカーソルの輪が小さくなり（`APPROACH` 60mm 手前から）、さわった瞬間に光る。押したままでは 1回だけ。押せるのは button・a・input・`data-leap-click` など。上にいる間は `leap-hover` クラスが付く。
-  - **`TOUCH_Z` はまだ本物の指で決めていない。** `DEBUG_Z = True` のあいだ、leap_sensor.py が指の z を 1秒ごとに表示するので、それを見て決める（決まったら False に）。
+  - `TOUCH_Z` は仮の 0（Leap の真上）のまま、本物の指でうまく押せた（2026-12-18、koki が確認）。置き場所を変えて押しにくくなったら、`DEBUG_Z = True` で出る指の z を見て決め直す。**展示前に `DEBUG_Z = False` にする**（今は True で、毎秒 z とぶれ幅を表示している）。
   - **グーでにぎるとドラッグ**（`pointerdown`→`pointermove`→`pointerup` を送る）。今のグラフはこれで回る。
   - **デザインを変えても、`<script src="leap_cursor.js"></script>` を 1行入れれば同じように使える。**
   - leap_sensor.py が止まっていても、ページはふつうに動き、つながるまで自動で待つ。
-- 確認済み（2026-12-18）：ビルドした部品で Leap から 1秒に約100回データが届く。ページと 8001 番がつながる。にせの手の位置で、グーでグラフが回る・1秒止めるとクリック・離れて戻るともう一度押せる。Chrome を縦のモニターに全画面で出せた。**本物の手で koki が確認：指先のカーソルは精度が良く、グーでグラフもきれいに回せた**（グーにした瞬間に少しずれるが、問題ない程度）。まだのこと：指を押しこむクリックの、本物の手での確認と `TOUCH_Z` 決め。
+- **ズームはやめた**（2026-12-18、koki）。親指と人差し指を広げるピンチを考えたが、測ると指先の間は「ふつうに指さす 70mm・広げる 90mm・くっつける 20mm」で、指さしと広げるの差が小さく、手の大きさも人によってちがうので見分けにくい。目玉の機能でもないので、「グーのまま前後でズーム」も含めて作らない。
+- 確認済み（2026-12-18）：ビルドした部品で Leap から 1秒に約100回データが届く。ページと 8001 番がつながる。Chrome を縦のモニターに全画面で出せた。**本物の手で koki が確認：指先のカーソルは精度が良く、グーでグラフもきれいに回せた**（グーにした瞬間に少しずれるが、問題ない程度）。**指を押しこむクリックもうまくいき、One Euro と範囲を広げたあとのブレ・遅れも「完璧」**（koki）。
 
 ## 目（2026-12-15 に統合、Claude）
 - **本番のカメラは iPhone（Camo）1台**。作品の正面に置き、顔と手の両方を写す。Camo Studio が起動していないと見つからず、内蔵カメラになる（起動時に `(camera) 「…」を使います` と出るので、必ず確かめる）。
@@ -163,7 +165,7 @@ perception/leap_sensor.py（Leap 1台 → 人差し指の先の位置）─ http
 1. 声・手・顔・Unity・動画を全部つないだ通し確認 ← 今ここ
 2. ピストルの学習（Model Maker）
 3. 動きのあるサイン：撃つ・なでる・まわれ
-4. Leap：本番の置き場所で、手を動かす範囲・グーのしきい値を調整する（しくみと本物の手での確認は 2026-12-18 に済み）
+4. Leap：本番の置き場所で、手を動かす範囲・`TOUCH_Z`・グーのしきい値を確かめる（しくみと本物の手での確認は 2026-12-18 に済み）。展示前に `DEBUG_Z = False`
 5. 本番の位置で、カメラ（顔の近さ `NEAR_SIZE`・表情のしきい値）とマイクを調整する
 6. AI 動画を増やす（上の「AI 動画」の章の足し方で）
 7. 展示用：全部を 1回で起動するバッチ、2台の PC での分担（送り先 IP の変数化、receiver を `0.0.0.0` で受ける、ファイアウォール）
