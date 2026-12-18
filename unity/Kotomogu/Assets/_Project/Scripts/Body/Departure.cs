@@ -8,7 +8,9 @@ using UnityEngine;
 //                  brain は同時に羽ばたく動画（fly1）を頼むので、動画がコトハをおおったところで消す
 //                  （動画が終わってふわっと消えると、舞台はからっぽ＝コトハは 2127年にいる）。
 //                  動画がないときは、コトハが小さくなって消える。
-//   away = false … コトハがぽんと現れる。
+//   away = false … コトハが戻る。brain は同時に飛んでくる動画（fly1_back。fly1 の逆再生）を頼むので、
+//                  動画がコトハをおおっている間に 3D のコトハを戻す（動画がふわっと消えると、そこにコトハがいる）。
+//                  動画がないときは、コトハがぽんと現れる。
 //
 // エディタで試すとき：Play 中に、この部品の右上の「⋮」→「飛び立つ（試し）」「戻る（試し）」。
 public class Departure : MonoBehaviour
@@ -17,7 +19,7 @@ public class Departure : MonoBehaviour
     [SerializeField] private VideoActionPlayer video;       // 動画を流す係（CommandReceiver の Video 欄と同じもの）
 
     [Header("秒数（会場で変えてよい）")]
-    [SerializeField] private float waitVideoSeconds = 0.3f; // 飛び立つ：羽ばたく動画が始まるかを待つ秒数
+    [SerializeField] private float waitVideoSeconds = 0.3f; // 飛び立つ・戻る：羽ばたく動画が始まるかを待つ秒数
     [SerializeField] private float shrinkSeconds = 0.6f;    // 飛び立つ：動画がないとき、小さくなって消える秒数
     [SerializeField] private float growSeconds = 0.8f;      // 戻る：ぽんと現れる秒数
     [SerializeField] private float maxAwaySeconds = 90f;    // brain から「戻れ」が来なくても、この秒数で自分で戻る
@@ -87,7 +89,22 @@ public class Departure : MonoBehaviour
 
     private IEnumerator Return()
     {
-        // どちらの消え方のあとでも、0 からふくらませる
+        // 1. 飛んでくる動画が始まるかを少し待つ（brain は動画と away を続けて送る）
+        for (float t = 0f; t < waitVideoSeconds && !VideoRunning(); t += Time.unscaledDeltaTime) yield return null;
+
+        // 2. 動画があれば、動画がコトハをおおいきったところで、もとの大きさのコトハをそっと戻す
+        while (VideoRunning() && !video.Covering) yield return null;
+        if (video != null && video.Covering)
+        {
+            scale = 1f;
+            holdScale = false;
+            kotoha.localScale = baseScale;
+            ShowBody(true);
+            running = null;
+            yield break;
+        }
+
+        // 3. 動画がないときは、どちらの消え方のあとでも、0 からふくらませる
         scale = 0f;
         holdScale = true;
         ShowBody(true);

@@ -73,7 +73,7 @@ while True:
 
     #Unity からの「終わったよ」
     for finished in unity.poll():
-        if journey.finished(finished.motion, now): #旅立ちの食べる動画
+        if journey.finished(finished.motion, now): #旅立ちの動画（食べる・飛んでくる）
             continue
         if finished.motion == video:
             end_video()

@@ -9,11 +9,13 @@ LISTEN_WAIT = 20    #聞く：この秒数話さなければ、やめる
 CONFIRM_WAIT = 30   #確かめる：この秒数何もしなければ、やめる
 GONE_WAIT = 5       #聞く・確かめるの間に、近くの人が見えなくなってこの秒数たったら、やめる
 EAT_MAX = 30        #食べる：Unity から「終わったよ」が来なくても、この秒数で次へ
-FUTURE_SECONDS = 25 #未来へ：モニターで玉がのぼる（7秒）→ 研究所の動画 → 群れに加わる（3秒）。本物の動画が届いたら「7 ＋ 動画の長さ ＋ 3」にする（今は 15秒の動画のつもりの仮の値）
-RETURN_SECONDS = 5  #戻る：その人の玉を「あなたのことば」として光らせる
-GREET_AFTER = 1.2   #戻る：コトハが舞台にぽんと現れて（Unity の Departure、0.8秒）この秒数たったら、あいさつの動き
+FUTURE_SECONDS = 23 #未来へ：モニターで玉がのぼる（7秒）→ 研究所の動画 → 少し待つ（1秒）。本物の動画が届いたら「7 ＋ 動画の長さ ＋ 1」にする（今は 15秒の動画のつもりの仮の値）
+RETURN_SECONDS = 9  #戻る：モニターの帰りのトンネル（5秒。index.html の RETURN_TRIP）→ その人の玉を「あなたのことば」として光らせる（4秒）
+GREET_AFTER = 1.2   #戻る：コトハが舞台に現れてから（ぽんと現れるのは Unity の Departure、0.8秒）この秒数たったら、あいさつの動き
+GREET_WAIT = 7      #戻る：飛んでくる動画の「終わったよ」がこの秒数来なくても、あいさつする
 GREET_MOTION = "greet"
 FLY_MOTION = "fly1"  #未来へ：羽ばたいて飛び立つ AI 動画（Unity の videos/fly1.mp4）。なければ、コトハが小さくなって消える
+RETURN_MOTION = "fly1_back"  #戻る：fly1 を逆再生にした動画（koki が加工して入れる）。2127年から飛んでくる。なければ、ぽんと現れる
 HEARD_SECONDS = 10  #聞こえたことばを、モニターに何秒出すか
 HEARD_MAX = 5       #聞こえたことばを、いくつまで覚えるか
 
@@ -33,6 +35,7 @@ class Journey:
         self.heard = []         #聞こえたことば（新しい順）{"text", "lang", "at"}
         self.last_near = 0.0    #最後に近くに人が見えた時刻
         self.greeted = False    #戻ったあいさつを、もうしたか
+        self.back_at = None     #戻る：飛んでくる動画が終わった時刻（Unity の「終わったよ」）
 
     def go(self, scene, now):
         self.scene = scene
@@ -42,8 +45,10 @@ class Journey:
             self.unity.play(FLY_MOTION)          #羽ばたいて 2127年へ飛び立つ動画
             self.unity.set_bool("away", True)   #動画のあと、舞台にコトハがいないようにする
         elif scene == "return":
-            self.unity.set_bool("away", False)  #コトハが舞台にぽんと戻る
+            self.unity.play(RETURN_MOTION)       #2127年から飛んでくる動画（fly1 の逆再生）
+            self.unity.set_bool("away", False)  #動画の下でコトハを戻す（動画がなければ、ぽんと現れる）
             self.greeted = False
+            self.back_at = None                 #飛んでくる動画が終わった時刻
 
     def busy(self): #食べる・未来へ・戻るの途中
         return self.scene in BUSY
@@ -96,7 +101,11 @@ class Journey:
         self.go("normal", now)
         return True
 
-    def finished(self, motion, now): #Unity から「終わったよ」。食べる動画のものなら True
+    def finished(self, motion, now): #Unity から「終わったよ」。旅立ちの動画（食べる・飛んでくる）のものなら True
+        if self.scene == "return" and motion == RETURN_MOTION:
+            if self.back_at is None:
+                self.back_at = now      #コトハが舞台に戻った（動画がないときは、すぐ届く）
+            return True
         if self.scene != "eat" or motion != self.eating:
             return False
         self.ate(now)
@@ -127,7 +136,8 @@ class Journey:
                 self.go("return", now)
 
         elif self.scene == "return":
-            if t >= GREET_AFTER and not self.greeted:
+            back = self.back_at if self.back_at is not None else self.scene_start + GREET_WAIT
+            if now - back >= GREET_AFTER and not self.greeted:
                 self.greeted = True
                 self.unity.play(GREET_MOTION)  #「ただいま」のあいさつ
             if t >= RETURN_SECONDS:

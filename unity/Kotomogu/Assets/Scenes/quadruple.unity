@@ -2098,6 +2098,7 @@ MonoBehaviour:
   player: {fileID: 2004614179}
   video: {fileID: 879476658}
   departure: {fileID: 365492945}
+  look: {fileID: 0}
   port: 5005
   finishedPort: 5006
 --- !u!114 &2004614178
@@ -2168,6 +2169,7 @@ MonoBehaviour:
   closeSeconds: 0.06
   holdSeconds: 0.04
   openSeconds: 0.12
+  eyeFadeSeconds: 0.5
 --- !u!114 &2004614183
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2181,7 +2183,28 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HeadLook
   animator: {fileID: 2004614180}
+  head: {fileID: 0}
+  headBoneName: head
+  lookStates:
+  - idle
+  - sitV1
+  - sitV2
+  - sitV3
+  - sitting
+  - sitEnd
+  - greet
+  - bow
+  - jumpV1
+  - jumpV2
+  maxYaw: 35
+  maxPitch: 15
+  yawPerScreen: 70
+  pitchPerScreen: 45
   flipX: 1
+  flipY: 0
+  followSeconds: 0.3
+  fadeSeconds: 0.5
+  timeoutSeconds: 1
 --- !u!1001 &4912902239941990142
 PrefabInstance:
   m_ObjectHideFlags: 0
