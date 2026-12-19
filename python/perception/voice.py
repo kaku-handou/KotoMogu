@@ -30,6 +30,7 @@ MIN_VOICED_SECONDS = 0.21  #録音全体で、声がこれより短ければ Ope
 
 #---- 文字にする AI への説明 ----
 MODEL = "gpt-transcribe"
+WAIT_SECONDS = 8.0 #AI の答えをこれ以上は待たない。待つ間は声を聞けないので、ネットが切れたら早くあきらめる（ふだんは 0.5〜3秒で返る）
 KEYWORDS = ["コトハ", "Kotoha", "未来ペット"] #聞き取ってほしい、特別なことば
 PROMPT = (
     "This recording is from a multilingual interactive virtual pet exhibition at a Japanese school. "
@@ -152,7 +153,7 @@ def listen(stream, client):
 
 def main():
     try:
-        client = OpenAI(timeout=25.0, max_retries=1)
+        client = OpenAI(timeout=WAIT_SECONDS, max_retries=0) #やり直すと待ちが 2倍になるので、やり直さない
     except OpenAIError:
         raise SystemExit("OPENAI_API_KEY がありません。setx で入れて、PowerShell を開き直してください")
 
