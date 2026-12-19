@@ -62,7 +62,10 @@ class Receiver:
                 llm_affection=message.get("affection", 0),
                 llm_tension=message.get("tension", 0),
                 llm_confidence=message.get("confidence", 0.5),
-                llm_reply=message.get("reply", ""),
+                text=str(message.get("text", "")),
+                lang=str(message.get("lang", "")),
+                kotoha=message.get("kotoha") is True,
+                show=message.get("show") is True,
             )
 
         if kind == "hand":

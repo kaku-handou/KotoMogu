@@ -6,12 +6,13 @@
 <title>KOTOHA monitor</title>
 <link rel="icon" type="image/png" href="img/icon.png">
 <!--
-  ステータスモニター（縦置き・9:16）。2026-12-19 に作り直した（順2）
-  上＝2127「未来に届いたことば」：今日送られたことばが光の玉になって漂い、数秒ごとに 1つ開いて読ませる
-  下＝2027「聞こえたよ」：話したことばがすぐ浮かび、数秒で消える。コトハの気分も小さく出す
-  旅立ち（聞く → 確かめる → 食べる → 未来へ → 戻る）のときは、画面がその場面に変わる
+  ステータスモニター（縦置き・9:16）。2026-12-19 に新しい企画「みんなで育てるペット」に合わせて作り直した
+  上＝「コトハのからだ」：コトハが今日食べたことばが光の玉になって、ボールに並ぶ（食べたものが体になる）。
+        数秒ごとに 1つ開いて読ませる。今日食べたことばの数と、今日来てくれた人の数
+  下＝「いま」：聞こえたことば（すぐ浮かんで、数秒で消える）、「おさら」（コトハに向けた、まだ食べていないことば）、コトハの気分
+  食べる場面：おさらの玉がのぼって、コトハのからだに吸いこまれる。食べ終わると、ボールに加わって光る
   「コトハの心を見る」で 3D グラフ（graph.js）が開く
-  住所に ?demo を付けると、brain なしでにせの値で動く（?demo=confirm のように場面を止めることもできる）
+  住所に ?demo を付けると、brain なしでにせの値で動く（?demo=eat のように場面を止めることもできる）
 -->
 <style>
   /* ===== 色と文字（ここを変えると全体の雰囲気が変わる） ===== */
@@ -25,17 +26,16 @@
     --energy: #2ee59d;       /* Y エネルギー */
     --tension: #ffa04a;      /* Z 緊張 */
     --sleep: #8f86ff;
-    --future: #ffb454;       /* 未来へのぼる光（パネルの「未来へ」のだいだいとそろえる） */
+    --warm: #ffb454;         /* ごはん・食べたことばの光（eat1 のオーブとそろえる） */
     --warn: #ff6a4a;
-    --now: #9fe9f5;          /* 2027「いま」の色（つめたい白と水色） */
     --mono: "Consolas", "SFMono-Regular", "Menlo", "Yu Gothic UI", "Hiragino Sans", monospace;
     --jp: "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", "Meiryo", sans-serif;
-    --num: "Segoe UI Variable Display", "Segoe UI", "Helvetica Neue", "Yu Gothic UI", sans-serif;   /* 大きな数字・年 */
+    --num: "Segoe UI Variable Display", "Segoe UI", "Helvetica Neue", "Yu Gothic UI", sans-serif;   /* 大きな数字 */
     --label: "Segoe UI", "Helvetica Neue", "Yu Gothic UI", sans-serif;                            /* 小さな英字のラベル */
     /* フォントはネットから読まない（会場でネットが切れても崩れないように、Windows に入っているものだけ） */
 
-    /* 上（未来に届いたことば）が画面の上から何%を使うか。場面で変わる（下の .stage の行） */
-    --future-h: 60%;
+    /* 上（コトハのからだ）が画面の上から何%を使うか。だれもいないときは大きくする（下の .stage の行） */
+    --body-h: 54%;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -61,78 +61,29 @@
     overflow: hidden;
     background: #000;
   }
-  .stage.alone { --future-h: 74%; }                       /* だれもいない：上を大きく（呼びこみ） */
-  .stage.scene-listen, .stage.scene-confirm, .stage.scene-eat { --future-h: 34%; }   /* 預けている間：下を大きく */
+  .stage.alone { --body-h: 62%; }                         /* だれもいない：上を大きく（呼びこみ） */
 
   .era { font-family: var(--label); font-size: 1.3cqh; letter-spacing: 0.32em; color: var(--ink-3); white-space: nowrap; }
-  .era b { font-family: var(--num); font-weight: 600; letter-spacing: 0.18em; color: var(--ink-2); margin-right: 0.6cqh; }
-  #future .era b { color: var(--future); }
-  #now .era b { color: var(--now); }
+  .era b { font-family: var(--num); font-weight: 600; letter-spacing: 0.18em; color: var(--warm); margin-right: 0.6cqh; }
   .en { font-family: var(--label); font-size: 1.05cqh; letter-spacing: 0.32em; color: var(--ink-3); }
 
-  /* 100年の線（画面の背骨）：左はしで 2127 と 2027 をつなぐ。目もりは 10年ごと */
-  #spine {
-    position: absolute;
-    left: 1.7cqh; width: 1.2cqh;
-    top: 3.4cqh;
-    height: calc(var(--future-h) - 0.9cqh);   /* 下はしが「2027 · いま」の高さに来る */
-    transition: height 0.9s ease, opacity 0.6s;
-    pointer-events: none;
-    z-index: 3;
-  }
-  #spine::before {                       /* 線 */
-    content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px;
-    background: linear-gradient(var(--future), #ffb45444 45%, #9fe9f544 70%, var(--now));
-  }
-  #spine::after {                        /* 10年ごとの目もり */
-    content: ""; position: absolute; left: 25%; right: 25%; top: 0; bottom: 0;
-    background: repeating-linear-gradient(to bottom, #ffffff30 0 1px, transparent 1px 10%);
-    opacity: 0.8;
-  }
-  #spine i {                             /* 両はしの点 */
-    position: absolute; left: 50%; width: 0.8cqh; height: 0.8cqh; margin-left: -0.4cqh; border-radius: 50%;
-  }
-  #spine i:first-child { top: -0.4cqh; background: var(--future); box-shadow: 0 0 1.2cqh var(--future); }
-  #spine i:last-child { bottom: -0.4cqh; background: var(--now); box-shadow: 0 0 1.2cqh var(--now); }
-  .scene-listen #spine, .scene-confirm #spine, .scene-eat #spine, .scene-future #spine { opacity: 0; }
-
   /* ===================================================================
-     上：2127 未来に届いたことば
+     上：コトハのからだ（今日食べたことば）
      =================================================================== */
-  #future {
+  #body {
     position: absolute;
     top: 0; left: 0; right: 0;
-    height: var(--future-h);
+    height: var(--body-h);
     transition: height 0.9s ease;
     display: flex;
     flex-direction: column;
-    padding: 2.6cqh 3cqh 0 4.6cqh;
+    padding: 2.6cqh 3cqh 0;
     background:
-      radial-gradient(ellipse 80% 55% at 50% 44%, #1a120866 0%, transparent 70%),     /* 未来の光（うすいだいだい） */
+      radial-gradient(ellipse 80% 55% at 50% 46%, #1a120866 0%, transparent 70%),     /* からだのぬくもり（うすいだいだい） */
       radial-gradient(ellipse 100% 70% at 50% 40%, #07131a 0%, #000 75%);
     z-index: 1;
   }
-  /* 2127年の街（videos/city.mp4。行って戻る形で、ゆっくりくり返す）。玉と文字が主役なので、暗く・青く・少しぼかす */
-  #city {
-    position: absolute; inset: 0; width: 100%; height: 100%;
-    object-fit: cover; object-position: 50% 45%;
-    z-index: -2;
-    opacity: 0;
-    filter: brightness(var(--city-light, 0.42)) saturate(0.75) contrast(1.05) blur(1.2px);
-    transition: opacity 2.5s ease, filter 0.9s ease;
-    pointer-events: none;
-  }
-  #city.on { opacity: 1; }
-  .scene-listen #city, .scene-confirm #city, .scene-eat #city { --city-light: 0.24; }   /* 預けている間は、もっと暗く */
-  #city-shade {                          /* 上と下を黒へ溶かし、青い夕暮れの色に寄せる */
-    position: absolute; inset: 0; z-index: -1; pointer-events: none;
-    background:
-      linear-gradient(to bottom, #000d 0%, #0007 16%, transparent 34%, transparent 58%, #000a 84%, #000 100%),
-      linear-gradient(#06182c66, #06182c66);
-    opacity: 0; transition: opacity 2.5s ease;
-  }
-  #city.on + #city-shade { opacity: 1; }
-  #future::before {                      /* 遠くの星（動かない、ごくうすい点） */
+  #body::before {                        /* 遠くの星（動かない、ごくうすい点） */
     content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.5;
     background-image:
       radial-gradient(1px 1px at 12% 22%, #fff9 50%, transparent 51%),
@@ -146,42 +97,66 @@
       radial-gradient(1.5px 1.5px at 22% 80%, #ffd9a888 50%, transparent 51%),
       radial-gradient(1px 1px at 70% 76%, #fff5 50%, transparent 51%);
   }
-  .f-head {
+  #body::after {                         /* 下はしの細い線（上と下の区切り） */
+    content: ""; position: absolute; left: 8%; right: 8%; bottom: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, #ffb45444, transparent);
+  }
+  .b-head {
     position: relative;
     display: flex;
     justify-content: space-between;
-    align-items: flex-end;
+    align-items: flex-start;
     flex: none;
   }
-  .f-title { margin-top: 1cqh; font-size: 2.6cqh; font-weight: 300; letter-spacing: 0.16em; }
-  .f-title + .en { margin-top: 0.5cqh; }
-  .f-count { text-align: right; line-height: 1; white-space: nowrap; }
-  .f-count .label { font-size: 1.3cqh; letter-spacing: 0.3em; color: var(--ink-3); margin-bottom: 0.4cqh; }
+  .b-title { margin-top: 1cqh; font-size: 2.8cqh; font-weight: 300; letter-spacing: 0.16em; }
+  .b-sub { margin-top: 0.6cqh; font-size: 1.6cqh; font-weight: 300; letter-spacing: 0.14em; color: var(--ink-2); }
+  .b-sub + .en { margin-top: 0.5cqh; }
+  .b-count { text-align: right; line-height: 1; white-space: nowrap; }
+  .b-count .label { font-size: 1.3cqh; letter-spacing: 0.24em; color: var(--ink-3); margin-bottom: 0.3cqh; }
   #count {
     display: inline-block;
     font-family: var(--num);
-    font-size: 8.8cqh;
+    font-size: 8.4cqh;
     font-weight: 200;
     letter-spacing: -0.02em;
     color: var(--ink);
     text-shadow: 0 0 3cqh #ffb45440;
   }
-  #count.pop { animation: pop 1.2s ease-out; }
-  @keyframes pop { 0% { transform: scale(1.35); color: var(--future); } 100% { transform: none; } }
-  .f-count .unit { font-size: 2.2cqh; font-weight: 300; margin-left: 0.5cqh; color: var(--ink-2); }
+  #people {
+    display: inline-block;
+    font-family: var(--num);
+    font-size: 4.2cqh;
+    font-weight: 200;
+    color: var(--ink);
+    margin-left: 1cqh;
+    text-shadow: 0 0 2cqh #3fe0f040;
+  }
+  #count.pop, #people.pop { animation: pop 1.2s ease-out; }
+  @keyframes pop { 0% { transform: scale(1.35); color: var(--warm); } 100% { transform: none; } }
+  .b-count .unit { font-size: 2cqh; font-weight: 300; margin-left: 0.5cqh; color: var(--ink-2); }
+  .b-count .people { margin-top: 1.2cqh; display: flex; align-items: baseline; justify-content: flex-end; }
+  .b-count .people .label { margin: 0; }
 
-  /* 光の玉の群れ（円柱のまわりを回る。グー・ドラッグで回せる。玉を押すと開く） */
+  /* 光の玉のボール（どこへでも回る。グー・ドラッグで回せる。玉を押すと開く） */
   #orbs {
     position: relative;
     flex: 1;
     min-height: 0;
-    margin: 0 -3cqh 0 -4.6cqh;
+    margin: 0 -3cqh;
     touch-action: none;
     cursor: grab;
-    transition: opacity 0.8s;
     z-index: 0;                          /* 玉の重なりを、この中だけにとじこめる */
   }
-  .scene-listen #orbs, .scene-confirm #orbs, .scene-eat #orbs { opacity: 0.35; }
+  #orbs::before {                        /* 食べたことばが吸いこまれた瞬間に、ボールのまん中が光る */
+    content: ""; position: absolute; left: 50%; top: 50%;
+    width: 24cqh; height: 24cqh; margin: -12cqh 0 0 -12cqh;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ffe2bd88 0%, #ffb45433 40%, transparent 70%);
+    opacity: 0;
+    pointer-events: none;
+  }
+  #orbs.gulp::before { animation: gulp 1.2s ease-out; }
+  @keyframes gulp { 0% { opacity: 1; transform: scale(0.5); } 100% { opacity: 0; transform: scale(1.5); } }
   .orb {
     position: absolute;
     left: 0; top: 0;
@@ -202,31 +177,29 @@
   .orb.back { pointer-events: none; }    /* ボールの向こう側の玉は押せない */
   .orb.leap-hover i, .orb:hover i { transform: scale(1.5); }
   .orb.open i { transform: scale(2); box-shadow: 0 0 3cqh var(--c), 0 0 0 0.25cqh #ffffff55; }
-  .orb.hidden { visibility: hidden; }
   .orb.arrive i { animation: arrive 1.6s ease-out; }
   @keyframes arrive { 0% { transform: scale(4); box-shadow: 0 0 6cqh var(--c); } }
-  .orb .tag {                            /* 「あなたのことば」 */
+  .orb .tag {                            /* 「いま たべた」 */
     position: absolute;
     left: 50%; bottom: 100%;
     transform: translateX(-50%);
     white-space: nowrap;
     font-size: 1.5cqh;
     letter-spacing: 0.15em;
-    color: var(--future);
+    color: var(--warm);
     opacity: 0;
     transition: opacity 0.5s;
   }
-  .orb.yours i { transform: scale(2.4); box-shadow: 0 0 4cqh var(--future), 0 0 0 0.3cqh var(--future); animation: beat 1.4s ease-in-out infinite; }
-  .orb.yours .tag { opacity: 1; }
-  @keyframes beat { 50% { box-shadow: 0 0 6cqh var(--future), 0 0 0 0.6cqh #ffb45466; } }
+  .orb.ate i { transform: scale(2.4); box-shadow: 0 0 4cqh var(--warm), 0 0 0 0.3cqh var(--warm); animation: beat 1.4s ease-in-out infinite; }
+  .orb.ate .tag { opacity: 1; }
+  @keyframes beat { 50% { box-shadow: 0 0 6cqh var(--warm), 0 0 0 0.6cqh #ffb45466; } }
 
-  /* 開いた玉のことば */
   /* 開いた玉のことば：枠をつけず、玉の下にふわっと浮かべる */
   #reading {
     position: relative;
     flex: none;
-    min-height: 15cqh;
-    margin-bottom: 0.8cqh;
+    min-height: 14cqh;
+    margin-bottom: 1cqh;
     padding: 1.6cqh 1cqh 1.4cqh;
     display: flex;
     flex-direction: column;
@@ -238,14 +211,12 @@
   }
   #reading::before {                     /* 上に細い光の線（ことばの色） */
     content: ""; position: absolute; top: 0; left: 18%; right: 18%; height: 1px;
-    background: linear-gradient(90deg, transparent, var(--c, var(--future)), transparent);
+    background: linear-gradient(90deg, transparent, var(--c, var(--warm)), transparent);
     opacity: 0.7;
     transition: background 0.4s;
   }
-  .rising #reading { opacity: 0; }       /* 玉がのぼっている間は、カードを消しておく */
   #reading.fade { opacity: 0; }
-  .scene-listen #reading, .scene-confirm #reading, .scene-eat #reading { display: none; }
-  #r-label { font-size: 1.4cqh; letter-spacing: 0.24em; color: var(--future); margin-bottom: 0.8cqh; }
+  #r-label { font-size: 1.4cqh; letter-spacing: 0.24em; color: var(--warm); margin-bottom: 0.8cqh; }
   #r-label:empty { display: none; }
   #r-text {
     font-size: var(--rs, 3.4cqh);
@@ -262,59 +233,27 @@
   }
   #r-text.short { -webkit-mask-image: none; mask-image: none; }
   #r-meta { margin-top: 1cqh; font-family: var(--label); font-size: 1.25cqh; letter-spacing: 0.16em; color: var(--ink-3); display: flex; align-items: center; gap: 0.9cqh; }
-  #r-meta::before { content: ""; width: 0.8cqh; height: 0.8cqh; border-radius: 50%; background: var(--c, var(--future)); box-shadow: 0 0 1cqh var(--c, var(--future)); }
+  #r-meta::before { content: ""; width: 0.8cqh; height: 0.8cqh; border-radius: 50%; background: var(--c, var(--warm)); box-shadow: 0 0 1cqh var(--c, var(--warm)); }
   #r-meta:empty { display: none; }
   #reading.empty #r-text { color: var(--ink-2); }
 
-  /* 2027 と 2127 の間：100年 */
-  .divider {
-    flex: none;
-    position: relative;
-    height: 3.4cqh;
-    margin: 0 -3cqh 0 -4.6cqh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .divider::before {
-    content: "";
-    position: absolute;
-    left: 4.6cqh; right: 3cqh; top: 50%;
-    height: 1px;
-    background: linear-gradient(90deg, #9fe9f522, #ffb45466 50%, #ffb45422);
-  }
-  .divider span {
-    position: relative;
-    padding: 0 1.8cqh;
-    background: #000;
-    font-family: var(--label);
-    font-size: 1.15cqh;
-    letter-spacing: 0.5em;
-    color: #ffb454cc;
-  }
-  .divider span b { font-family: var(--num); font-weight: 300; font-size: 1.9cqh; letter-spacing: 0.08em; margin-right: 0.5cqh; color: var(--future); }
-
   /* ===================================================================
-     下：2027 いま（聞こえたよ・コトハの気分・ボタン）
+     下：いま（聞こえたことば・おさら・コトハの気分・ボタン）
      =================================================================== */
-  #now, #journey {
+  #now {
     position: absolute;
     left: 0; right: 0; bottom: 0;
-    top: var(--future-h);
-    transition: top 0.9s ease, opacity 0.5s, visibility 0.5s;
+    top: var(--body-h);
+    transition: top 0.9s ease;
     display: flex;
     flex-direction: column;
+    gap: 1.2cqh;
+    padding: 1.6cqh 3cqh 2.4cqh;
+    background: radial-gradient(ellipse 90% 60% at 50% 45%, #06141a 0%, #000 75%);
     z-index: 2;
   }
-  #now {
-    padding: 1.6cqh 3cqh 2.6cqh 4.6cqh; gap: 1.6cqh;
-    background: radial-gradient(ellipse 90% 60% at 50% 45%, #06141a 0%, #000 75%);
-  }
-  .scene-listen #now, .scene-confirm #now, .scene-eat #now { opacity: 0; visibility: hidden; }
-  .n-head { display: flex; align-items: baseline; gap: 1.4cqh; flex: none; }
-  .n-head .title { font-size: 1.8cqh; font-weight: 300; letter-spacing: 0.24em; color: var(--ink-2); }
 
-  /* 聞こえたことば：まん中に浮かんで、少しずつ上へのぼりながら消える（2127 には届かない） */
+  /* 聞こえたことば：まん中に浮かんで、少しずつ上へのぼりながら消える（コトハに向けたことばは、このあと おさらに のる） */
   #heard {
     flex: 1;
     min-height: 0;
@@ -323,25 +262,27 @@
     justify-content: center;
     align-items: center;
     text-align: center;
-    gap: 1.1cqh;
+    gap: 1cqh;
     overflow: hidden;
+    transition: opacity 0.6s;
     -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 85%, transparent);
             mask-image: linear-gradient(transparent, #000 30%, #000 85%, transparent);
   }
+  .alone #heard { opacity: 0; }
   #heard .w {
     display: flex;
     align-items: baseline;
     justify-content: center;
     gap: 1.2cqh;
     max-width: 100%;
-    font-size: 2.2cqh;
+    font-size: 2cqh;
     font-weight: 300;
     line-height: 1.45;
     color: var(--ink-2);
     word-break: auto-phrase;
     will-change: transform, opacity;
   }
-  #heard .w:last-child { font-size: 3.4cqh; color: var(--ink); text-shadow: 0 0 2cqh #9fe9f533; }
+  #heard .w:last-child { font-size: 3.2cqh; color: var(--ink); text-shadow: 0 0 2cqh #9fe9f533; }
   #heard .w::before {
     content: "";
     flex: none;
@@ -353,13 +294,70 @@
   }
   #heard .none { font-size: 2cqh; font-weight: 300; letter-spacing: 0.2em; color: var(--ink-3); animation: breathe 3.2s ease-in-out infinite; }
 
+  /* おさら：コトハに向けた、まだ食べていないことば（席は 8つ。後ろの列の文字は玉の上、前の列は玉の下） */
+  #plate { position: relative; flex: none; height: 20cqh; }
+  .p-label { position: absolute; left: 0; top: 0; font-size: 1.35cqh; letter-spacing: 0.16em; color: var(--ink-3); white-space: nowrap; }
+  .p-label b { font-weight: normal; font-size: 1.6cqh; letter-spacing: 0.3em; color: var(--warm); margin-right: 0.6cqh; }
+  #dish {                                /* お皿（上から見た楕円） */
+    position: absolute; left: 3%; right: 3%; top: 30%; bottom: 3%;
+    border-radius: 50%;
+    border: 1px solid #ffffff1f;
+    background: radial-gradient(ellipse at 50% 42%, #ffffff12 0%, #ffffff07 55%, transparent 75%);
+    box-shadow: inset 0 -0.6cqh 1.6cqh #ffffff0c, 0 0 3cqh #ffb45410;
+    transition: box-shadow 0.8s, border-color 0.8s;
+  }
+  #dish::after { content: ""; position: absolute; inset: 20% 16%; border-radius: 50%; border: 1px solid #ffffff10; }
+  .eating #dish { border-color: #ffb45455; box-shadow: inset 0 -0.6cqh 1.6cqh #ffb45422, 0 0 4cqh #ffb45433; }
+  #p-items { position: absolute; inset: 0; }
+  .p-item { position: absolute; width: 0; height: 0; }
+  .p-item i {
+    position: absolute; left: -1.5cqh; top: -1.5cqh;
+    width: 3cqh; height: 3cqh;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff 0 16%, var(--c) 46%, transparent 72%);
+    box-shadow: 0 0 2.4cqh var(--c);
+  }
+  .p-item.new i { animation: land 0.9s ease-out; }
+  @keyframes land { 0% { transform: translateY(-4cqh) scale(1.8); opacity: 0; } 60% { opacity: 1; } }
+  .p-item span {
+    position: absolute; left: 0; width: 11.5cqh; margin-left: -5.75cqh;
+    text-align: center;
+    font-size: 1.3cqh; line-height: 1.35; letter-spacing: 0.02em;
+    color: var(--ink-2);
+    word-break: auto-phrase; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;   /* 長いことばは 2行まで */
+  }
+  .p-item.front span { top: 1.8cqh; }
+  .p-item.back span { bottom: 1.8cqh; }
+  #p-empty, #p-eat {
+    position: absolute; left: 0; right: 0; top: 56%;
+    text-align: center;
+    font-size: 1.7cqh; letter-spacing: 0.16em; color: var(--ink-3);
+    transition: opacity 0.6s;
+    pointer-events: none;
+  }
+  #p-eat { color: #ffd9a8; opacity: 0; }
+  .eating #p-eat { opacity: 1; animation: breathe 1.6s ease-in-out infinite; }   /* ゆっくり光るのは食べている間だけ（ふだんに付けると、うすく見えてしまう） */
+  .eating #p-empty, .has-plate #p-empty { opacity: 0; }
+
+  /* おさらから、コトハのからだへのぼる玉（食べる場面） */
+  #flying { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+  .fly { position: absolute; width: 0; height: 0; }
+  .fly i {
+    position: absolute; left: -1.5cqh; top: -1.5cqh;
+    width: 3cqh; height: 3cqh;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff 0 18%, var(--c) 46%, transparent 72%);
+    box-shadow: 0 0 3cqh var(--c), 0 0 6cqh #ffb45455;
+  }
+
   /* コトハの気分（小さく） */
   #mood {
     flex: none;
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 2.6cqh;
-    padding-top: 1.4cqh;
+    padding-top: 1.2cqh;
     border-top: 1px solid #ffffff0f;
   }
   #mood .m-name { font-size: 1.3cqh; letter-spacing: 0.24em; color: var(--ink-2); display: flex; justify-content: space-between; align-items: baseline; }
@@ -367,7 +365,7 @@
   #mood .bar { margin-top: 0.8cqh; height: 0.35cqh; border-radius: 0.2cqh; background: #ffffff12; overflow: hidden; }
   #mood .bar i { display: block; height: 100%; width: 50%; background: var(--c); box-shadow: 0 0 1cqh var(--c); transition: width 1s, background 1s; }
 
-  .n-actions { flex: none; display: grid; grid-template-columns: 1.45fr 1fr; gap: 1.4cqh; }
+  .n-actions { flex: none; display: grid; grid-template-columns: 1fr 1.25fr; gap: 1.6cqh; align-items: center; }
   .btn {
     min-height: 6.6cqh;
     padding: 1.1cqh 1.6cqh;
@@ -382,283 +380,22 @@
   .btn small { display: block; font-family: var(--label); font-size: 1cqh; letter-spacing: 0.32em; color: var(--ink-3); margin-top: 0.5cqh; }
   .btn:hover, .btn.leap-hover { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.4); }
   .btn:active { transform: scale(0.97); }
-  .btn.main {
-    border-color: #ffb45488; color: #ffe2bd;
-    background: linear-gradient(rgba(255,180,84,0.16), rgba(255,180,84,0.04));
-    box-shadow: 0 0 3cqh #ffb45422, inset 0 1px 0 #ffd9a833;
-  }
-  .btn.main small { color: #ffb454aa; }
-  .btn.main:hover, .btn.main.leap-hover { background: rgba(255,180,84,0.24); border-color: var(--future); box-shadow: 0 0 4cqh #ffb45444; }
-  .n-guide { flex: none; text-align: center; font-size: 1.5cqh; letter-spacing: 0.14em; color: var(--ink-3); }
+  .n-guide { font-size: 1.5cqh; line-height: 1.7; letter-spacing: 0.1em; color: var(--ink-3); }
   .n-guide b { font-weight: normal; color: #ffd9a8; }
-
-  /* 未来へ・戻るの間は、下にお知らせだけを出す */
-  #banner {
-    position: absolute;
-    inset: 1.4cqh 3cqh 2.6cqh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 1.2cqh;
-    text-align: center;
-    opacity: 0; visibility: hidden;
-    transition: opacity 0.6s, visibility 0.6s;
-  }
-  #banner.low { justify-content: flex-end; }   /* 玉がのぼっている間は、文を下に寄せる（玉と重ならないように） */
-  #banner .big { font-size: 2.8cqh; letter-spacing: 0.12em; line-height: 1.6; word-break: auto-phrase; }
-  #banner .big b { font-weight: normal; color: var(--future); }
-  .scene-future #banner, .scene-return #banner { opacity: 1; visibility: visible; }
-  .scene-future .n-head .title, .scene-return .n-head .title { opacity: 0; }
-  .scene-future #heard, .scene-future #mood, .scene-future .n-actions, .scene-future .n-guide,
-  .scene-return #heard, .scene-return #mood, .scene-return .n-actions, .scene-return .n-guide { opacity: 0; visibility: hidden; }
 
   /* Leap の案内（しばらく手がかざされないときだけ） */
   #hint {
-    margin-left: auto;
+    position: absolute; right: 3cqh; top: 1.4cqh;
     font-size: 1.5cqh;
     letter-spacing: 0.12em;
     color: var(--accent);
     opacity: 0;
     transition: opacity 0.8s;
     white-space: nowrap;
+    z-index: 1;
   }
   #hint.on { opacity: 1; animation: breathe 2.4s ease-in-out infinite; }
   @keyframes breathe { 50% { opacity: 0.45; } }
-
-  /* ===================================================================
-     旅立ち：聞く・確かめる・食べる
-     =================================================================== */
-  #journey {
-    padding: 2cqh 3.4cqh 2.6cqh;
-    opacity: 0; visibility: hidden;
-    background: linear-gradient(#000, #05121a 30%, #000);
-  }
-  .scene-listen #journey, .scene-confirm #journey, .scene-eat #journey { opacity: 1; visibility: visible; }
-  .j-head { flex: none; display: flex; align-items: center; justify-content: space-between; }
-  .j-head .title { font-size: 1.9cqh; font-weight: 300; letter-spacing: 0.22em; color: #ffd9a8; }
-  .steps { display: flex; gap: 0.8cqh; }
-  .steps span {
-    padding: 0.5cqh 1.2cqh;
-    border-radius: 2cqh;
-    border: 1px solid rgba(255,255,255,0.12);
-    font-size: 1.3cqh;
-    letter-spacing: 0.1em;
-    color: var(--ink-3);
-    transition: all 0.4s;
-  }
-  .steps span.on { color: #000; background: var(--future); border-color: var(--future); }
-  .steps span.done { color: var(--future); border-color: #ffb45466; }
-  .j-body { flex: 1; min-height: 0; position: relative; }
-  .j-part {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 1.6cqh;
-    text-align: center;
-    opacity: 0; visibility: hidden;
-    transition: opacity 0.5s, visibility 0.5s;
-  }
-  .scene-listen #j-listen, .scene-confirm #j-confirm, .scene-eat #j-eat { opacity: 1; visibility: visible; }
-  #j-eat { justify-content: flex-end; padding-bottom: 2cqh; }
-  .prompt { font-size: 4.4cqh; font-weight: 300; line-height: 1.5; letter-spacing: 0.06em; word-break: auto-phrase; }
-  .prompt-en { font-size: 1.7cqh; letter-spacing: 0.06em; color: var(--ink-3); font-family: var(--jp); }
-  .listening { position: relative; width: 12cqh; height: 12cqh; margin-top: 2cqh; }
-  .listening i {
-    position: absolute; inset: 0;
-    border-radius: 50%;
-    border: 0.25cqh solid var(--future);
-    opacity: 0;
-    animation: ripple 2.4s ease-out infinite;
-  }
-  .listening i:nth-child(2) { animation-delay: 0.8s; }
-  .listening i:nth-child(3) { animation-delay: 1.6s; }
-  .listening b {
-    position: absolute; left: 50%; top: 50%;
-    width: 2.6cqh; height: 2.6cqh; margin: -1.3cqh 0 0 -1.3cqh;
-    border-radius: 50%;
-    background: var(--future);
-    box-shadow: 0 0 3cqh var(--future);
-  }
-  @keyframes ripple { 0% { transform: scale(0.2); opacity: 0.9; } 100% { transform: scale(1); opacity: 0; } }
-  .small-note { font-size: 1.8cqh; letter-spacing: 0.15em; color: var(--ink-2); }
-
-  .q { font-size: 2.1cqh; letter-spacing: 0.15em; color: var(--ink-2); }
-  #draft {
-    max-width: 100%;
-    font-size: var(--ds, 4.4cqh);
-    line-height: 1.5;
-    word-break: auto-phrase;
-    overflow-wrap: anywhere;
-    max-height: 6em;
-    overflow: hidden;
-    font-weight: 300;
-    color: #fff;
-  }
-  #draft::before { content: "「"; color: var(--future); }
-  #draft::after  { content: "」"; color: var(--future); }
-  #draft.new { animation: appear 0.7s ease-out; }
-  @keyframes appear { from { opacity: 0; transform: translateY(1cqh); } }
-  .how { display: flex; flex-direction: column; gap: 0.9cqh; margin-top: 1cqh; }
-  .how div { font-size: 1.9cqh; letter-spacing: 0.08em; color: var(--ink-2); }
-  .how div small { display: block; font-size: 1.3cqh; color: var(--ink-3); letter-spacing: 0.05em; }
-  .how .palm { color: #ffd9a8; }
-
-  .j-actions { flex: none; display: flex; gap: 1.6cqh; justify-content: center; }
-  .j-actions .btn { min-width: 18cqh; }
-  #btn-send { display: none; min-width: 26cqh; font-size: 2.6cqh; }
-  .scene-confirm #btn-send { display: block; }
-  .scene-eat .j-actions { visibility: hidden; }
-  .j-time { flex: none; height: 0.4cqh; margin-top: 2cqh; border-radius: 0.2cqh; background: #ffffff10; overflow: hidden; }
-  .j-time i { display: block; height: 100%; width: 100%; background: var(--future); opacity: 0.7; }
-
-  /* ===================================================================
-     ことばが光の玉になって、2027 から 2127 へのぼる
-     =================================================================== */
-  #flight { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
-  #beam {
-    position: absolute;
-    left: 50%; width: 0.3cqh; margin-left: -0.15cqh;
-    top: 10%; bottom: 19%;
-    background: linear-gradient(#ffb45400, #ffb454aa 20%, #ffb454aa 80%, #ffb45400);
-    box-shadow: 0 0 2cqh #ffb45466;
-    opacity: 0;
-    transition: opacity 1s;
-  }
-  #flyer {
-    position: absolute;
-    left: 50%; top: 70%;
-    width: 0; height: 0;
-    opacity: 0;
-    transition: opacity 0.6s;
-  }
-  #flyer.on { opacity: 1; }
-  .f-orb {
-    position: absolute;
-    left: -3.5cqh; top: -3.5cqh;
-    width: 7cqh; height: 7cqh;
-    border-radius: 50%;
-    background: radial-gradient(circle, #fff 0 18%, var(--future) 45%, transparent 72%);
-    box-shadow: 0 0 5cqh var(--future), 0 0 12cqh #ffb45466;
-  }
-  #flyer.grow .f-orb { animation: grow 2.2s ease-out; }
-  @keyframes grow { 0% { transform: scale(0); } 60% { transform: scale(0.3); } 100% { transform: scale(1); } }
-  .f-text {
-    position: absolute;
-    left: 50%; bottom: 6cqh;
-    width: 44cqh;
-    transform: translateX(-50%);
-    text-align: center;
-    font-size: 3.2cqh;
-    line-height: 1.5;
-    word-break: auto-phrase;
-    color: #fff;
-    opacity: 0;
-  }
-  #flyer.grow .f-text { animation: gather 2.4s ease-in forwards; }
-  @keyframes gather { 0% { opacity: 1; } 40% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(5cqh) scale(0.2); } }
-  .f-year {
-    position: absolute;
-    left: 5.4cqh; top: -1.6cqh;
-    font-family: var(--mono);
-    font-size: 3.2cqh;
-    font-weight: 300;
-    letter-spacing: 0.1em;
-    color: var(--future);
-    text-shadow: 0 0 1.6cqh #ffb45488;
-    opacity: 0;
-  }
-  .f-orb { opacity: 0; }                 /* 玉そのものは、時間のトンネル（#warp の canvas）が描く */
-
-  /* ===================================================================
-     時間のトンネル（未来へ：0〜RISE_SECONDS）。ためる → 飛ぶ → 着く
-     食べる場面では、ことばの玉と、吸いこまれる光の粒だけを描く（うしろは透ける）
-     =================================================================== */
-  #warp { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
-  #warp canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  #warp-dim {                            /* ほかのもの（玉の群れ・数・カード）をかくす暗幕 */
-    position: absolute; inset: 0;
-    background: radial-gradient(ellipse 80% 60% at 50% 32%, #0b0a12 0%, #000 70%);
-    opacity: 0; transition: opacity 1.2s ease;
-  }
-  .warping #warp-dim { opacity: 1; transition-duration: 0.5s; }   /* 入るときは速く、出るときはゆっくり */
-  .warping #banner { opacity: 0; visibility: hidden; }
-  #warp-year {
-    position: absolute; left: 0; right: 0; top: 41%;
-    text-align: center;
-    font-family: var(--num);
-    font-size: 12cqh;
-    font-weight: 200;
-    letter-spacing: 0.02em;
-    line-height: 1;
-    color: #fff;
-    text-shadow: 0 0 3cqh #ffb454aa, 0 0 9cqh #ffb45455;
-    opacity: 0;
-    transform: translateY(-50%);
-  }
-  #warp-year small { display: block; margin-top: 1.4cqh; font-family: var(--label); font-size: 1.3cqh; font-weight: 400; letter-spacing: 0.6em; color: #ffd9a8aa; text-shadow: none; }
-  #warp-cap {
-    position: absolute; left: 4cqh; right: 4cqh; bottom: 9cqh;
-    text-align: center;
-    font-size: 2.6cqh; font-weight: 300; letter-spacing: 0.14em; line-height: 1.7;
-    color: var(--ink);
-    opacity: 0;
-    transition: opacity 0.8s;
-  }
-  #warp-cap b { font-weight: 400; color: var(--future); }
-  .warping #warp-cap { opacity: 1; }
-  #warp.back #warp-year { text-shadow: 0 0 3cqh #9fe9f5aa, 0 0 9cqh #9fe9f555; }
-  #warp.back #warp-year small { color: #c8f4fbaa; }
-  #warp.back #warp-cap b { color: var(--now); }
-  #warp.back #warp-flash { background: radial-gradient(circle at 50% 62%, #fff 0%, #dff8fc 25%, #9fe9f588 55%, transparent 85%); }
-  #warp-cap small { display: block; margin-top: 1.2cqh; font-size: 2.1cqh; color: var(--ink-2); word-break: auto-phrase; }
-  #warp-flash {
-    position: absolute; inset: 0;
-    background: radial-gradient(circle at 50% 30%, #fff 0%, #ffe6c4 25%, #ffb45488 55%, transparent 85%);
-    opacity: 0;
-  }
-
-  /* ===================================================================
-     未来の動画（コトハが 2127年の研究所に着く）。玉がのぼり終わったら、画面いっぱいに流す
-     =================================================================== */
-  #future-video {
-    position: absolute; inset: 0;
-    z-index: 5;
-    background: #000;
-    opacity: 0; visibility: hidden;
-    transition: opacity 0.8s, visibility 0.8s;
-    pointer-events: none;
-  }
-  .video-on #future-video { opacity: 1; visibility: visible; }
-  #fv { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }   /* 縦の動画は画面いっぱい、横長はまん中 */
-  #fv-words {
-    position: absolute;
-    left: 4cqh; right: 4cqh; bottom: 9cqh;
-    text-align: center;
-    opacity: 0; transform: translateY(1.5cqh);
-    transition: opacity 1.2s, transform 1.2s;
-  }
-  #fv-words.on { opacity: 1; transform: none; }
-  .fv-label {
-    font-size: 1.9cqh;
-    letter-spacing: 0.3em;
-    color: var(--future);
-    text-shadow: 0 0 1.6cqh #000, 0 0 1.6cqh #ffb45466;
-  }
-  #fv-text {
-    margin-top: 1.4cqh;
-    font-size: var(--fs, 4cqh);
-    line-height: 1.5;
-    word-break: auto-phrase;
-    overflow-wrap: anywhere;
-    color: #fff;
-    text-shadow: 0 0 1.2cqh #000, 0 0 3cqh #000, 0 0 2cqh #ffb45455;   /* 明るい絵の上でも読めるように */
-  }
-  #fv-text::before { content: "「"; color: var(--future); }
-  #fv-text::after  { content: "」"; color: var(--future); }
 
   /* ===================================================================
      コトハの心（3D グラフ）。「コトハの心を見る」で開く
@@ -859,23 +596,21 @@
 </style>
 </head>
 <body>
-<div class="stage scene-normal" id="stage">
+<div class="stage" id="stage">
 
-  <!-- 100年の線（左はしで 2127 と 2027 をつなぐ） -->
-  <div id="spine"><i></i><i></i></div>
-
-  <!-- 上：2127 未来に届いたことば -->
-  <section id="future">
-    <video id="city" muted loop playsinline preload="auto"></video><div id="city-shade"></div>
-    <div class="f-head">
+  <!-- 上：コトハのからだ（今日食べたことば） -->
+  <section id="body">
+    <div class="b-head">
       <div>
-        <div class="era"><b>2127</b> · 100年後</div>
-        <div class="f-title">未来に届いたことば</div>
-        <div class="en">WORDS DELIVERED TO 2127</div>
+        <div class="era"><b>2127</b> · みんなで育てるペット</div>
+        <div class="b-title">コトハのからだ</div>
+        <div class="b-sub">みんなが話しかけた ことばで できている</div>
+        <div class="en">KOTOHA IS MADE OF EVERYONE'S WORDS</div>
       </div>
-      <div class="f-count">
-        <div class="label">今日</div>
-        <span id="count">0</span><span class="unit">こ</span>
+      <div class="b-count">
+        <div class="label">今日 たべた ことば</div>
+        <div><span id="count">0</span><span class="unit">こ</span></div>
+        <div class="people"><span class="label">来てくれた人</span><span id="people">0</span><span class="unit">人</span></div>
       </div>
     </div>
     <div id="orbs"></div>
@@ -884,85 +619,32 @@
       <div id="r-text"></div>
       <div id="r-meta"></div>
     </div>
-    <div class="divider"><span><b>100</b>YEARS</span></div>
   </section>
 
-  <!-- 下：2027 いま -->
+  <!-- 下：いま -->
   <section id="now">
-    <div class="n-head">
-      <span class="era"><b>2027</b> · いま</span>
-      <span class="title">聞こえたよ</span>
-      <span id="hint">✋ 手をかざして、さわってみて</span>
-    </div>
+    <span id="hint">✋ 手をかざして、さわってみて</span>
     <div id="heard"></div>
+    <div id="plate">
+      <div class="p-label"><b>おさら</b>まだ たべていない ことば</div>
+      <div id="dish"></div>
+      <div id="p-items"></div>
+      <div id="p-empty">コトハに話しかけると、ことばが ここに のるよ</div>
+      <div id="p-eat">もぐもぐ…　コトハが ことばを たべているよ</div>
+    </div>
     <div id="mood">
       <div><div class="m-name">きもち<small id="m-aff">--</small></div><div class="bar"><i id="bar-aff" style="--c: var(--affection)"></i></div></div>
       <div><div class="m-name">おなか<small id="m-full">--</small></div><div class="bar"><i id="bar-full" style="--c: var(--accent)"></i></div></div>
       <div><div class="m-name">ねむけ<small id="m-sleep">--</small></div><div class="bar"><i id="bar-sleep" style="--c: var(--sleep)"></i></div></div>
     </div>
     <div class="n-actions">
-      <button class="btn main" id="btn-start">ことばを 100年後へ預ける<small>SEND WORDS TO 2127</small></button>
       <button class="btn" id="btn-mind">コトハの心を見る<small>KOTOHA'S MIND</small></button>
+      <div class="n-guide">帰るときに「<b>ばいばい</b>」と言うと、<br>コトハが おさらの ことばを たべるよ</div>
     </div>
-    <div class="n-guide">コトハに「<b>ばいばい</b>」と言っても、ことばを預けられるよ</div>
-    <div id="banner"><div class="big" id="banner-text"></div></div>
   </section>
 
-  <!-- 旅立ち：聞く・確かめる・食べる -->
-  <section id="journey">
-    <div class="j-head">
-      <span class="title">100年後へ ことばを預ける</span>
-      <div class="steps"><span id="step-1">1 話す</span><span id="step-2">2 確かめる</span><span id="step-3">3 送る</span></div>
-    </div>
-    <div class="j-body">
-      <div class="j-part" id="j-listen">
-        <div class="prompt">100年後の、<br>まだ会ったことのない<br>だれかへ、ひとこと</div>
-        <div class="prompt-en">Say a few words to someone you will never meet, 100 years from now.</div>
-        <div class="listening"><i></i><i></i><i></i><b></b></div>
-        <div class="small-note">コトハに 話しかけてね · きいているよ</div>
-      </div>
-      <div class="j-part" id="j-confirm">
-        <div class="q">このことばを、100年後へ送る？</div>
-        <div id="draft"></div>
-        <div class="how">
-          <div>ちがったら、もう一度 話してね<small>Not right? Just say it again.</small></div>
-          <div class="palm">✋ コトハに 手のひらを見せると 送れるよ<small>Show your open palm to send.</small></div>
-        </div>
-      </div>
-      <div class="j-part" id="j-eat">
-        <div class="small-note">コトハが ことばを たべているよ</div>
-      </div>
-    </div>
-    <div class="j-actions">
-      <button class="btn main" id="btn-send">送る<small>SEND</small></button>
-      <button class="btn" id="btn-cancel">やめる<small>CANCEL</small></button>
-    </div>
-    <div class="j-time"><i id="j-time"></i></div>
-  </section>
-
-  <!-- ことばが光の玉になってのぼる -->
-  <div id="flight">
-    <div id="beam"></div>
-    <div id="flyer"><div class="f-text" id="f-text"></div><div class="f-orb"></div><div class="f-year" id="f-year">2027</div></div>
-  </div>
-
-  <!-- 時間のトンネル（未来へ）。食べる場面の玉もここで描く -->
-  <div id="warp">
-    <div id="warp-dim"></div>
-    <canvas id="warp-canvas"></canvas>
-    <div id="warp-year"><span id="wy">2027</span><small id="wy-sub">YEAR</small></div>
-    <div id="warp-cap"></div>
-    <div id="warp-flash"></div>
-  </div>
-
-  <!-- 未来の動画：コトハが 2127年の研究所に着き、その人のことばを渡す -->
-  <div id="future-video">
-    <video id="fv" muted playsinline preload="auto"></video>
-    <div id="fv-words">
-      <div class="fv-label">2127年に とどいた · ARRIVED IN 2127</div>
-      <div id="fv-text"></div>
-    </div>
-  </div>
+  <!-- おさらから、コトハのからだへのぼる玉 -->
+  <div id="flying"></div>
 
   <!-- コトハの心（3D グラフ） -->
   <section id="mind">
@@ -1015,23 +697,25 @@ const READ_SECONDS = 6;      // 玉を 1つ開いて読ませる間隔（秒）
 const READ_HOLD = 12;        // 玉を押したら、その玉をこの秒数読ませる
 const MAX_ORBS = 150;        // 玉を新しいものからいくつまで出すか
 const AUTO_TURN = 0.025;     // 玉のボールがひとりでに回る速さ（1秒に何ラジアン）
-const LEAP_TURN = 1 / 2;     // Leap のグーでコトハの心（グラフ）を回すときは、マウスの何倍にするか
 const BALL_TURN = Math.PI / 2;   // 玉のボール：手（マウス・Leap のグー）を画面の横はばの半分動かすと、何ラジアン回るか（π/2＝90度。端から端で 180度）
 const BALL_SPIN = 2.5;       // 玉のボール：はじいたあと、回り続ける勢いがへる速さ（大きいほど早く止まる）
 const BALL_MAX_SPIN = 6;     // 玉のボール：はじいたときの勢いの上限（1秒に何ラジアン。6＝1秒に約1回転）
-const BALL_REST = 8;         // 玉のボール：手をはなしてこの秒数は、ひとりでに回らない・「あなたのことば」へ戻らない
+const BALL_REST = 8;         // 玉のボール：手をはなしてこの秒数は、ひとりでに回らない・「いま たべた」へ戻らない
 const ALONE_AFTER = 8;       // 近くに人がいなくなってこの秒数で、呼びこみの画面（上を大きく）
 const GRAPH_SECONDS = 45;    // コトハの心（3D グラフ）を自動で閉じる秒数
 const HINT_AFTER = 30;       // 手をかざさない時間がこの秒数続いたら、Leap の案内を出す
-const HEARD_SECONDS = 10;    // 聞こえたことばを出す秒数（brain の HEARD_SECONDS とそろえる）
-const RISE_SECONDS = 7;      // 未来へ：玉が 2027 から 2127 へのぼる秒数
-const YOURS_SECONDS = 20;    // 戻ったあとも、その人の玉を「あなたのことば」として光らせる秒数
-const FUTURE_VIDEO = "videos/future.mp4";   // 未来の動画（コトハが 2127年の研究所に着く）。monitor/videos に置く。なければ飛ばす
-const CITY_VIDEO = "videos/city.mp4";       // 2127年の街（上のうしろでくり返す）。なければ今の背景のまま
-const CITY_SPEED = 0.6;      // 2127年の街の速さ（1＝もとの速さ）
-const FUTURE_TEXT_AT = 3;    // 未来の動画の何秒目に、その人のことばを重ねるか（動画の「ことばを渡す瞬間」に合わせる）
-const AFTER_VIDEO = 1;       // 動画のあと、2127年の画面で待つ秒数。brain の FUTURE_SECONDS ＝ RISE_SECONDS ＋ 動画の長さ ＋ これ
-const RETURN_TRIP = 5;       // 戻る：帰りのトンネル（2127 → 2027）の秒数。舞台の飛んでくる動画（fly1_back）とそろえる。brain の RETURN_SECONDS ＝ これ ＋ 4
+const HEARD_SECONDS = 10;    // 聞こえたことばを出す秒数（brain の meal.py の HEARD_SECONDS とそろえる）
+const FLY_SECONDS = 1.6;     // 食べる：おさらの玉が、コトハのからだへのぼる秒数
+const FLY_GAP = 0.25;        // 食べる：玉が 1つずつ、この秒数ずつずれてのぼる
+const ATE_EACH = 3.5;        // 食べ終わったあと、食べたことばを 1つずつ「いま たべた ことば」として読ませる秒数
+const ATE_MAX = 6;           // 食べたことばを、新しいものからいくつまで読ませるか
+
+// おさらの席（8つ）：左から x（横はばの %）、y（おさらの高さの %）、後ろの列（文字を玉の上に出す）か。
+// 前の列のまん中から順にうめる
+const SLOTS = [
+  [37.5, 64, false], [62.5, 64, false], [37.5, 44, true], [62.5, 44, true],
+  [12.5, 64, false], [87.5, 64, false], [12.5, 44, true], [87.5, 44, true],
+];
 
 // 言語ごとの玉の色（点数では変えない）。lang は voice.py の文字にする AI が返す "ja" "en" など
 const LANG = {
@@ -1046,7 +730,7 @@ function langOf(code) { return LANG[String(code || "").slice(0, 2).toLowerCase()
 
 
 // =====================================================================
-//  1. brain から値をもらう（0.5秒ごと）。?demo のときは、にせの brain（下の 7）から
+//  1. brain から値をもらう（0.5秒ごと）。?demo のときは、にせの brain（下の 6）から
 // =====================================================================
 const params = new URLSearchParams(location.search);
 const DEMO = params.has("demo");
@@ -1055,24 +739,12 @@ const $ = id => document.getElementById(id);
 
 let latest = null;           // いちばん新しい /state
 let scene = "normal";
-let sceneStart = performance.now();   // その場面になった時刻（この PC の時計で）
-let sceneLimit = null;
 let nearAt = performance.now();       // 最後に近くに人がいた時刻
-let yoursUntil = 0;          // 戻ったあと「あなたのことば」を光らせる期限
-let lastSent = null;
 
 async function getState() {
   if (DEMO) return demo.state();
   const res = await fetch("/state", { cache: "no-store" });
   return await res.json();
-}
-
-async function command(action) {     // ボタン → brain（始める・送る・やめる）
-  if (DEMO) { demo.command(action); update(); return; }
-  try {
-    await fetch("/command", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
-  } catch (e) { /* brain が止まっているとき。何もしない */ }
-  setTimeout(update, 150);                 // すぐ画面に反映させる
 }
 
 async function update() {
@@ -1091,45 +763,29 @@ async function update() {
 }
 function receive(data) {
   const now = performance.now();
-  // 場面が変わった・時計が 0.7秒以上ずれたら、場面の始まりを合わせ直す（言い直すと確かめるの時間が 0 に戻る）
-  const start = now - (data.scene_time || 0) * 1000;
-  const changed = data.scene !== scene;
-  if (changed || Math.abs(start - sceneStart) > 700) sceneStart = start;
-  if (changed) enterScene(scene, data.scene, data);
-  scene = data.scene || "normal";
-  sceneLimit = data.scene_limit || null;
+  const next = data.scene || "normal";
+  if (next !== scene && next === "eat") closeMind();   // 食べ始めたら、コトハの心を閉じる（食べるところを見てもらう）
+  scene = next;
   if (data.near) nearAt = now;
-  if (data.sent) lastSent = data.sent;
 
+  syncPlate(data.plate || [], data.eating || []);       // 先におさら（食べる玉は、おさらの場所から飛ぶため）
   syncOrbs(data.messages || []);
   syncHeard(data.heard || []);
   showMood(data);
-  showDraft(data.draft);
+  showCounts(data);
   kotohaGraph.update(data);
 }
 
-// 場面が変わったとき
-function enterScene(from, to, data) {
-  if (to !== "normal") closeMind();
-  if (from === "return" && to === "normal") yoursUntil = performance.now() + YOURS_SECONDS * 1000;
-  if (to === "listen" || to === "confirm" || to === "eat") yoursUntil = 0;
-  const flyer = $("flyer");
-  if (to === "eat") {
-    $("f-text").textContent = data.sent ? data.sent.text : "";
-    flyer.classList.remove("grow"); void flyer.offsetWidth; flyer.classList.add("grow");
-    loadFutureVideo();
-  }
-  if (to === "eat" || to === "future") showFutureText(data.sent);
-}
-
 
 // =====================================================================
-//  2. 上：今日のことば（光の玉）
+//  2. 上：コトハのからだ（今日食べたことば。光の玉）
 // =====================================================================
 const orbsBox = $("orbs");
-const orbs = new Map();      // no → { el, msg, a（円柱のどの向きか）, h（高さ 0〜1）, depth }
+const orbs = new Map();      // no → { el, msg, p（ボールの表面の場所）, depth }
 const GOLDEN = 2.399963;     // 玉をむらなく散らす角度（黄金角）
-let shownCount = 0, countReady = false, prevPending = null;
+let orbsReady = false;       // 最初の読みこみが済んだか（それより後にふえた玉は、食べたばかりの玉）
+const ateQueue = [];         // 食べたばかりで、まだ読ませていない玉の番号
+let ateNo = null, ateUntil = 0;
 
 // ---- 玉のボール（左右・上下、どこへでも回る） ----
 // 玉は、ボールの表面の決まった場所（番号で決まる。開き直しても同じ）にある。
@@ -1172,19 +828,27 @@ function syncOrbs(messages) {
   const list = messages.slice(-MAX_ORBS);
   const keep = new Set(list.map(m => m.no));
   for (const [no, o] of orbs) if (!keep.has(no)) { o.el.remove(); orbs.delete(no); }
+  const added = [];
   for (const m of list) {
     if (orbs.has(m.no)) continue;
     const el = document.createElement("button");
     el.className = "orb";
     el.type = "button";
     el.style.setProperty("--c", langOf(m.lang).color);
-    el.innerHTML = '<i></i><span class="tag">あなたのことば</span>';
+    el.innerHTML = '<i></i><span class="tag">いま たべた</span>';
     el.addEventListener("click", () => { if (!dragMoved) openOrb(m.no, READ_HOLD); });
     orbsBox.appendChild(el);
     // ボールの表面にむらなく散らす（高さは番号から、まわりの角度は黄金角）
     const y = 0.92 * (1 - 2 * hash(m.no)), r = Math.sqrt(1 - y * y), a = m.no * GOLDEN;
     orbs.set(m.no, { el, msg: m, p: [r * Math.sin(a), y, r * Math.cos(a)], depth: 1 });
+    added.push(m.no);
   }
+  if (orbsReady && added.length) {         // 食べたばかりの玉：ぱっと光らせて、順に読ませる
+    for (const no of added) { const o = orbs.get(no); o.el.classList.add("arrive"); }
+    ateQueue.push(...added);
+    while (ateQueue.length > ATE_MAX) ateQueue.shift();
+  }
+  orbsReady = true;
 }
 
 // グー（Leap）・マウス・タッチでつかんで動かすと、ボールがその向きに回る。はなすと少し回り続ける
@@ -1217,7 +881,7 @@ window.addEventListener("pointerup", () => {
 window.addEventListener("pointercancel", () => { drag = null; spin = { x: 0, y: 0 }; });
 
 // 玉を動かす（毎フレーム）
-function moveOrbs(dt, t, pendingNo, openNo, yoursNo) {
+function moveOrbs(dt, t, openNo, ateOne) {
   const now = performance.now();
   const resting = drag || now < restUntil;
   if (!drag && (spin.x || spin.y)) {                                       // はじいた勢いで回り続け、だんだん止まる
@@ -1226,8 +890,8 @@ function moveOrbs(dt, t, pendingNo, openNo, yoursNo) {
     spin = { x: spin.x * f, y: spin.y * f };
     if (Math.hypot(spin.x, spin.y) < 0.02) spin = { x: 0, y: 0 };
   }
-  // 送ったばかりの玉はいつでも、「あなたのことば」は手をはなして少したってから、手前のまん中へ回してくる
-  const steer = orbs.get(pendingNo) || (resting ? null : orbs.get(yoursNo));
+  // 「いま たべた」玉は、手をはなして少したってから、手前のまん中へ回してくる
+  const steer = resting ? null : orbs.get(ateOne);
   if (steer && !drag) {
     const q = place(steer);
     const axis = [q[1], -q[0], 0];                                         // 玉 → 手前のまん中（0, 0, 1）へ回す軸
@@ -1251,41 +915,36 @@ function moveOrbs(dt, t, pendingNo, openNo, yoursNo) {
     const s = 0.5 + 0.5 * k;
     o.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${s})`;
     o.el.style.opacity = (0.18 + 0.82 * k).toFixed(2);
-    o.el.style.zIndex = no === yoursNo ? 200 : Math.round(k * 100);
+    o.el.style.zIndex = no === ateOne ? 200 : Math.round(k * 100);
     o.el.classList.toggle("back", qz < -0.15);
-    o.el.classList.toggle("hidden", no === pendingNo);
-    o.el.classList.toggle("open", no === openNo && no !== yoursNo);
-    o.el.classList.toggle("yours", no === yoursNo);
+    o.el.classList.toggle("open", no === openNo && no !== ateOne);
+    o.el.classList.toggle("ate", no === ateOne);
   }
 }
 
-// 玉の今の場所（舞台の中の px）。のぼる玉の行き先に使う
-function orbPoint(no) {
-  const o = orbs.get(no);
-  const s = stage.getBoundingClientRect();
-  if (!o) { const b = orbsBox.getBoundingClientRect(); return { x: b.left + b.width / 2 - s.left, y: b.top + b.height / 2 - s.top }; }
-  const r = o.el.getBoundingClientRect();
-  return { x: r.left + r.width / 2 - s.left, y: r.top + r.height / 2 - s.top };
-}
-
 // ---- 開いて読ませる ----
-let readNo = null, readUntil = 0, cardNo = undefined, cardYours = false;
+let readNo = null, readUntil = 0, cardNo = undefined, cardAte = false;
 const recent = [];           // 最近読ませた玉（すぐに同じ玉をくり返さない）
 
 function openOrb(no, seconds) {
   readNo = no;
   readUntil = performance.now() + seconds * 1000;
+  ateNo = null; ateUntil = 0; ateQueue.length = 0;   // 押した玉を優先する（「いま たべた」の順番は終わりにする）
   recent.push(no);
   if (recent.length > 6) recent.shift();
 }
 
-function pickNext(pendingNo) {
-  const all = [...orbs.values()].filter(o => o.msg.no !== pendingNo);
+function pickNext() {
+  const all = [...orbs.values()];
   if (all.length === 0) { readNo = null; return; }
   let pool = all.filter(o => o.depth > 0.25 && !recent.includes(o.msg.no));   // 手前にある玉から選ぶ
   if (pool.length === 0) pool = all.filter(o => !recent.includes(o.msg.no));
   if (pool.length === 0) pool = all;
-  openOrb(pool[Math.floor(Math.random() * pool.length)].msg.no, READ_SECONDS);
+  const no = pool[Math.floor(Math.random() * pool.length)].msg.no;
+  readNo = no;
+  readUntil = performance.now() + READ_SECONDS * 1000;
+  recent.push(no);
+  if (recent.length > 6) recent.shift();
 }
 
 function readSize(text, big) {
@@ -1295,26 +954,26 @@ function readSize(text, big) {
 }
 
 // 下のカードに、開いた玉のことばを出す（変わったときだけ、ふわっと入れかえる）
-function showCard(no, yours) {
-  if (no === cardNo && yours === cardYours) return;
+function showCard(no, ate) {
+  if (no === cardNo && ate === cardAte) return;
   const first = cardNo === undefined;
-  cardNo = no; cardYours = yours;
+  cardNo = no; cardAte = ate;
   const card = $("reading");
   const fill = () => {
     const o = no != null ? orbs.get(no) : null;
     if (!o) {
       card.classList.add("empty");
-      card.style.setProperty("--c", "var(--future)");
+      card.style.setProperty("--c", "var(--warm)");
       $("r-label").textContent = "";
-      $("r-text").textContent = "まだ だれも 送っていない。最初のひとことを、100年後へ。";
+      $("r-text").textContent = "まだ からっぽ。コトハに話しかけて、ことばを たべさせてあげて。";
       $("r-text").className = "short";
       $("r-text").style.setProperty("--rs", "2.6cqh");
       $("r-meta").textContent = "";
     } else {
       const m = o.msg, lang = langOf(m.lang);
       card.classList.remove("empty");
-      card.style.setProperty("--c", yours ? "var(--future)" : lang.color);
-      $("r-label").textContent = yours ? "あなたのことば · 2127年に とどいた" : "";
+      card.style.setProperty("--c", ate ? "var(--warm)" : lang.color);
+      $("r-label").textContent = ate ? "コトハが いま たべた ことば" : "";
       $("r-text").textContent = m.text;
       $("r-text").className = [...m.text].length <= 60 ? "short" : "";
       $("r-text").style.setProperty("--rs", readSize(m.text, stage.classList.contains("alone")));
@@ -1327,9 +986,89 @@ function showCard(no, yours) {
   setTimeout(fill, 400);
 }
 
+// 今日食べたことばの数・来てくれた人の数（ふえたら、ぽんとはねる）
+const shown = { count: null, people: null };
+function showNumber(id, value) {
+  const el = $(id);
+  if (shown[id] === value) return;
+  el.textContent = value;
+  if (shown[id] != null && value > shown[id]) { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
+  shown[id] = value;
+}
+function showCounts(d) {
+  showNumber("count", d.today || 0);
+  showNumber("people", d.people || 0);
+}
+
 
 // =====================================================================
-//  3. 下：聞こえたことば・コトハの気分
+//  3. 下：おさら（コトハに向けた、まだ食べていないことば）と、食べる場面
+// =====================================================================
+const plateBox = $("p-items");
+const plateItems = new Map();   // id → { el }
+const flown = new Set();        // もう からだへ のぼらせた id
+
+function syncPlate(plate, eating) {
+  // 食べることば：おさらの場所から、コトハのからだへのぼらせる（おさらに出ていなければ、おさらのまん中から）
+  eating.forEach((w, i) => {
+    if (flown.has(w.id)) return;
+    flown.add(w.id);
+    flyWord(w, flown.size - 1, plateItems.get(w.id));
+  });
+  if (eating.length === 0) flown.clear();   // brain を起動し直すと id が 1 からになるので、覚えておかない
+
+  const keep = new Set(plate.map(w => w.id));
+  for (const [id, it] of plateItems) if (!keep.has(id)) { it.el.remove(); plateItems.delete(id); }
+  plate.forEach((w, i) => {
+    if (plateItems.has(w.id)) return;
+    const [x, y, back] = SLOTS[i % SLOTS.length];
+    const el = document.createElement("div");
+    el.className = "p-item new " + (back ? "back" : "front");
+    el.style.left = x + "%";
+    el.style.top = (y + (i >= SLOTS.length ? 6 : 0)) + "%";   // 席より多いとき（めったにない）は、少しずらす
+    el.style.setProperty("--c", langOf(w.lang).color);
+    el.innerHTML = "<i></i><span></span>";
+    el.querySelector("span").textContent = w.text;
+    plateBox.appendChild(el);
+    plateItems.set(w.id, { el });
+  });
+}
+
+// おさらの玉を 1つ、コトハのからだ（ボールのまん中）へのぼらせる
+function flyWord(w, order, item) {
+  const s = stage.getBoundingClientRect();
+  let from;
+  if (item) { const r = item.el.getBoundingClientRect(); from = { x: r.left - s.left, y: r.top - s.top }; }
+  else { const r = $("dish").getBoundingClientRect(); from = { x: r.left + r.width / 2 - s.left, y: r.top + r.height * 0.45 - s.top }; }
+  const b = orbsBox.getBoundingClientRect();
+  const to = { x: b.left + b.width / 2 - s.left, y: b.top + b.height / 2 - s.top };
+  const px = stage.clientHeight / 100;
+
+  const el = document.createElement("div");
+  el.className = "fly";
+  el.style.left = from.x + "px";
+  el.style.top = from.y + "px";
+  el.style.setProperty("--c", langOf(w.lang).color);
+  el.innerHTML = "<i></i>";
+  $("flying").appendChild(el);
+  if (item) item.el.style.visibility = "hidden";       // おさらの玉は、のぼる玉に入れかわる
+
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const anim = el.animate([
+    { transform: "translate(0, 0) scale(1)", opacity: 1 },
+    { transform: `translate(0, ${-2 * px}px) scale(1.4)`, opacity: 1, offset: 0.15 },
+    { transform: `translate(${dx * 0.85}px, ${dy * 0.85}px) scale(0.7)`, opacity: 1, offset: 0.8 },
+    { transform: `translate(${dx}px, ${dy}px) scale(0.2)`, opacity: 0 },
+  ], { duration: FLY_SECONDS * 1000, delay: order * FLY_GAP * 1000, easing: "cubic-bezier(0.45, 0, 0.35, 1)", fill: "both" });
+  anim.onfinish = () => {
+    el.remove();
+    orbsBox.classList.remove("gulp"); void orbsBox.offsetWidth; orbsBox.classList.add("gulp");   // からだのまん中が光る
+  };
+}
+
+
+// =====================================================================
+//  4. 下：聞こえたことば・コトハの気分
 // =====================================================================
 const heardBox = $("heard");
 let heardItems = [];         // { text, born（この PC の時計で聞こえた時刻）, el }
@@ -1361,7 +1100,7 @@ function moveHeard(now) {
     const fadeIn = Math.min(1, age * 3);
     const fadeOut = Math.pow(1 - age / HEARD_SECONDS, 0.6);
     x.el.style.opacity = (fadeIn * fadeOut).toFixed(2);
-    x.el.style.transform = `translateY(${(-age * 0.5 * px).toFixed(1)}px)`;   // 少しずつ上へのぼる（でも 2127 には届かない）
+    x.el.style.transform = `translateY(${(-age * 0.5 * px).toFixed(1)}px)`;   // 少しずつ上へのぼる
     return true;
   });
   let none = heardBox.querySelector(".none");
@@ -1387,381 +1126,10 @@ function showMood(d) {
 
 
 // =====================================================================
-//  4. 旅立ち（聞く・確かめる・食べる・未来へ・戻る）
-// =====================================================================
-let draftKey = "";
-function showDraft(draft) {
-  const key = draft ? draft.text : "";
-  if (key === draftKey) return;
-  draftKey = key;
-  const el = $("draft");
-  el.textContent = key;
-  const n = [...key].length;
-  el.style.setProperty("--ds", (n <= 16 ? 4.6 : n <= 32 ? 3.8 : n <= 70 ? 3.0 : 2.4) + "cqh");
-  el.classList.remove("new"); void el.offsetWidth; el.classList.add("new");   // 言い直すと、ふわっと入れかわる
-}
-
-$("btn-start").addEventListener("click", () => command("start"));
-$("btn-send").addEventListener("click", () => command("send"));
-$("btn-cancel").addEventListener("click", () => command("cancel"));
-
-const ease = p => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
-
-// 未来の動画。ページを開いたときと、旅立ちで食べ始めたとき（まだ読めていなければ）に読みこむ
-// ＝ 動画をあとから monitor/videos に入れても、ページを開き直さなくてよい
-const fv = $("fv");
-let fvLength = 0;            // 動画の長さ（秒）。読めていなければ 0 ＝ 動画を飛ばす
-let fvPlaying = false;
-fv.addEventListener("loadedmetadata", () => { if (isFinite(fv.duration)) fvLength = fv.duration; });
-fv.addEventListener("error", () => { fvLength = 0; });
-function loadFutureVideo() {
-  if (fvLength > 0) return;
-  fv.src = FUTURE_VIDEO + "?t=" + Date.now();   // 前に読めなかったときの記録を使わない
-  fv.load();
-}
-loadFutureVideo();
-
-// 2127年の街：読めたら流す。読めなければ 30秒ごとに読み直す（あとから置いても、開き直さなくてよい）
-const city = $("city");
-let cityReady = false;
-function loadCity() {
-  if (cityReady) return;
-  city.src = CITY_VIDEO + "?t=" + Date.now();
-  city.load();
-}
-city.addEventListener("canplay", () => {
-  if (cityReady) return;
-  cityReady = true;
-  city.defaultPlaybackRate = city.playbackRate = CITY_SPEED;
-  city.classList.add("on");
-  city.play().catch(() => {});
-});
-city.addEventListener("error", () => { cityReady = false; city.classList.remove("on"); });
-setInterval(loadCity, 30000);
-loadCity();
-// 時間のトンネル・未来の動画の間は見えないので止める（PC を軽くする）
-function cityFrame(hidden) {
-  if (!cityReady) return;
-  if (hidden && !city.paused) city.pause();
-  else if (!hidden && city.paused) city.play().catch(() => {});
-}
-
-// 未来へ：0〜RISE_SECONDS 玉がのぼる → 動画（fvLength 秒）→ 玉が群れに加わる
-function videoEnd() { return RISE_SECONDS + fvLength; }
-
-// 動画を流す・止める。流している間は true
-function futureVideoFrame(elapsed) {
-  const on = scene === "future" && fvLength > 0 && elapsed >= RISE_SECONDS && elapsed < videoEnd();
-  if (on && !fvPlaying) {
-    fvPlaying = true;
-    const at = elapsed - RISE_SECONDS;
-    fv.currentTime = at > 0.5 ? at : 0;            // ページを開き直したときは、途中から
-    fv.play().catch(e => { if (e.name !== "AbortError") fvLength = 0; });   // 流せなければ、動画を飛ばす
-  } else if (!on && fvPlaying) {
-    fvPlaying = false;
-    fv.pause();
-  }
-  $("fv-words").classList.toggle("on", on && elapsed - RISE_SECONDS >= FUTURE_TEXT_AT);
-  return on;
-}
-
-function showFutureText(sent) {
-  const text = sent ? sent.text : "";
-  const n = [...text].length;
-  const el = $("fv-text");
-  el.textContent = text;
-  el.style.setProperty("--fs", (n <= 16 ? 4.4 : n <= 32 ? 3.6 : n <= 70 ? 2.9 : 2.3) + "cqh");
-}
-
-function journeyFrame(now, elapsed) {
-  // 残り時間の線
-  $("j-time").style.width = sceneLimit ? (Math.max(0, 1 - elapsed / sceneLimit) * 100) + "%" : "0%";
-  // 手順の 1 2 3
-  const step = { listen: 1, confirm: 2, eat: 3 }[scene] || 0;
-  for (let i = 1; i <= 3; i++) {
-    $("step-" + i).className = i < step ? "done" : i === step ? "on" : "";
-  }
-
-  // 光の玉
-  const flyer = $("flyer"), beam = $("beam");
-  const s = stage.getBoundingClientRect();
-  if (scene === "eat") {
-    const j = document.querySelector("#journey .j-body").getBoundingClientRect();
-    flyer.style.top = (j.top + j.height * 0.42 - s.top) + "px";
-    flyer.classList.add("on");
-    beam.style.opacity = 0;
-  } else {                                             // 未来へ：玉は時間のトンネル（warp）が描く
-    flyer.classList.remove("on");
-    flyer.style.left = "50%";
-    flyer.style.transform = "";
-    beam.style.opacity = 0;
-  }
-
-  // 下のお知らせ（のぼっている間は、時間のトンネルの暗幕のうしろ）
-  $("banner").classList.toggle("low", scene === "future" && elapsed < RISE_SECONDS);
-  if (scene === "future") {
-    $("banner-text").innerHTML = elapsed < RISE_SECONDS ? "あなたのことばが、<br><b>100年後</b>へ のぼっていく"
-                                                        : "あなたのことばが、<br><b>2127年の研究所</b>に とどいたよ";
-  } else if (scene === "return") {
-    const no = latest && latest.sent ? latest.sent.no : "";
-    $("banner-text").innerHTML = `コトハが 2027年に もどってきた<br>あなたのことばは、今日 <b>${no}こ目</b> として 2127年に とどいたよ`;
-  }
-}
-
-
-// =====================================================================
-//  4b. 時間のトンネル（未来へ：0〜RISE_SECONDS 秒）
-//      ためる（光の粒が玉に吸いこまれる）→ 飛ぶ（光の筋が流れ、年が 2027→2127 と回る。区切りの年の輪が通りすぎる）
-//      → 着く（玉が奥へ吸いこまれ、1回だけ白く光り、2127 で止まる）
-//      食べる場面では、玉と吸いこまれる粒だけを描く（うしろの画面は透ける）
-// =====================================================================
-const warp = (() => {
-  const cv = $("warp-canvas"), ctx = cv.getContext("2d");
-  const yearBox = $("warp-year"), yearEl = $("wy"), yearSub = $("wy-sub"), cap = $("warp-cap"), flash = $("warp-flash");
-  const MARKS = [2050, 2077, 2100];        // 通りすぎる区切りの年
-  let W = 0, H = 0, dpr = 1, active = false, lastCap = "";
-  const stars = [], motes = [], rings = [];
-  let passed = new Set(), orb = null, flashAt = -1, lastMode = null, fromY = null;
-
-  function resize() {
-    const r = stage.getBoundingClientRect();
-    dpr = Math.min(2, window.devicePixelRatio || 1);
-    W = Math.round(r.width * dpr); H = Math.round(r.height * dpr);
-    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-  }
-  window.addEventListener("resize", resize);
-
-  function newStar(s, far) {                // トンネルの壁の光の粒（奥 z=1 → 手前 z→0）
-    s.a = Math.random() * Math.PI * 2;
-    s.r = 0.35 + Math.random() * 1.3;
-    s.z = far ? 1 : 0.05 + Math.random() * 0.95;
-    s.c = Math.random() < 0.6 ? [255, 214, 160] : Math.random() < 0.5 ? [255, 255, 255] : [159, 233, 245];
-    return s;
-  }
-  for (let i = 0; i < 380; i++) stars.push(newStar({}, false));
-  function newMote(m) {                     // 玉に吸いこまれる粒
-    m.a = Math.random() * Math.PI * 2;
-    m.r = 0.12 + Math.random() * 0.22;      // 画面の高さに対する割合
-    m.life = 0;
-    return m;
-  }
-  for (let i = 0; i < 90; i++) motes.push(newMote({}));
-
-  const smooth = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * u * (u * (u * 6 - 15) + 10);   // ゆっくり → 速く → ゆっくり
-
-  function glow(x, y, r, core, cool) {      // 光の玉（cool＝帰りの水色）
-    const c = cool ? "159,233,245" : "255,180,84", m = cool ? "214,246,252" : "255,236,200";
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(255,255,255,${core})`);
-    g.addColorStop(0.22, `rgba(${m},${0.95 * core})`);
-    g.addColorStop(0.45, `rgba(${c},0.55)`);
-    g.addColorStop(1, `rgba(${c},0)`);
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-  }
-
-  function drawMotes(dt, ox, oy, pull) {     // 粒が渦をまいて玉へ吸いこまれる
-    for (const m of motes) {
-      m.r *= Math.exp(-dt * 2.4 * pull);
-      m.a += dt * (1.2 + 0.25 / Math.max(0.02, m.r));
-      m.life += dt;
-      if (m.r < 0.018) newMote(m);
-      const x = ox + Math.cos(m.a) * m.r * H, y = oy + Math.sin(m.a) * m.r * H * 0.8;
-      const al = Math.min(1, m.life * 2) * Math.min(1, (0.34 - m.r) * 5);
-      ctx.fillStyle = `rgba(255,214,160,${Math.max(0, al) * 0.9})`;
-      ctx.beginPath(); ctx.arc(x, y, 1.6 * dpr, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-
-  // トンネルの光の筋。dir：+1 は奥へ進む（行き）、-1 は後ろへ下がる（帰り）
-  function drawStreaks(dt, speed, dir, vpx, vpy, F) {
-    for (const s of stars) {
-      s.z -= dir * dt * (0.04 + speed * 1.6);
-      if (s.z <= 0.03) { if (dir > 0) newStar(s, true); else { s.z = 0.03; newStar(s, true); } continue; }
-      if (s.z >= 1) { newStar(s, false); s.z = 0.05 + Math.random() * 0.3; continue; }
-      const p = (z) => [vpx + Math.cos(s.a) * s.r / z * F, vpy + Math.sin(s.a) * s.r / z * F * 0.85];
-      const [x1, y1] = p(s.z);
-      if (x1 < -50 || x1 > W + 50 || y1 < -50 || y1 > H + 50) { if (dir > 0) newStar(s, true); continue; }
-      const near = 1 - s.z;
-      const al = Math.min(1, near * 1.4) * (0.25 + 0.75 * Math.min(1, speed * 2 + 0.15));
-      const [x0, y0] = p(Math.min(1, s.z + 0.02 + speed * 0.22));
-      const c = dir < 0 && s.c[0] === 255 && s.c[1] === 214 ? [159, 233, 245] : s.c;   // 帰りは水色が多め
-      ctx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${al})`;
-      ctx.lineWidth = (0.6 + near * 2.2) * dpr;
-      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-    }
-  }
-
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);   // 来場者のことばを、そのまま文字として出す
-  function setCap(text) { if (text !== lastCap) { cap.innerHTML = text; lastCap = text; } }
-
-  // 1コマ描く。mode：'eat'（食べる）・'future'（のぼる）・'hold'（2127年で待つ）・'back'（帰りのトンネル）・null（何もしない）
-  function frame(dt, elapsed, mode, eatY, words) {
-    $("warp").classList.toggle("back", mode === "back");
-    if (!mode) {
-      if (active) { ctx.clearRect(0, 0, W, H); active = false; yearBox.style.opacity = 0; flash.style.opacity = 0; }
-      orb = null; passed = new Set(); rings.length = 0; flashAt = -1; lastMode = null;
-      return;
-    }
-    if (!active) { resize(); active = true; }
-    if (mode === "future" && lastMode !== "future") { fromY = orb ? orb.y : null; passed = new Set(); rings.length = 0; flashAt = -1; }
-    if (mode === "back" && lastMode !== "back") { passed = new Set(); rings.length = 0; flashAt = -1; }
-    lastMode = mode;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-    ctx.globalCompositeOperation = "lighter";
-    const cx = W / 2, R0 = H * 0.034;
-
-    if (mode === "eat") {                   // 食べる：ことばが玉にまとまる（玉は 2.2秒で育つ）
-      const y = (eatY ?? H / dpr * 0.6) * dpr;
-      const grow = elapsed < 2.2 ? (elapsed < 1.3 ? 0.3 * elapsed / 1.3 : 0.3 + 0.7 * (elapsed - 1.3) / 0.9) : 1;
-      drawMotes(dt, cx, y, 1);
-      glow(cx, y, R0 * 1.6 * grow * (1 + 0.06 * Math.sin(elapsed * 6)), 1);
-      orb = { x: cx, y };
-      yearBox.style.opacity = 0; flash.style.opacity = 0;
-      return;
-    }
-
-    if (mode === "hold") {                  // 2127年で待つ（未来の動画のうしろ・動画のあと）
-      const vpx = cx, vpy = H * 0.3, F = Math.min(W, H) * 0.13;
-      drawStreaks(dt, 0, 1, vpx, vpy, F);
-      glow(vpx, vpy, H * 0.12, 0.45);
-      rings.length = 0; flash.style.opacity = 0;
-      yearEl.textContent = "2127"; yearSub.textContent = "ARRIVED";
-      yearBox.style.opacity = 1; yearBox.style.filter = "none"; yearBox.style.transform = "translateY(-50%)";
-      setCap("<b>2127年</b>に とどいた" + (words ? `<small>${esc(words)}</small>` : ""));
-      return;
-    }
-
-    if (mode === "back") {                  // 帰りのトンネル：2127 → 2027。コトハの光が奥から手前へ飛んでくる
-      const T = RETURN_TRIP, c1 = T * 0.12, c2 = T * 0.8;
-      const e = elapsed, u = (e - c1) / (c2 - c1);
-      const speed = e < c1 ? 0.15 * e / c1 : e < c2 ? Math.max(0.15, Math.pow(Math.sin(Math.PI * Math.min(1, u)), 1.4)) : 0;
-      const vpx = cx, vpy = H * 0.3, F = Math.min(W, H) * 0.13;
-      if (speed > 0.75) ctx.translate((Math.random() - 0.5) * (speed - 0.75) * 14 * dpr, (Math.random() - 0.5) * (speed - 0.75) * 14 * dpr);
-      drawStreaks(dt, speed, -1, vpx, vpy, F);
-      glow(vpx, vpy, H * (0.04 + 0.08 * speed) * (e > c2 ? 0.5 : 1), 0.4 + 0.4 * speed, true);
-
-      const year = e < c1 ? 2127 : e < c2 ? 2127 - 100 * smooth(u) : 2027;
-      for (const y of [2100, 2077, 2050]) if (year <= y && !passed.has(y)) { passed.add(y); rings.push({ t: e, label: String(y) }); }
-      if (e >= c2 && !passed.has("arrive")) { passed.add("arrive"); flashAt = e; }
-      for (const ring of rings) {             // 帰りは、輪が手前から奥へ小さくなっていく
-        const a = e - ring.t, life = 0.9;
-        if (a > life) continue;
-        const k = a / life, rad = H * (0.82 - 0.8 * Math.sqrt(k));
-        ctx.strokeStyle = `rgba(214,246,252,${(1 - k) * 0.7})`;
-        ctx.lineWidth = 1.6 * dpr;
-        ctx.beginPath(); ctx.ellipse(vpx, vpy, rad, rad * 0.85, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.globalCompositeOperation = "source-over";
-        ctx.fillStyle = `rgba(200,244,251,${(1 - k) * 0.9})`;
-        ctx.font = `300 ${Math.round(H * 0.018)}px "Segoe UI", sans-serif`;
-        ctx.textAlign = "left";
-        ctx.fillText(ring.label, vpx + rad * 0.72, vpy - rad * 0.62);
-        ctx.globalCompositeOperation = "lighter";
-      }
-
-      // コトハの光：奥（2127）から手前（舞台のほう）へ、だんだん大きく
-      const k = smooth(Math.min(1, Math.max(0, (e - c1) / (c2 - c1))));
-      const oy = vpy + (H * 0.64 - vpy) * k, size = R0 * (0.3 + 1.5 * k) * (e > c2 ? Math.max(0, 1 - (e - c2) * 1.5) : 1);
-      if (size > 0.5) glow(cx, oy, size, 1, true);
-
-      flash.style.opacity = flashAt >= 0 ? Math.max(0, 0.8 * Math.exp(-(e - flashAt) * 3.2)).toFixed(3) : 0;
-      yearEl.textContent = Math.round(year);
-      yearSub.textContent = e < c2 ? "YEAR" : "NOW";
-      yearBox.style.opacity = (e > T - 0.5 ? Math.max(0, (T - e) / 0.5) : 1).toFixed(2);
-      yearBox.style.filter = speed > 0.3 ? `blur(${((speed - 0.3) * 2.2).toFixed(2)}px)` : "none";
-      yearBox.style.transform = "translateY(-50%)";
-      setCap(e < c2 ? "コトハが、<b>2027年</b>へ もどってくる" : "<b>2027年</b>に もどってきた");
-      return;
-    }
-
-    // ---- 未来へ ----
-    const T = RISE_SECONDS, c1 = T * 0.21, c2 = T * 0.79;   // ためる 0〜c1・飛ぶ c1〜c2・着く c2〜T
-    const e = elapsed;
-    const u = (e - c1) / (c2 - c1);
-    const speed = e < c1 ? 0 : e < c2 ? Math.pow(Math.sin(Math.PI * Math.min(1, u)), 1.4) : 0;
-    const vpx = cx, vpy = H * 0.3;                          // トンネルの奥（2127）
-    const F = Math.min(W, H) * 0.13;
-
-    // ゆれ（いちばん速いときだけ、ほんの少し）
-    if (speed > 0.75) ctx.translate((Math.random() - 0.5) * (speed - 0.75) * 14 * dpr, (Math.random() - 0.5) * (speed - 0.75) * 14 * dpr);
-
-    // トンネルの光の筋
-    drawStreaks(dt, speed, 1, vpx, vpy, F);
-
-    // 奥の光（2127）。速くなるほど明るい
-    glow(vpx, vpy, H * (0.05 + 0.1 * speed + (e > c2 ? 0.12 : 0)), 0.5 + 0.5 * speed);
-
-    // 区切りの年の輪
-    const year = e < c1 ? 2027 : e < c2 ? 2027 + 100 * smooth(u) : 2127;
-    for (const y of MARKS) if (year >= y && !passed.has(y)) { passed.add(y); rings.push({ t: e, label: String(y) }); }
-    if (e >= c2 + 0.45 && !passed.has("arrive")) { passed.add("arrive"); rings.push({ t: e, label: "", big: true }); flashAt = e; }
-    for (const ring of rings) {
-      const a = e - ring.t, life = ring.big ? 1.6 : 0.9;
-      if (a > life) continue;
-      const k = a / life, rad = H * (0.02 + k * k * (ring.big ? 1.1 : 0.8));
-      ctx.strokeStyle = ring.big ? `rgba(255,214,160,${(1 - k) * 0.9})` : `rgba(255,236,210,${(1 - k) * 0.7})`;
-      ctx.lineWidth = (ring.big ? 3 : 1.6) * dpr * (1 - k * 0.5);
-      ctx.beginPath(); ctx.ellipse(vpx, vpy, rad, rad * 0.85, 0, 0, Math.PI * 2); ctx.stroke();
-      if (ring.label) {
-        ctx.globalCompositeOperation = "source-over";
-        ctx.fillStyle = `rgba(255,217,168,${(1 - k) * 0.9})`;
-        ctx.font = `300 ${Math.round(H * 0.018)}px "Segoe UI", sans-serif`;
-        ctx.textAlign = "left";
-        ctx.fillText(ring.label, vpx + rad * 0.72, vpy - rad * 0.62);
-        ctx.globalCompositeOperation = "lighter";
-      }
-    }
-
-    // ことばの玉：ためる間は食べる場面の位置から少し上へ、飛ぶ間は筋の中で光り、着くときに奥へ吸いこまれる
-    const home = H * 0.64;
-    const start = fromY ?? home;
-    let oy, size;
-    if (e < c1) {
-      oy = start + (home - start) * smooth(Math.min(1, e / 0.8));
-      size = R0 * 1.6 * (1 + 0.18 * Math.max(0, Math.sin(e * 9)) * (e / c1));   // どくどくと脈を打つ
-      drawMotes(dt, cx, oy, 1.6);
-    } else if (e < c2) {
-      oy = home - H * 0.04 * smooth(u);
-      size = R0 * (1.6 + 0.9 * speed);
-      const len = H * (0.05 + 0.28 * speed);                // 下へのびる光の尾（先細り）
-      const tr = ctx.createLinearGradient(cx, oy, cx, oy + len);
-      tr.addColorStop(0, `rgba(255,214,160,${0.6 * speed})`); tr.addColorStop(1, "rgba(255,180,84,0)");
-      ctx.fillStyle = tr;
-      ctx.beginPath();
-      ctx.moveTo(cx - size * 0.32, oy); ctx.quadraticCurveTo(cx - size * 0.12, oy + len * 0.5, cx, oy + len);
-      ctx.quadraticCurveTo(cx + size * 0.12, oy + len * 0.5, cx + size * 0.32, oy); ctx.closePath(); ctx.fill();
-    } else {
-      const k = smooth(Math.min(1, (e - c2) / 0.45));
-      oy = (home - H * 0.04) + (vpy - (home - H * 0.04)) * k;
-      size = R0 * 1.6 * (1 - 0.85 * k);
-    }
-    if (size > 0.5) glow(cx, oy, size, 1);
-
-    // 白い光（着いた瞬間に 1回だけ）
-    flash.style.opacity = flashAt >= 0 ? Math.max(0, 0.85 * Math.exp(-(e - flashAt) * 3.2)).toFixed(3) : 0;
-
-    // 大きな年
-    yearEl.textContent = Math.floor(year);
-    const shown = e < c1 ? Math.min(0.55, e * 0.8) : e < c2 ? 1 : 1;
-    yearBox.style.opacity = (e > T - 0.4 ? Math.max(0, (T - e) / 0.4) : shown).toFixed(2);
-    yearBox.style.filter = speed > 0.3 ? `blur(${((speed - 0.3) * 2.2).toFixed(2)}px)` : "none";
-    yearBox.style.transform = `translateY(-50%) scale(${(e >= c2 ? 1 + 0.08 * Math.exp(-(e - c2 - 0.45) * 4) * (e > c2 + 0.45 ? 1 : 0) : 1).toFixed(3)})`;
-    yearSub.textContent = e < c2 + 0.45 ? "YEAR" : "ARRIVED";
-
-    // 下のことば
-    setCap(e < c1 ? "あなたのことばを、<b>100年後</b>へ" : e < c2 + 0.45 ? "<b>100年</b>を こえていく" : "<b>2127年</b>に とどいた");
-  }
-  return { frame };
-})();
-
-
-// =====================================================================
 //  5. コトハの心（3D グラフ）を開く・閉じる
 // =====================================================================
 let mindUntil = 0;
 function openMind() {
-  if (scene !== "normal") return;
   stage.classList.add("mind-open");
   mindUntil = performance.now() + GRAPH_SECONDS * 1000;
   kotohaGraph.open();
@@ -1776,7 +1144,7 @@ $("btn-mind-close").addEventListener("click", closeMind);
 
 
 // =====================================================================
-//  6. 毎フレーム：場面の見た目・玉・聞こえたことば・Leap の案内
+//  6. 毎フレーム：舞台のようす・玉・聞こえたことば・Leap の案内
 // =====================================================================
 let lastFrame = performance.now();
 let lastHand = performance.now();
@@ -1793,57 +1161,31 @@ function drawFrame(now) {
   const dt = Math.min(0.1, (now - lastFrame) / 1000);
   lastFrame = now;
   const t = now / 1000;
-  const elapsed = (now - sceneStart) / 1000;
 
-  // 舞台の場面（CSS がこれを見て、上下の大きさや出すものを変える）
-  const alone = scene === "normal" && now - nearAt > ALONE_AFTER * 1000;
-  // 送ったばかりの玉：のぼって、未来の動画が終わるまでは群れに入れない。そのあと「あなたのことば」
-  const inVideo = futureVideoFrame(elapsed);
-  const sentNo = latest && latest.sent ? latest.sent.no : null;
-  // 送ったばかりの玉は、帰りのトンネルで 2027 に戻ってきたときに、群れに加わる（今日の数も、そこで 1 ふえる）
-  const pendingNo = (scene === "eat" || scene === "future" || (scene === "return" && elapsed < RETURN_TRIP)) ? sentNo : null;
-  const warping = scene === "future" || (scene === "return" && elapsed < RETURN_TRIP);
-  const cls = "stage scene-" + scene + (alone ? " alone" : "") + (pendingNo != null ? " rising" : "") + (warping ? " warping" : "") +
-              (inVideo ? " video-on" : "") + (stage.classList.contains("mind-open") ? " mind-open" : "");
+  // 舞台のようす（CSS がこれを見て、上下の大きさや出すものを変える）
+  const alone = scene === "normal" && now - nearAt > ALONE_AFTER * 1000 && plateItems.size === 0;
+  const cls = "stage" + (alone ? " alone" : "") + (scene === "eat" ? " eating" : "") +
+              (plateItems.size > 0 ? " has-plate" : "") + (stage.classList.contains("mind-open") ? " mind-open" : "");
   if (stage.className !== cls) stage.className = cls;
-  cityFrame(warping || inVideo);
-  let yoursNo = null;
-  if (scene === "return" && elapsed >= RETURN_TRIP) yoursNo = sentNo;
-  else if (scene === "normal" && now < yoursUntil && lastSent) yoursNo = lastSent.no;
 
-  // 今日の数（のぼっている玉は、着いてから数える）
-  const count = (latest?.today || 0) - (pendingNo != null && orbs.has(pendingNo) ? 1 : 0);
-  if (latest && (count !== shownCount || !countReady)) {
-    const el = $("count");
-    el.textContent = count;
-    if (countReady && count > shownCount) { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
-    shownCount = count;
-    countReady = true;
+  // 食べたばかりのことばを、1つずつ「いま たべた ことば」として読ませる（食べている間は待つ）
+  if (scene !== "eat" && (ateNo == null || now > ateUntil)) {
+    ateNo = null;
+    while (ateQueue.length && ateNo == null) { const no = ateQueue.shift(); if (orbs.has(no)) { ateNo = no; ateUntil = now + ATE_EACH * 1000; } }
   }
-  // のぼり終わった瞬間：その玉をぱっと光らせる
-  if (prevPending != null && pendingNo == null && orbs.has(prevPending)) {
-    const o = orbs.get(prevPending);
-    o.el.classList.remove("arrive"); void o.el.offsetWidth; o.el.classList.add("arrive");
-  }
-  prevPending = pendingNo;
+  const ateOne = ateNo != null && now < ateUntil ? ateNo : null;
 
   // 読ませる玉
-  if (yoursNo != null) {
-    readNo = yoursNo;
-  } else if (readNo == null || now > readUntil || !orbs.has(readNo) || readNo === pendingNo) {
-    pickNext(pendingNo);
+  if (ateOne != null) {
+    readNo = ateOne;
+    readUntil = ateUntil;
+  } else if (readNo == null || now > readUntil || !orbs.has(readNo)) {
+    pickNext();
   }
-  moveOrbs(dt, t, pendingNo, readNo, yoursNo);
-  showCard(readNo, yoursNo != null);
+  moveOrbs(dt, t, readNo, ateOne);
+  showCard(readNo, ateOne != null);
 
   moveHeard(now);
-  journeyFrame(now, elapsed);
-  // 時間のトンネル（食べる場面の玉も）
-  const flyTop = parseFloat($("flyer").style.top);
-  const warpMode = scene === "eat" ? "eat"
-                 : scene === "future" ? (elapsed < RISE_SECONDS ? "future" : "hold")
-                 : (scene === "return" && elapsed < RETURN_TRIP + 0.6) ? "back" : null;
-  warp.frame(dt, elapsed, warpMode, isNaN(flyTop) ? null : flyTop, sentNo != null && latest.sent ? latest.sent.text : "");
 
   // コトハの心：残り時間の線と、自動で閉じる
   if (stage.classList.contains("mind-open")) {
@@ -1862,80 +1204,76 @@ function drawFrame(now) {
 
 // =====================================================================
 //  7. ?demo のときの、にせの brain（見た目を確かめるため。本番では使わない）
-//     ?demo         … 場面が順番に進む（約1分で一回り）
-//     ?demo=confirm … その場面で止める（listen / confirm / eat / future / return / alone / empty）
-//     &t=3          … その場面の 3秒目から始める
+//     ?demo         … 話しかける → おさらにのる → 「ばいばい」で食べる → からだに加わる、をくり返す（約40秒で一回り）
+//     ?demo=plate   … おさらに 7こ のったまま止める
+//     ?demo=eat     … 食べている場面で止める（&t=3 でその場面の 3秒目から）
+//     ?demo=alone   … だれもいない（上が大きくなる）
+//     ?demo=empty   … 朝（からだも、おさらも、からっぽ）
 // =====================================================================
 const demo = (() => {
   const fixed = params.get("demo") || null;
   const now = () => performance.now() / 1000;
   const hhmm = () => new Date().toTimeString().slice(0, 5);
   const SEED = [
-    ["10:04", "ja", "100年後のあなたへ。今日も空はきれいですか。"],
-    ["10:17", "en", "I hope you still have someone to laugh with."],
-    ["10:31", "ja", "元気でいてね。"],
-    ["10:48", "fr", "Prends soin de ceux que tu aimes."],
-    ["11:02", "ja", "ひいひいひいひい孫へ。おばあちゃんは、ここで笑っていたよ。"],
-    ["11:20", "zh", "愿你被温柔地爱着。"],
-    ["11:35", "tr", "Gelecekteki dostum, merhaba!"],
-    ["11:52", "ja", "ことばを選ぶのって、むずかしいけど、楽しいよ。"],
-    ["12:10", "en", "From 2027, with love."],
-    ["12:26", "ja", "あなたのことを思って、このことばを選びました。"],
+    ["10:04", "ja", "コトハ、かわいいね"],
+    ["10:05", "ja", "おはよう、コトハ。きょうも げんき？"],
+    ["10:17", "en", "Hello Kotoha! You look happy today."],
+    ["10:31", "ja", "なでなでしてあげる"],
+    ["10:48", "fr", "Tu es trop mignon !"],
+    ["11:02", "ja", "おばあちゃんと いっしょに 来たよ"],
+    ["11:20", "zh", "你好，小可爱"],
+    ["11:35", "tr", "Merhaba Kotoha!"],
+    ["11:52", "ja", "おなか すいてない？ いっぱい たべてね"],
+    ["12:10", "en", "See you again soon."],
+    ["12:26", "ja", "また あした 来るね"],
   ];
-  const DRAFTS = [
-    ["ja", "100年後のだれかへ。あなたが今日、だれかに やさしくできますように。"],
-    ["en", "Hello from 2027. Please look at the stars for me."],
-    ["ja", "未来のあなたへ、ありがとう。"],
+  // 来場者が話すこと：[ことば, 言語, コトハに向けたことばか]
+  const TALK = [
+    ["こんにちは、コトハ", "ja", true],
+    ["かわいいね、コトハ", "ja", true],
+    ["ねえ、次どこ行く？", "ja", false],
+    ["You are so fluffy!", "en", true],
+    ["いっしょに あそぼう", "ja", true],
+    ["コトハ、ばいばい", "ja", true],
   ];
-  const LIMIT = { listen: 20, confirm: 30, eat: 30, future: 23, return: RETURN_TRIP + 4 };
-  const AUTO = { normal: 24, listen: 4, confirm: 7, eat: 4, return: RETURN_TRIP + 4 };   // 未来へは、のぼる＋動画＋AFTER_VIDEO 秒
+  const PLATE7 = [["こんにちは、コトハ", "ja"], ["かわいいね", "ja"], ["You are so fluffy!", "en"], ["いっしょに あそぼう", "ja"],
+                  ["おなか すいた？", "ja"], ["Coucou Kotoha", "fr"], ["さっきの人と ともだちになったよ", "ja"]];
+  const EAT_SECONDS = 8;     // 食べる動画のつもりの長さ
   let messages = fixed === "empty" ? [] : SEED.map(([time, lang, text], i) => ({ no: i + 1, time, lang, text }));
-  let scene = "normal", start = now() - Number(params.get("t") || 0), draft = null, sent = null, heard = [], near = true;
-  let pick = 0, said = {};
+  let people = fixed === "empty" ? 0 : 23;
+  let plate = [], eating = [], heard = [], later = [];
+  let scene = "normal", start = now() - Number(params.get("t") || 0), loop = now(), said = {}, nextId = 1, near = fixed !== "alone";
 
-  function go(s) { scene = s; start = now(); said = {}; }
+  function go(s) { scene = s; start = now(); }
+  function word(text, lang) { return { id: nextId++, text, lang }; }
   function hear(text, lang) { heard.unshift({ text, lang, at: now() }); heard = heard.slice(0, 5); }
-  function makeDraft() { const [lang, text] = DRAFTS[pick++ % DRAFTS.length]; draft = { text, lang }; }
-  function send() {
-    if (scene !== "confirm" || !draft) return;
-    sent = { no: messages.length + 1, time: hhmm(), text: draft.text, lang: draft.lang };
-    messages = messages.concat([sent]);
-    draft = null;
-    go("eat");
-  }
-  function command(a) {
-    if (a === "start" && scene === "normal") { draft = null; go("listen"); }
-    else if (a === "send") send();
-    else if (a === "cancel" && (scene === "listen" || scene === "confirm")) { draft = null; go("normal"); }
+  function eat() { if (scene === "eat") return; eating = plate; plate = []; go("eat"); }
+  function ate() {
+    for (const w of eating) messages = messages.concat([{ no: messages.length + 1, time: hhmm(), text: w.text, lang: w.lang }]);
+    eating = []; go("normal");
   }
 
-  // 場面を止めるとき：その場面に必要なものをそろえる
-  if (fixed && fixed !== "empty") {
-    if (["confirm", "eat", "future", "return"].includes(fixed)) { scene = "confirm"; makeDraft(); }
-    if (["eat", "future", "return"].includes(fixed)) send();
-    if (LIMIT[fixed]) scene = fixed;
-    if (fixed === "alone") near = false;
-    start = now() - Number(params.get("t") || 0);
-  }
+  if (fixed === "plate") plate = PLATE7.map(([t, l]) => word(t, l));
+  if (fixed === "eat") { eating = PLATE7.slice(0, 5).map(([t, l]) => word(t, l)); scene = "eat"; }
 
   function tick() {
-    const t = now() - start;
-    if (fixed === "normal" || fixed === "alone") {          // 止めた「ふだん」でも、ときどきことばが聞こえる
-      const k = Math.floor(t / 4);
-      if (!said[k]) { said[k] = 1; const w = [["こんにちは、コトハ", "ja"], ["かわいいね", "ja"], ["Hello!", "en"]][k % 3]; hear(w[0], w[1]); }
-    }
+    const t = now();
     if (fixed) return;
-    if (scene === "normal") {
-      near = t < 12;
-      if (t > 2 && !said.a) { said.a = 1; hear("こんにちは、コトハ", "ja"); }
-      if (t > 5 && !said.b) { said.b = 1; hear("かわいいね", "ja"); }
-      if (t > 8 && !said.c) { said.c = 1; hear("Hello!", "en"); }
-      if (t > AUTO.normal) { near = true; go("listen"); }
-    } else if (scene === "listen" && t > AUTO.listen) { makeDraft(); hear(draft.text, draft.lang); go("confirm"); }
-    else if (scene === "confirm" && t > AUTO.confirm) send();
-    else if (scene === "eat" && t > AUTO.eat) go("future");
-    else if (scene === "future" && t > videoEnd() + AFTER_VIDEO) go("return");
-    else if (scene === "return" && t > AUTO.return) go("normal");
+    // AI の採点のつもり：聞こえてから 1.5秒後に、コトハに向けたことばだけ おさらに のる
+    later = later.filter(x => { if (t < x.at) return true; if (scene === "eat") eating.push(x.w); else plate.push(x.w); return false; });
+    if (scene === "eat" && t - start > EAT_SECONDS) ate();
+    const k = t - loop;
+    if (k > 40) { loop = t; said = {}; near = true; people += 1 + (Math.random() < 0.4 ? 1 : 0); return; }
+    TALK.forEach(([text, lang, toKotoha], i) => {
+      const at = 3 + i * 3.5;
+      if (k > at && !said[i]) {
+        said[i] = 1;
+        hear(text, lang);
+        if (toKotoha) later.push({ at: t + 1.5, w: word(text, lang) });
+        if (text.includes("ばいばい")) eat();
+      }
+    });
+    near = k < 26;
   }
 
   function state() {
@@ -1947,13 +1285,13 @@ const demo = (() => {
       tension: 0.4 + 0.3 * Math.sin(t * 0.17 + 2),
       fullness: 0.5 + 0.45 * Math.sin(t * 0.09),
       state: "awake", sleep_time: 0, time: t,
-      today: messages.length, messages,
-      scene, scene_time: Math.round((t - start) * 10) / 10, scene_limit: LIMIT[scene] || null,
-      draft, sent, near: scene !== "normal" || near,
+      today: messages.length, people, messages,
+      scene, scene_time: Math.round((t - start) * 10) / 10, scene_limit: scene === "eat" ? 30 : null,
+      near, plate, eating, plate_max: 8,
       heard: heard.filter(h => t - h.at < 10).map(h => ({ text: h.text, lang: h.lang, ago: Math.round((t - h.at) * 10) / 10 })),
     };
   }
-  return { state, command };
+  return { state };
 })();
 
 // ここから動き始める（にせの brain ができてから）

@@ -23,9 +23,6 @@ public class VideoActionPlayer : MonoBehaviour
 
     public bool IsPlaying { get; private set; }
 
-    // 動画が 3D のコトハをすっかりおおっているか（Departure が、この間にコトハを消す）
-    public bool Covering => screen.enabled && screen.color.a >= 0.99f;
-
     private bool reachedEnd;
     private bool failed;
 

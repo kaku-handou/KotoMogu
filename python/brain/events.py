@@ -36,7 +36,10 @@ class Llm:
     llm_affection: float
     llm_tension: float
     llm_confidence: float
-    llm_reply: str
+    text: str = ""          #採点したもとのことば
+    lang: str = ""          #ja, en など（voice.py の文字にする AI が返したもの）
+    kotoha: bool = False    #コトハに話しかけたことばか
+    show: bool = False      #みんなに見える画面に出してよいか（名前・電話番号・ひどいことばは False）
 
 @dataclass
 class Hand:
@@ -74,7 +77,7 @@ ACTIONS = {
 #英語などは小文字で書く（find_word が小文字にそろえてから探すため）
 #上から順に探す。「你好可爱」（とてもかわいい）に「你好」（こんにちは）が入っているので、bow はいちばん下
 KEYWORDS = {
-    "EAT" : [ #帰るときのことば。ことばの束を食べる動画を流す
+    "EAT" : [ #帰るときのことば。おさらのことばを食べる動画を流す（meal.py）
         "ばいばい", "バイバイ", "さようなら", "さよなら", "またね",  #日本語
         "bye", "see you later",             #英語（goodbye, bye bye も見つかる）
         "au revoir", "à bientôt",           #フランス語（salut はあいさつの bow にある）

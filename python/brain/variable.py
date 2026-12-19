@@ -34,6 +34,10 @@ EFFECTS = {
     "faces": {
         "changes": {"affection": +0.01, "tension": +0.01},
     },
+
+    "together": { #2人以上でいっしょに来てくれた（brain.py の TOGETHER_HOLD）。コトハがいちばん喜ぶ
+        "start": {"affection": +0.15, "tension": -0.1},
+    },
 }
 
 COMMAND_MOTIONS = {

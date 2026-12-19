@@ -1,8 +1,9 @@
-#今日のことばを覚える係
-#来場者が「100年後のだれかへ」選んで送ったことばを、1つ1行でファイルに書いておく
+#コトハのからだ（今日食べたことば）と、今日来てくれた人の数を覚える係
+#コトハが食べたことばを、1つ1行でファイルに書いておく
 #brain が起動し直しても、今日の数とことばが消えないように、起動したときに読みこみ直す
 #  python/messages/2027-01-10.jsonl（日付ごと。Git には入れない。展示が終わったら消す）
 #  1行の中身：{"no": 12, "time": "14:02", "text": "...", "lang": "ja"}
+#  python/messages/2027-01-10_people.txt（今日来てくれた人の数。数字が 1つだけ）
 #文字だけを残す。声・顔・手は残さない
 import json
 import time
@@ -10,12 +11,26 @@ from pathlib import Path
 
 FOLDER = Path(__file__).resolve().parent.parent / "messages"
 
+#来てくれた人の数え方（会場で変えてよい）
+VISIT_GAP = 10    #近くにだれもいない時間がこの秒数続いたら、次に見えた人は「新しく来た人」
+PEOPLE_HOLD = 1.0 #人の数がこの秒数続いたら数える（顔が一瞬だけ多く見えたのを数えないため）
+
 
 class Memory:
     def __init__(self):
-        self.path = FOLDER / f"{time.strftime('%Y-%m-%d')}.jsonl"
+        day = time.strftime('%Y-%m-%d')
+        self.path = FOLDER / f"{day}.jsonl"
+        self.people_path = FOLDER / f"{day}_people.txt"
         self.messages = self.load() #古い順
-        print(f"(memory) 今日のことば：{len(self.messages)}こ（{self.path}）")
+        self.people = self.load_people()
+        print(f"(memory) 今日のことば：{len(self.messages)}こ・来てくれた人：{self.people}人（{self.path}）")
+        #来てくれた人を数えるための覚え書き
+        self.last_near = 0.0    #最後に近くに人が見えた時刻
+        self.counted = 0        #今の「ひとかたまり」（続けて近くにいる人たち）で、もう数えた人数
+        self.seen = 0           #今見えている人数
+        self.seen_at = 0.0      #その人数になった時刻
+
+    #----- コトハのからだ（今日のことば） -----
 
     def load(self):
         if not self.path.exists():
@@ -32,7 +47,7 @@ class Memory:
                     messages.append(message)
         return messages
 
-    def add(self, text, lang): #送られたことばを覚えて、ファイルに書く。何こ目かを付けて返す
+    def add(self, text, lang): #食べたことばを覚えて、ファイルに書く。何こ目かを付けて返す
         message = {"no": len(self.messages) + 1, "time": time.strftime("%H:%M"), "text": text, "lang": lang}
         self.messages = self.messages + [message] #作り直して入れかえる（サーバーが読んでいる途中でもこわれない）
         try:
@@ -42,3 +57,33 @@ class Memory:
         except OSError as error: #書けなくても brain は止めない（今日の数は覚えたまま）
             print("(memory) ファイルに書けませんでした:", error)
         return message
+
+    #----- 今日来てくれた人の数 -----
+
+    def load_people(self):
+        try:
+            return int(self.people_path.read_text(encoding="utf-8").strip() or 0)
+        except (OSError, ValueError): #まだない・読めないときは 0 から
+            return 0
+
+    def see(self, visitors, now): #顔の位置が届いた（0.1秒ごと）。visitors は近くにいる人の数
+        if visitors <= 0:
+            return
+        if now - self.last_near > VISIT_GAP: #しばらくだれもいなかった。新しく来た人たち
+            self.counted = 0
+        self.last_near = now
+        if visitors != self.seen:
+            self.seen = visitors
+            self.seen_at = now
+        if self.seen > self.counted and now - self.seen_at >= PEOPLE_HOLD:
+            self.people += self.seen - self.counted #ふえた分だけ数える（同じ人を 2回数えない）
+            self.counted = self.seen
+            print(f"(memory) 来てくれた人：今日 {self.people}人")
+            self.save_people()
+
+    def save_people(self):
+        try:
+            FOLDER.mkdir(exist_ok=True)
+            self.people_path.write_text(str(self.people), encoding="utf-8")
+        except OSError as error: #書けなくても brain は止めない
+            print("(memory) 人数をファイルに書けませんでした:", error)

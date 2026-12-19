@@ -1,20 +1,19 @@
 from brain.variable import Variable, VIDEOS
 from brain.memory import Memory
-from brain.journey import Journey
-from monitor.server import start_monitor, take_commands
+from brain.meal import Meal
+from monitor.server import start_monitor
 from brain.unity_link import UnityLink
 from brain.receiver import Receiver
 from brain.events import Face, FacePos, Speech, Llm, Hand, KEYWORDS
 import time
 
 v = Variable()
-memory = Memory()   #今日送られたことば（起動し直しても残る）
+memory = Memory()   #コトハのからだ（今日食べたことば）と、今日来てくれた人の数（起動し直しても残る）
 receiver = Receiver()
 unity = UnityLink()
-journey = Journey(v, unity, memory) #旅立ちの係（聞く → 確かめる → 食べる → 未来へ → 戻る）
-start_monitor(v, journey, memory)
+meal = Meal(v, unity, memory) #おさらとごはんの係（話しかけたことば → おさら → 食べる → コトハのからだ）
+start_monitor(v, meal, memory)
 unity.set_bool("sleeping", False) #brain は起きた状態で始まる。起動し直したとき、Unity のコトハが眠ったままにならないように
-unity.set_bool("away", False)     #旅立ちの途中で起動し直したとき、Unity のコトハが消えたままにならないように
 
 #基準値
 state = v.state
@@ -22,13 +21,16 @@ visitors = 0
 faces = 0
 was = 0
 
-#動画（旅立ちの食べる動画は journey.py が受け持つ。ここは、ふだんの動きの中で流す動画）
+#動画（食べる動画は meal.py が受け持つ。ここは、ふだんの動きの中で流す動画）
 VIDEO_TIMEOUT = 30  #流し始めてこの秒数たっても「終わったよ」が来なければ、終わったことにする（これより長い動画を使うなら増やす）
 video = None        #今流している動画の名前。流していないときは None
 video_start = 0
 
-#顔のほうを見ない旅立ちの場面（食べる動画の間・飛び立って舞台にいない間）
-LOOK_OFF_SCENES = ("eat", "future")
+#2人以上でいっしょに来てくれたら、コトハがいちばん喜ぶ（みんなとみんなをつなぐペット）
+TOGETHER_HOLD = 1.5  #近くに 2人以上いるのが、この秒数続いたら喜ぶ（顔が一瞬だけ多く見えたのでは喜ばない）
+TOGETHER_WAIT = 60   #一度喜んだら、この秒数は喜ばない（人数が 1↔2 と行き来しても、喜び続けないように）
+together_since = None #2人以上になった時刻。1人以下のときは None
+together_at = -TOGETHER_WAIT
 
 
 def find_word(text):
@@ -45,7 +47,7 @@ def judge_play(motion, now, command_bool):
     if video is not None: #動画は最後まで流す。その間は反応もランダム行動もしない
         return
 
-    if journey.busy(): #旅立ちの途中（食べる・未来へ・戻る）は、ほかの動きをしない
+    if meal.busy(): #食べている途中は、ほかの動きをしない
         return
 
     if v.state == "sleeping" or motion is None:
@@ -66,6 +68,19 @@ def end_video(): #動画が終わった。気分を変えて、ふだんの状�
     print(f'(brain) 動画が終わった: {video}')
     video = None
 
+def see_together(count, now): #近くにいる人の数から、「いっしょに来てくれた」を見つける
+    global together_since, together_at
+    if count < 2:
+        together_since = None
+        return
+    if together_since is None:
+        together_since = now
+    if now - together_since >= TOGETHER_HOLD and now - together_at >= TOGETHER_WAIT:
+        together_at = now
+        print(f'(brain) {count}人で いっしょに来てくれた')
+        v.apply("together", "start")
+        judge_play(v.random_command_motion("etc", "JUMP"), now, True)
+
 while True:
     v.update(0.1)
     now = time.time()
@@ -73,7 +88,7 @@ while True:
 
     #Unity からの「終わったよ」
     for finished in unity.poll():
-        if journey.finished(finished.motion, now): #旅立ちの動画（食べる・飛んでくる）
+        if meal.finished(finished.motion, now): #食べる動画
             continue
         if finished.motion == video:
             end_video()
@@ -81,25 +96,15 @@ while True:
         print(f'(brain) Unity から返事がない: {video}')
         end_video()
 
-    #旅立ちの係：時間で場面を進める・近くに長くいる人を誘う
-    journey.update(now)
+    #おさらとごはんの係：食べる時間切れ・だれもいなくなったら、おさらのことばを食べる
+    meal.update(now)
 
-    #random（ふだんの場面だけ。聞く・確かめるの間は、じっと聞く）
+    #random（10秒に1回くじ引き。食べている間は judge_play が止める）
     if now - was > 10:
-        if journey.scene == "normal":
-            motion = v.random_idle_motion() #10秒に1回くじ引き
-            if motion is not None:
-                judge_play(motion, now, False)
+        motion = v.random_idle_motion()
+        if motion is not None:
+            judge_play(motion, now, False)
         was = now
-
-    #サブモニターのボタン（マウス・タッチ・Leap の押しこみ）
-    for action in take_commands():
-        if action == "start":
-            journey.start(now, "モニターのボタン")
-        elif action == "send":
-            journey.send(now)
-        elif action == "cancel":
-            journey.cancel(now, "モニターの「やめる」")
 
     for event in receiver.poll():
 
@@ -120,24 +125,23 @@ while True:
                 faces = event.faces
 
             v.near = visitors > 0 #近くに人がいる間は眠らない。眠っていたら起きる
-            journey.see(visitors, now)
+            meal.see(visitors, now)
+            memory.see(visitors, now) #今日来てくれた人を数える
+            see_together(visitors, now)
 
             #近くの人の顔のほうへ頭を向ける（どの動きの間に向けるかは Unity の HeadLook が決める）
-            #眠っている・動画の途中・食べる・未来へ の間は見ない
-            looking = (visitors > 0 and v.state != "sleeping" and video is None
-                       and journey.scene not in LOOK_OFF_SCENES)
+            #眠っている・動画の途中・食べている間は見ない
+            looking = (visitors > 0 and v.state != "sleeping" and video is None and not meal.busy())
             unity.look(event.x, event.y, looking)
 
         #Speech
         if isinstance(event, Speech):
-            journey.note(event.text, event.lang, now) #モニターの「聞こえたよ」
-            if journey.hear(event.text, event.lang, now): #聞く・確かめるの間は、ことばはメッセージの下書きになる
-                continue
+            meal.note(event.text, event.lang, now) #モニターの「聞こえたよ」
             word, motion = find_word(event.text)
             if motion == "EAT": #帰るときのことば（ばいばい など）
                 if visitors > 0:
-                    journey.start(now, f"「{word}」")
-                else: #近くに人がいない（通りがかりの人など）。旅立たず、手をふるだけ
+                    meal.eat(now, f"「{word}」") #おさらのことばを食べる
+                else: #近くに人がいない（通りがかりの人など）。食べずに、手をふるだけ
                     judge_play(v.random_command_motion("etc", "SALUT"), now, True)
                 continue
             if motion is not None and motion.isupper(): #大文字の名前は、くじで1つ選ぶ
@@ -151,23 +155,22 @@ while True:
             else:
                 print(f'unknown TEXT: {word}')
 
-        #Llm（ことばの採点で、気分の中心を動かす。返事 reply は使わない）
+        #Llm（ことばの採点で、気分の中心を動かす。コトハに向けた、人前に出してよいことばは、おさらにのせる）
         if isinstance(event, Llm):
             confidence = event.llm_confidence
             v.apply("llm", "llm_affection", event.llm_affection*confidence)
             v.apply("llm", "llm_tension", event.llm_tension*confidence)
+            if event.text and event.kotoha and event.show:
+                meal.offer(event.text, event.lang, now)
 
         #Hand
         if isinstance(event, Hand):
-            gesture = event.gesture
-            if gesture == "Open_Palm" and journey.send(now): #確かめる場面の手のひらは「送る」
-                continue
-            v.apply("hand", gesture)
+            v.apply("hand", event.gesture)
             motion = v.random_command_motion("hand", event.gesture)
             judge_play(motion, now, True)
 
     #when status == sleeping, コトハを眠らせる
-    if video is None and not journey.busy() and state != v.state: #動画・旅立ちの途中なら、終わってから眠る
+    if video is None and not meal.busy() and state != v.state: #動画・食べている途中なら、終わってから眠る
         if v.state == "sleeping":
             unity.set_bool("sleeping", True)
             unity.play("sleepV1")
