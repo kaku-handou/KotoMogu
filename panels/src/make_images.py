@@ -1,6 +1,9 @@
-# パネルの飾りの漢字（孤・鳩・問）と、画像の切り抜きを作る。
+# パネルの飾りの漢字（距・育・技）と、画像の切り抜きを作る。
 # python フォルダで： .venv\Scripts\python.exe ..\panels\src\make_images.py
-import math, os, random
+# 3枚目の kotoha_side.png（横向きのコトハ、背景は透明）と kotoha_four.jpg（画面に映す 4面の映像）は、
+# 12/15 のパネル（KOTOHA_panels_A3_draft.pdf の 1枚目）から取り出したもの。
+# 2枚目の kotoha_icon.png は、ステータスモニターのアイコン（python/monitor/img/icon.png）を写したもの。
+import os, random
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
@@ -8,7 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 IMG = os.path.join(HERE, "img")
 N = 1000
 C = "#007888"      # 青緑（パネルの色）
-WARM = "#E8891C"   # だいだい（選ばれたことば）
+WARM = "#E8891C"   # だいだい（ことばの玉）
 random.seed(7)
 
 
@@ -31,59 +34,46 @@ def circle(x, y, r):
     return f"M{x - r:.1f} {y:.1f}a{r:.1f} {r:.1f} 0 1 0 {2 * r:.1f} 0a{r:.1f} {r:.1f} 0 1 0 {-2 * r:.1f} 0"
 
 
-# 孤：はなればなれの点。それぞれが小さな輪の中にいて、だれともつながらない
-m = mask("孤", 800)
-dots, rings = "", ""
-s = 30
+# 距：左は点がつまっていて、右へ行くほど点がまばらになる（人と人の距離が、少しずつはなれていく）
+m = mask("距", 800)
+d = ""
+for j, y in enumerate(range(8, N, 24)):
+    for x in range(8 + (j % 2) * 12, N, 24):
+        if m[y, x] and random.random() < 0.95 - 0.7 * x / N:
+            d += circle(x, y, 7)
+save("k_far", f'<path d="{d}" fill="{C}"/>')
+
+# 育：小さな点のあいだに、ところどころ大きなだいだいの玉（みんなのことばで育つ）
+m = mask("育", 800)
+d, w = "", ""
 for j, y in enumerate(range(8, N, 26)):
-    for x in range(8 + (j % 2) * s // 2, N, s):
-        if m[y, x] and random.random() < 0.8:
-            dots += circle(x, y, 5.5)
-            rings += circle(x, y, 11.5)
-save("k_alone", f'<path d="{dots}" fill="{C}"/><path d="{rings}" stroke="{C}" stroke-width="2.2" fill="none"/>')
-
-# 鳩：右上へ飛んでいく短い線。ところどころ、だいだいの光
-m = mask("鳩", 800)
-o, w = "", ""
-for j, y in enumerate(range(6, N, 17)):
-    for x in range(6 + (j % 2) * 10, N, 21):
-        if m[y, x] and m[max(y - 9, 0), min(x + 15, N - 1)]:
-            seg = f"M{x} {y}l15 -9"
-            if random.random() < 0.07:
-                w += seg
+    for x in range(8 + (j % 2) * 13, N, 26):
+        if m[y, x]:
+            if random.random() < 0.09:
+                w += circle(x, y, 13)
             else:
-                o += seg
-save("k_fly", f'<path d="{o}" stroke="{C}" stroke-width="5.5" stroke-linecap="round" fill="none"/>'
-              f'<path d="{w}" stroke="{WARM}" stroke-width="5.5" stroke-linecap="round" fill="none"/>')
+                d += circle(x, y, random.choice([4.5, 5.5, 6.5, 8]))
+save("k_grow", f'<path d="{d}" fill="{C}"/><path d="{w}" fill="{WARM}"/>')
 
-# 問：点と点がつながる網（ことばのつながりが、また動き出す）。ところどころ、だいだいの点
-m = mask("問", 700)
-P = []
-ys, xs = np.nonzero(m)
-idx = list(range(len(ys)))
-random.shuffle(idx)
-for i in idx[:60000]:
-    x, y = int(xs[i]), int(ys[i])
-    if all((x - a) ** 2 + (y - b) ** 2 > 25 ** 2 for a, b in P):
-        P.append((x, y))
-e = ""
-for i, (x, y) in enumerate(P):
-    for a, b in P[i + 1:]:
-        if (x - a) ** 2 + (y - b) ** 2 < 52 ** 2:
-            if all(m[int(y + (b - y) * t / 8), int(x + (a - x) * t / 8)] for t in range(9)):
-                e += f"M{x} {y}L{a} {b}"
-d, warm = "", ""
-for x, y in P:
-    r = random.choice([4.5, 5, 5.5, 6.5, 9.5])
-    if random.random() < 0.08:
-        warm += circle(x, y, r + 2)
-    else:
-        d += circle(x, y, r)
-save("k_link", f'<path d="{e}" stroke="{C}" stroke-width="3" fill="none"/><path d="{d}" fill="{C}"/>'
-               f'<path d="{warm}" fill="{WARM}"/>')
+# 技：たて・よこの線と、はしの点（電子回路のような線）
+m = mask("技", 800)
+lines, dots = "", ""
+S = 30
+for y in range(10, N, S):
+    for x in range(10, N, S):
+        if not m[y, x]:
+            continue
+        if x + S < N and m[y, x + S] and random.random() < 0.6:
+            lines += f"M{x} {y}H{x + S}"
+        if y + S < N and m[y + S, x] and random.random() < 0.6:
+            lines += f"M{x} {y}V{y + S}"
+        if random.random() < 0.12:
+            dots += circle(x, y, 9)
+save("k_tech", f'<path d="{lines}" stroke="{C}" stroke-width="6" stroke-linecap="round" fill="none"/>'
+               f'<path d="{dots}" fill="{C}"/>')
 
 # 研究所の絵：上の文字（「2127年、コトバから…」）を切り落とす
 im = Image.open(os.path.join(IMG, "lab_orb.jpg"))
 im.crop((0, 250, im.width, im.height)).save(os.path.join(IMG, "lab_orb_crop.jpg"), quality=92)
 
-print("できた：k_alone.svg k_fly.svg k_link.svg lab_orb_crop.jpg")
+print("できた：k_far.svg k_grow.svg k_tech.svg lab_orb_crop.jpg")
