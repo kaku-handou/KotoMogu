@@ -2149,7 +2149,7 @@ MonoBehaviour:
   maxPitch: 15
   yawPerScreen: 70
   pitchPerScreen: 45
-  flipX: 1
+  flipX: 0
   flipY: 0
   followSeconds: 0.3
   fadeSeconds: 0.5
@@ -2306,11 +2306,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 2004614183}
   m_SourcePrefab: {fileID: 100100000, guid: 3dedc353193fc46459d18b34bacfcd65, type: 3}
---- !u!4 &4912902239941990143 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 81940167333183710, guid: 3dedc353193fc46459d18b34bacfcd65, type: 3}
-  m_PrefabInstance: {fileID: 4912902239941990142}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
