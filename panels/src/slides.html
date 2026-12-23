@@ -34,7 +34,7 @@ section.dark:after,section.teal:after{color:rgba(255,255,255,.55)}
 .point{font-size:36px;line-height:1.45;font-weight:800;color:var(--teal);background:var(--teal-l);border-radius:18px;padding:18px 28px}
 svg text{font-family:'M PLUS 1',sans-serif}
 /* 100年前・今・100年後 */
-.era{position:absolute;top:0;width:440px;height:470px;border-radius:28px;display:flex;flex-direction:column;align-items:center;padding:26px 24px 0}
+.era{position:absolute;top:0;width:440px;height:520px;border-radius:28px;display:flex;flex-direction:column;align-items:center;padding:26px 24px 0}
 .era .yr{align-self:stretch;display:flex;align-items:baseline;gap:12px;white-space:nowrap;margin-bottom:22px}
 .era .yr .num{font-size:56px;line-height:1}
 .era .yr span:last-child{font-size:30px;font-weight:800}
@@ -43,7 +43,7 @@ svg text{font-family:'M PLUS 1',sans-serif}
 .c2{background:var(--teal-l)} .c2 .yr,.c2 .cap{color:var(--teal)}
 .c3{background:var(--night)} .c3 .yr,.c3 .cap{color:#7FD3DD}
 .arrow{position:absolute;top:212px;width:56px;height:56px;border-radius:50%;background:#fff;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:32px;z-index:2}
-/* 3つの設計 */
+/* 4つの設計 */
 .dots{display:flex;gap:12px;margin-left:auto}
 .dots span{width:20px;height:20px;border-radius:50%;background:var(--line)}
 .dots span.on{background:var(--teal)}
@@ -58,8 +58,10 @@ svg text{font-family:'M PLUS 1',sans-serif}
   <img src="img/lab_orb_crop.jpg" alt="" style="position:absolute;right:0;top:0;width:720px;height:900px;object-fit:cover;object-position:40% 50%">
   <div style="position:absolute;right:0;top:0;width:720px;height:900px;background:linear-gradient(90deg,var(--bg) 0%,rgba(247,250,251,0) 30%)"></div>
   <div style="position:absolute;left:96px;top:0;bottom:0;width:860px;display:flex;flex-direction:column;justify-content:center">
-    <div style="align-self:flex-start;background:var(--night);color:#fff;border-radius:12px;padding:6px 22px;margin-bottom:28px" class="num"><span style="font-size:40px;letter-spacing:.06em">HAL206</span></div>
-    <div class="num" style="font-size:40px;color:var(--teal);letter-spacing:.12em">KOTOHA</div>
+    <div class="num" style="display:flex;align-items:center;gap:28px;font-size:44px;line-height:1.3;margin-bottom:16px">
+      <span style="background:var(--night);color:#fff;border-radius:12px;padding:6px 22px;letter-spacing:.06em">HAL206</span>
+      <span style="color:var(--teal);letter-spacing:.12em">KOTOHA</span>
+    </div>
     <div style="font-size:104px;font-weight:800;line-height:1.2;letter-spacing:-.02em;margin-top:12px">みらいペットと<br><span style="color:var(--warm-d)">言葉のご飯</span></div>
   </div>
 </section>
@@ -74,7 +76,7 @@ svg text{font-family:'M PLUS 1',sans-serif}
 
 <!-- 3 孤独 -->
 <section class="dark">
-  <img class="kanji" src="img/k_far.svg" alt="" style="opacity:.18">
+  <img class="kanji" src="img/k_toi.svg" alt="" style="opacity:.4">
   <div class="center">
     <div class="label" style="color:#9FC3CB">私たちが解決したい課題</div>
     <div style="font-size:260px;font-weight:800;line-height:1.15;margin-top:10px;color:#7FD3DD">孤独</div>
@@ -106,10 +108,10 @@ svg text{font-family:'M PLUS 1',sans-serif}
 
 <!-- ════════════ 孤独について ════════════ -->
 
-<!-- 7 はじめは、こう考えた -->
+<!-- 6 はじめは、こう考えた（最初の仮説） -->
 <section>
   <div class="hd"><span class="badge">1</span><h2>はじめは、こう考えた</h2></div>
-  <div style="position:absolute;left:72px;top:210px;width:1456px;height:470px">
+  <div style="position:absolute;left:72px;top:170px;width:1456px;height:520px">
     <div class="era c1" style="left:0"><div class="yr"><span class="num">1920</span><span>100年前</span></div><svg width="380" height="146" viewBox="0 0 250 96">
           <path d="M42 42L125 8L208 42Z" fill="#F3C98E"/>
           <rect x="52" y="42" width="146" height="52" fill="#fff" stroke="#E8B26A" stroke-width="2"/>
@@ -135,60 +137,66 @@ svg text{font-family:'M PLUS 1',sans-serif}
           </g>
           <path d="M52 70H92M158 70H198" stroke="#007888" stroke-width="2.5" stroke-dasharray="4 5" opacity=".7"/>
         </svg><div class="cap">スマホとネットで、<br>会わずに話せる</div></div>
-    <div class="era c3" style="left:1016px"><div class="yr"><span class="num">2127</span><span>100年後（想像）</span></div><svg width="380" height="146" viewBox="0 0 250 96">
-          <g stroke="#7FD3DD" stroke-width="2" stroke-dasharray="2 5" opacity=".7"><path d="M49 54H69M115 54H135M181 54H201"/></g>
-          <g fill="rgba(127,211,221,.1)" stroke="#7FD3DD" stroke-width="2" opacity=".8">
-            <circle cx="26" cy="54" r="23"/><circle cx="92" cy="54" r="23"/><circle cx="158" cy="54" r="23"/><circle cx="224" cy="54" r="23"/>
-          </g>
-          <g fill="#7FD3DD">
-            <circle cx="26" cy="47" r="6"/><path d="M16 68a10 10 0 0 1 20 0Z"/>
-            <circle cx="92" cy="47" r="6"/><path d="M82 68a10 10 0 0 1 20 0Z"/>
-            <circle cx="158" cy="47" r="6"/><path d="M148 68a10 10 0 0 1 20 0Z"/>
-            <circle cx="224" cy="47" r="6"/><path d="M214 68a10 10 0 0 1 20 0Z"/>
-          </g>
-          <g fill="#FFB454"><circle cx="26" cy="40" r="2.5"/><circle cx="92" cy="40" r="2.5"/><circle cx="158" cy="40" r="2.5"/><circle cx="224" cy="40" r="2.5"/></g>
-        </svg><div class="cap">AI や脳チップが、<br>間に入る</div></div>
+    <div class="era c3" style="left:1016px"><div class="yr"><span class="num">2127</span><span>100年後（想像）</span></div><svg width="380" height="146" viewBox="0 0 260 100" style="flex:none;">
+          <g fill="rgba(127,211,221,.1)" stroke="#7FD3DD" stroke-width="2"><circle cx="48" cy="52" r="42"/><circle cx="212" cy="52" r="42"/></g>
+          <g fill="#7FD3DD"><circle cx="48" cy="42" r="13"/><path d="M26 82a22 21 0 0 1 44 0Z"/><circle cx="212" cy="42" r="13"/><path d="M190 82a22 21 0 0 1 44 0Z"/></g>
+          <path d="M60 32Q130 -8 200 32" fill="none" stroke="#FFB454" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 9"/>
+          <g fill="#FFB454"><circle cx="54" cy="33" r="5"/><circle cx="206" cy="33" r="5"/></g>
+        </svg><div class="cap">AI や脳チップで、<br>会わなくてもすむ</div></div>
     <div class="arrow" style="left:452px"><i class="ti ti-arrow-right"></i></div>
     <div class="arrow" style="left:960px"><i class="ti ti-arrow-right"></i></div>
   </div>
+  <div style="position:absolute;left:110px;top:572px;width:1380px;height:100px;display:flex;align-items:center;justify-content:center;gap:28px;background:#fff;border:3px solid #9DB3BA;border-radius:999px;box-shadow:0 6px 18px rgba(15,42,51,.22);white-space:nowrap;font-size:46px;font-weight:800"><span style="font-size:32px;color:#fff;background:#5E7C85;border-radius:999px;padding:4px 26px">最初の仮説</span>直接会わなくなるから、人はもっと孤独になる。</div>
   <div class="part">孤独について</div>
 </section>
 
-<!-- 8 本当に、そうだろうか -->
+<!-- 7 仮説を確かめる ① -->
 <section>
-  <div class="center" style="gap:44px">
-    <div style="font-size:64px;font-weight:700;color:var(--mute)">孤独の原因は、<br>人と直接会わなくなったから？</div>
-    <i class="ti ti-arrow-down" style="font-size:64px;color:var(--mute)"></i>
-    <div style="font-size:96px;font-weight:800;color:var(--warm-d)">本当に、そうだろうか。</div>
+  <div class="hd"><span class="badge">2</span><h2>この仮説を、確かめてみた <span style="color:var(--teal)">①</span></h2></div>
+  <div style="position:absolute;left:72px;right:72px;top:210px;font-size:34px;font-weight:700;color:var(--mute);white-space:nowrap"><span style="position:absolute;left:0">もし、仮説が正しいなら</span><span style="position:absolute;left:600px">でも、実際は</span></div>
+  <div style="position:absolute;left:72px;right:72px;top:280px;height:440px;display:flex;white-space:nowrap">
+    <div style="width:530px;background:var(--night);color:#fff;border-radius:32px;padding:0 48px;display:flex;align-items:center;font-size:52px;font-weight:800;line-height:1.45"><div><span style="color:#7FD3DD">会っていれば</span>、<br>孤独じゃないはず</div></div>
+    <div style="width:70px;position:relative;z-index:2"><div style="position:absolute;left:-13px;top:172px;width:96px;height:96px;border-radius:50%;background:#C8501E;border:6px solid #fff;color:#fff;display:flex;align-items:center;justify-content:center"><i class="ti ti-x" style="font-size:60px"></i></div></div>
+    <div style="flex:1;background:var(--warm-l);border:3px solid #F2C68A;border-radius:32px;padding:0 48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px">
+      <svg width="316" height="190" viewBox="0 0 140 84" style="flex:none;"><path d="M70 3L134 28H6Z" fill="#F2C68A"/><rect x="16" y="28" width="108" height="53" fill="#fff" stroke="#E8891C" stroke-width="2.5"/><path d="M70 28V81" stroke="#E8891C" stroke-width="5"/><g fill="#B8620E"><circle cx="43" cy="46" r="9"/><path d="M29 72a14.4 13.5 0 0 1 28.8 0Z"/></g><g fill="#B8620E"><circle cx="97" cy="46" r="9"/><path d="M83 72a14.4 13.5 0 0 1 28.8 0Z"/></g></svg>
+      <div style="font-size:40px;font-weight:700;color:var(--ink2)">同じ家に住んでいても、会話がなければ</div>
+      <div style="font-size:72px;font-weight:800;line-height:1.2;color:var(--warm-d)">孤独。</div>
+    </div>
   </div>
   <div class="part">孤独について</div>
 </section>
 
-<!-- 9 思考実験（問い） -->
-<section class="dark">
-  <div class="hd"><span class="badge">2</span><h2>思考実験</h2></div>
-  <div class="center" style="gap:24px">
-    <i class="ti ti-bulb" style="font-size:96px;color:#FFD08A"></i>
-    <div style="font-size:56px;line-height:1.45;color:#C9DDE2">もし、相手の心が <span class="num" style="font-size:76px;color:#7FD3DD">100%</span> わかっても、</div>
-    <div style="font-size:104px;font-weight:800">それでも、話したい？</div>
+<!-- 8 仮説を確かめる ② -->
+<section>
+  <div class="hd"><span class="badge">2</span><h2>この仮説を、確かめてみた <span style="color:var(--teal)">②</span></h2></div>
+  <div style="position:absolute;left:72px;right:72px;top:210px;font-size:34px;font-weight:700;color:var(--mute);white-space:nowrap"><span style="position:absolute;left:0">もし、仮説が正しいなら</span><span style="position:absolute;left:600px">でも、実際は</span></div>
+  <div style="position:absolute;left:72px;right:72px;top:280px;height:440px;display:flex;white-space:nowrap">
+    <div style="width:530px;background:var(--night);color:#fff;border-radius:32px;padding:0 48px;display:flex;align-items:center;font-size:52px;font-weight:800;line-height:1.45"><div><span style="color:#7FD3DD">会わなければ</span>、<br>孤独なはず</div></div>
+    <div style="width:70px;position:relative;z-index:2"><div style="position:absolute;left:-13px;top:172px;width:96px;height:96px;border-radius:50%;background:#C8501E;border:6px solid #fff;color:#fff;display:flex;align-items:center;justify-content:center"><i class="ti ti-x" style="font-size:60px"></i></div></div>
+    <div style="flex:1;background:var(--teal-l);border:3px solid #A9D3DA;border-radius:32px;padding:0 48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px">
+      <svg width="316" height="190" viewBox="0 0 140 84" style="flex:none;"><path d="M30 14L58 34H2Z" fill="#9FD0D8"/><rect x="8" y="34" width="44" height="46" fill="#fff" stroke="#6FB4C0" stroke-width="2.5"/><g fill="#007888"><circle cx="30" cy="50" r="8"/><path d="M17 73a12.8 12.0 0 0 1 25.6 0Z"/></g><path d="M110 14L138 34H82Z" fill="#9FD0D8"/><rect x="88" y="34" width="44" height="46" fill="#fff" stroke="#6FB4C0" stroke-width="2.5"/><g fill="#007888"><circle cx="110" cy="50" r="8"/><path d="M97 73a12.8 12.0 0 0 1 25.6 0Z"/></g><path d="M42 44Q70 14 98 44" fill="none" stroke="#E8891C" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="1 7"/><path d="M70 24c-5 -8 -15 -2 -10 6c2 4 7 7 10 9c3 -2 8 -5 10 -9c5 -8 -5 -14 -10 -6Z" fill="#E8891C"/></svg>
+      <div style="font-size:40px;font-weight:700;color:var(--ink2)">はなれて暮らしても、はげまし合えば</div>
+      <div style="font-size:72px;font-weight:800;line-height:1.2;color:var(--teal)">つながっている。</div>
+    </div>
   </div>
   <div class="part">孤独について</div>
 </section>
 
-<!-- 10 思考実験（答え） -->
+<!-- 9 わかったこと（つながりの本質） -->
 <section>
-  <div class="hd"><span class="badge">2</span><h2>思考実験</h2></div>
+  <div class="hd"><span class="badge">2</span><h2>この仮説を、確かめてみた</h2></div>
   <div class="center" style="gap:18px">
-    <div style="font-size:44px;font-weight:700;color:var(--ink2)">私たちの答えは「はい」。</div>
-    <div style="font-size:56px;font-weight:800;line-height:1.4;margin-top:20px">つながりの本質は、相手を知ることではなく、</div>
+    <div style="font-size:46px;font-weight:700;color:var(--ink2);line-height:1.45">だから、直接会わないことは、<br>孤独の本質的な原因ではない。</div>
+    <i class="ti ti-arrow-down" style="font-size:56px;color:var(--mute)"></i>
+    <div style="font-size:56px;font-weight:800;line-height:1.4">つながりの本質は、会うことだけでなく、</div>
     <div style="font-size:108px;font-weight:800;color:var(--warm-d)"><span class="mark">影響を与え合うこと</span>。</div>
   </div>
   <div class="part">孤独について</div>
 </section>
 
-<!-- 11 理由1 -->
+<!-- 10 なぜ減った？ ① -->
 <section>
-  <div class="hd"><span class="badge">3</span><h2>それでも孤独がふえた理由 <span style="color:var(--teal)">①</span></h2></div>
+  <div class="hd"><span class="badge">3</span><h2>影響を与え合う機会は、なぜ減った？ <span style="color:var(--teal)">①</span></h2></div>
   <div style="position:absolute;left:72px;top:190px;width:1456px;display:flex;gap:56px;align-items:center">
     <div style="flex:1">
       <div style="display:flex;align-items:center;gap:20px;margin-bottom:26px"><span class="ic" style="width:84px;height:84px;font-size:50px"><i class="ti ti-user"></i></span><span style="font-size:64px;font-weight:800">ひとりで生きられる</span></div>
@@ -211,14 +219,14 @@ svg text{font-family:'M PLUS 1',sans-serif}
   <div class="part">孤独について</div>
 </section>
 
-<!-- 12 理由2 -->
+<!-- 11 なぜ減った？ ② -->
 <section>
-  <div class="hd"><span class="badge">3</span><h2>それでも孤独がふえた理由 <span style="color:var(--teal)">②</span></h2></div>
+  <div class="hd"><span class="badge">3</span><h2>影響を与え合う機会は、なぜ減った？ <span style="color:var(--teal)">②</span></h2></div>
   <div style="position:absolute;left:72px;top:180px;display:flex;align-items:center;gap:20px"><span class="ic" style="width:84px;height:84px;font-size:50px"><i class="ti ti-clock"></i></span><span style="font-size:64px;font-weight:800">同じ時間が減った</span></div>
   <div style="position:absolute;left:72px;right:72px;top:300px;height:380px;display:flex;gap:36px">
     <div style="flex:1;background:var(--warm-l);border-radius:28px;padding:22px;text-align:center">
       <div style="font-size:36px;font-weight:800;color:var(--warm-d)">昔の食卓</div>
-      <svg width="400" height="240" viewBox="0 0 160 96">
+      <svg width="367" height="220" viewBox="0 0 160 96">
         <rect x="6" y="14" width="34" height="26" rx="3" fill="#fff" stroke="#B8620E" stroke-width="2.5"/><path d="M16 46L23 40L30 46" stroke="#B8620E" stroke-width="2.5" fill="none"/>
         <g fill="#B8620E">
           <circle cx="66" cy="38" r="8"/><path d="M53 62a13 12 0 0 1 26 0Z"/>
@@ -232,7 +240,7 @@ svg text{font-family:'M PLUS 1',sans-serif}
     </div>
     <div style="flex:1;background:var(--teal-l);border-radius:28px;padding:22px;text-align:center">
       <div style="font-size:36px;font-weight:800;color:var(--teal)">今の食卓</div>
-      <svg width="400" height="240" viewBox="0 0 160 96">
+      <svg width="367" height="220" viewBox="0 0 160 96">
         <g fill="none" stroke="#007888" stroke-width="1.5" stroke-dasharray="3 4" opacity=".6"><circle cx="34" cy="42" r="22"/><circle cx="80" cy="42" r="22"/><circle cx="126" cy="42" r="22"/></g>
         <g fill="#007888">
           <circle cx="34" cy="36" r="8"/><path d="M21 60a13 12 0 0 1 26 0Z"/>
@@ -242,132 +250,141 @@ svg text{font-family:'M PLUS 1',sans-serif}
         <g fill="#E8891C"><rect x="41" y="40" width="8" height="13" rx="2"/><rect x="87" y="40" width="8" height="13" rx="2"/><rect x="133" y="40" width="8" height="13" rx="2"/></g>
         <rect x="10" y="70" width="140" height="10" rx="3" fill="#7CC0C9"/>
       </svg>
-      <div style="font-size:36px;font-weight:700;color:var(--ink2)">同じ部屋、別々のスマホ</div>
+      <div style="font-size:36px;font-weight:700;color:var(--ink2)">会っているのに、別々のスマホ</div>
     </div>
   </div>
   <div class="point" style="position:absolute;left:72px;right:72px;top:712px;text-align:center">つながりは、会話だけでなく、同じ時間を過ごすことでも育つ。</div>
   <div class="part">孤独について</div>
 </section>
 
-<!-- 13 結論 -->
+<!-- 12 孤独の結論 -->
 <section class="dark">
   <div class="center" style="gap:36px">
-    <div style="font-size:52px;font-weight:700;color:#C9DDE2">便利になるほど、<br>影響を与え合う機会は減っていく。</div>
-    <div style="font-size:80px;font-weight:800;line-height:1.35">便利さはそのままに、<br><span style="color:#7FD3DD">影響を与え合える</span><br>新しいつながりを。</div>
+    <svg width="190" height="190" viewBox="0 0 84 84" style="flex:none;"><circle cx="42" cy="42" r="38" fill="none" stroke="#7FD3DD" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/><g fill="#7FD3DD"><circle cx="42" cy="32" r="11"/><path d="M23 64a19 18 0 0 1 38 0Z"/></g></svg>
+    <div style="font-size:50px;font-weight:700;color:#C9DDE2">技術が進むほど、世の中は生きやすくなる。</div>
+    <div style="font-size:80px;font-weight:800;line-height:1.4">でも、生きやすくなるほど、<br><span style="color:#7FD3DD">人は孤独になっていく。</span></div>
   </div>
   <div class="part">孤独について</div>
 </section>
 
 <!-- ════════════ コトハについて ════════════ -->
 
-<!-- 14 題 ＋ 流れ -->
+<!-- 13 題 ＋ 原点 → コトハ -->
 <section>
-  <img class="kanji" src="img/k_grow.svg" alt="">
-  <div style="position:absolute;left:72px;top:70px;font-size:84px;font-weight:800;letter-spacing:-.02em">コトハは人をつなぐ仲介者</div>
-  <div style="position:absolute;left:72px;right:72px;top:232px;height:568px;display:flex;align-items:stretch">
-    <div style="width:550px;background:#ECEFF0;border-radius:32px;padding:30px 36px;display:flex;flex-direction:column;align-items:center">
-      <svg width="380" height="228" viewBox="0 52 170 102" style="margin-top:6px">
-        <g fill="#9AA9AE"><circle cx="50" cy="92" r="16"/><path d="M24 136a26 22 0 0 1 52 0Z"/></g>
-        <path d="M80 112H108" stroke="#9AA9AE" stroke-width="4" stroke-dasharray="4 6"/>
-        <g fill="#9AA9AE"><ellipse cx="132" cy="114" rx="22" ry="16"/><circle cx="150" cy="96" r="11"/></g>
-      </svg>
-      <div style="font-size:30px;font-weight:700;color:#6E8087;border:2px solid #B7C3C7;border-radius:999px;padding:2px 22px;margin-top:10px">人とペットの一対一</div>
-      <div style="margin-top:auto;align-self:stretch">
-        <div style="font-size:30px;font-weight:700;color:var(--mute)">はじめは、つくろうとしていた</div>
-        <div style="font-size:36px;font-weight:800;line-height:1.35;color:#4A5D63;white-space:nowrap">さびしさを「いやす」ペット</div>
-      </div>
+  <img class="kanji" src="img/k_kotae.svg" alt="" style="opacity:.26">
+  <div style="position:absolute;left:72px;top:54px;font-size:80px;font-weight:800;letter-spacing:-.02em;white-space:nowrap"><span style="color:#D9740F;font-size:1.3em;line-height:1">コトハ</span>は人をつなぐ仲介者</div>
+  <div style="position:absolute;left:72px;right:72px;top:232px;height:568px;display:flex;align-items:stretch;white-space:nowrap">
+    <div style="width:570px;background:var(--teal-l);border-radius:32px;padding:0 30px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">
+      <div style="position:relative;height:150px"><svg width="470" height="111" viewBox="0 0 314 74" style="flex:none;"><g fill="#007888"><circle cx="58" cy="34" r="10"/><path d="M42 63a16.0 15.0 0 0 1 32.0 0Z"/></g><g fill="#007888"><circle cx="100" cy="24" r="10"/><path d="M84 53a16.0 15.0 0 0 1 32.0 0Z"/></g><g fill="#007888"><circle cx="214" cy="24" r="10"/><path d="M198 53a16.0 15.0 0 0 1 32.0 0Z"/></g><g fill="#007888"><circle cx="256" cy="34" r="10"/><path d="M240 63a16.0 15.0 0 0 1 32.0 0Z"/></g></svg><i class="ti ti-dog" style="position:absolute;left:50%;top:16px;transform:translateX(-50%);font-size:100px;line-height:1;color:#D9861A"></i></div>
+      <div style="font-size:34px;font-weight:800;color:var(--teal);margin-top:30px">原点は、</div>
+      <div style="font-size:46px;font-weight:800;line-height:1.35">老人ホームの<br>ゴールデンレトリバー</div>
+      <div style="font-size:30px;font-weight:700;color:var(--ink2);margin-top:22px;letter-spacing:-.02em">まわりに人が集まり、話が生まれた。</div>
     </div>
-    <div style="width:276px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px">
-      <div style="font-size:30px;font-weight:700;line-height:1.35;color:var(--ink2);text-align:center">本当の原因を<br>考えて、変えた</div>
-      <svg width="220" height="36" viewBox="0 0 240 36"><path d="M8 18H220" stroke="#E8891C" stroke-width="6"/><path d="M206 4L230 18L206 32" fill="none" stroke="#E8891C" stroke-width="6"/></svg>
-    </div>
-    <div style="flex:1;background:var(--warm-l);border:4px solid var(--warm);border-radius:32px;padding:26px 36px;display:flex;flex-direction:column;align-items:center">
-      <svg width="236" height="236" viewBox="294 34 168 168">
+    <div style="width:116px;display:flex;align-items:center;justify-content:center"><svg width="80" height="70" viewBox="0 0 46 40" fill="none" stroke="#E8891C" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20H40M26 6L41 20L26 34"/></svg></div>
+    <div style="flex:1;background:var(--warm-l);border:4px solid var(--warm);border-radius:32px;padding:0 36px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">
+      <svg width="250" height="250" viewBox="294 34 168 168" style="flex:none;">
         <g stroke="#E8891C" stroke-width="3.5"><path d="M330 52L426 52M426 52L446 132M446 132L378 186M378 186L310 132M310 132L330 52"/></g>
         <g stroke="#007888" stroke-width="2" stroke-dasharray="3 5" opacity=".7"><path d="M378 116L330 52M378 116L426 52M378 116L446 132M378 116L378 186M378 116L310 132"/></g>
         <g fill="#007888"><circle cx="330" cy="52" r="15"/><circle cx="426" cy="52" r="15"/><circle cx="446" cy="132" r="15"/><circle cx="378" cy="186" r="15"/><circle cx="310" cy="132" r="15"/></g>
         <circle cx="378" cy="116" r="22" fill="#fff" stroke="#E8891C" stroke-width="3"/>
         <image href="img/kotoha_line.webp" x="358" y="96" width="40" height="40"/>
       </svg>
-      <div style="font-size:30px;font-weight:800;color:var(--teal);border:2px solid var(--teal);border-radius:999px;padding:2px 22px;margin-top:4px">人と人のあいだに</div>
-      <div style="margin-top:auto;align-self:stretch">
-        <div style="font-size:30px;font-weight:700;color:var(--warm-d)">だから、コトハは</div>
-        <div style="font-size:38px;font-weight:800;line-height:1.35;white-space:nowrap;letter-spacing:-.01em"><span style="color:var(--warm-d)">時代を超えて</span>、人と人をつなぐ<br>きっかけをつくるペット</div>
-      </div>
+      <div style="font-size:30px;font-weight:800;color:var(--teal);border:2px solid var(--teal);border-radius:999px;padding:2px 22px;margin-top:12px">人と人のあいだに</div>
+      <div style="font-size:34px;font-weight:800;color:var(--warm-d);margin-top:20px">だから、コトハは</div>
+      <div style="font-size:48px;font-weight:800;line-height:1.35;letter-spacing:-.01em"><span style="color:var(--warm-d)">時代を超えて</span>、人と人をつなぐ<br>きっかけをつくるペット</div>
     </div>
   </div>
   <div class="part">コトハについて</div>
 </section>
 
-<!-- 15 原点 -->
+<!-- 14 設計 1 -->
 <section>
-  <div class="hd"><h2>コトハの原点は、私たちの思い出</h2></div>
-  <div style="position:absolute;left:72px;top:190px;width:640px;height:520px;border-radius:28px;overflow:hidden">
-    <img src="img/lab_orb_crop.jpg" style="width:100%;height:100%;object-fit:cover;object-position:40% 50%" alt="">
-    <div style="position:absolute;left:18px;top:18px;background:rgba(11,32,40,.84);color:#fff;border-radius:12px;padding:6px 18px;font-size:28px;font-weight:700"><span class="num" style="color:#7FD3DD">2127</span>　研究所でうまれた</div>
-  </div>
-  <div style="position:absolute;left:760px;right:72px;top:190px;display:flex;flex-direction:column;gap:28px">
-    <div class="card" style="display:flex;align-items:center;gap:24px;padding:26px 30px"><span class="ic" style="width:96px;height:96px;font-size:56px;background:var(--warm-l);color:var(--warm-d)"><i class="ti ti-dog"></i></span><span style="font-size:42px;line-height:1.35;font-weight:700">老人ホームの<br>ゴールデンレトリバー</span></div>
-    <div class="card" style="display:flex;align-items:center;gap:24px;padding:26px 30px"><span class="ic" style="width:96px;height:96px;font-size:56px"><i class="ti ti-fish"></i></span><span style="font-size:42px;line-height:1.35;font-weight:700">小学校のクラスで、<br>みんなで育てたメダカ</span></div>
-    <div style="font-size:42px;line-height:1.45;font-weight:800;color:var(--warm-d);margin-top:10px">1匹が、話のタネと、<br>みんなの目的をくれていた。</div>
-  </div>
-  <div class="part">コトハについて</div>
-</section>
-
-<!-- 16〜18 3つの設計 -->
-<section>
-  <div class="hd"><h2>コトハの 3つの設計</h2><span style="font-size:32px;color:var(--mute);font-weight:700">孤独の理由に、こう答える</span><div class="dots"><span class="on"></span><span></span><span></span></div></div>
-  <div class="card" style="position:absolute;left:72px;right:72px;top:170px;height:640px;padding:44px 56px;display:flex;flex-direction:column">
-    <div style="display:flex;align-items:center;gap:28px"><span class="badge" style="width:84px;height:84px;font-size:48px">1</span><span style="font-size:76px;font-weight:800">みんなで育てる</span></div>
-    <div style="flex:1;display:flex;align-items:center;gap:56px">
-      <svg width="500" height="295" viewBox="0 0 220 130"><g stroke="#E8891C" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"><path d="M110 65L38 34"/><path d="M110 65L38 90"/><path d="M110 65L182 34"/><path d="M110 65L182 90"/></g><g fill="#007888"><circle cx="38" cy="26" r="9"/><path d="M24 52a14.4 13.5 0 0 1 28.8 0Z"/></g><g fill="#007888"><circle cx="38" cy="82" r="9"/><path d="M24 108a14.4 13.5 0 0 1 28.8 0Z"/></g><g fill="#007888"><circle cx="182" cy="26" r="9"/><path d="M168 52a14.4 13.5 0 0 1 28.8 0Z"/></g><g fill="#007888"><circle cx="182" cy="82" r="9"/><path d="M168 108a14.4 13.5 0 0 1 28.8 0Z"/></g><circle cx="110" cy="65" r="36" fill="#fff" stroke="#E8891C" stroke-width="3"/><image href="img/kotoha_icon.png" x="80" y="35" width="60" height="60"/></svg>
-      <div>
-        <div style="font-size:42px;line-height:1.5;color:var(--ink2);white-space:nowrap">家族・友だち・町の人で、<br>同じ一匹を育てる。</div>
-        <div style="font-size:54px;line-height:1.4;font-weight:800;color:var(--warm-d);border-left:10px solid var(--warm);padding-left:28px;margin-top:28px;white-space:nowrap">同じ目的と、<br>同じ時間ができる。</div>
-      </div>
+  <div class="hd"><h2>コトハの 4つの設計</h2><div class="dots"><span class=on></span><span></span><span></span><span></span></div></div>
+  <div class="card" style="position:absolute;left:72px;right:72px;top:170px;height:640px;display:flex;overflow:hidden;white-space:nowrap">
+    <div style="width:770px;flex:none;padding:40px 48px;display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;gap:24px"><span class="badge" style="width:80px;height:80px;font-size:46px">1</span><span style="font-size:64px;font-weight:800;letter-spacing:-.02em">みんなで育てる</span></div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:center"><svg width="508" height="300" viewBox="0 0 220 130" style="flex:none;"><g stroke="#E8891C" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"><path d="M110 65L38 34"/><path d="M110 65L38 90"/><path d="M110 65L182 34"/><path d="M110 65L182 90"/></g><g fill="#007888"><circle cx="38" cy="26" r="9"/><path d="M24 52a14.4 13.5 0 0 1 28.8 0Z"/></g><g fill="#007888"><circle cx="38" cy="82" r="9"/><path d="M24 108a14.4 13.5 0 0 1 28.8 0Z"/></g><g fill="#007888"><circle cx="182" cy="26" r="9"/><path d="M168 52a14.4 13.5 0 0 1 28.8 0Z"/></g><g fill="#007888"><circle cx="182" cy="82" r="9"/><path d="M168 108a14.4 13.5 0 0 1 28.8 0Z"/></g><circle cx="110" cy="65" r="36" fill="#fff" stroke="#E8891C" stroke-width="3"/><image href="img/kotoha_icon.png" x="80" y="35" width="60" height="60"/></svg></div>
+      <div style="font-size:38px;line-height:1.5;color:var(--ink2)">家族・友だち・町の人で、<br>同じ一匹を育てる。</div>
     </div>
-    <div style="align-self:flex-start;display:flex;align-items:center;gap:12px;font-size:34px;font-weight:700;color:var(--teal);background:var(--teal-l);border-radius:999px;padding:8px 30px"><i class="ti ti-corner-down-right"></i>孤独の理由「同じ時間が減った」に答える</div>
-  </div>
-  <div class="part">コトハについて</div>
-</section>
-
-<section>
-  <div class="hd"><h2>コトハの 3つの設計</h2><span style="font-size:32px;color:var(--mute);font-weight:700">孤独の理由に、こう答える</span><div class="dots"><span></span><span class="on"></span><span></span></div></div>
-  <div class="card" style="position:absolute;left:72px;right:72px;top:170px;height:640px;padding:44px 56px;display:flex;flex-direction:column">
-    <div style="display:flex;align-items:center;gap:28px"><span class="badge" style="width:84px;height:84px;font-size:48px">2</span><span style="font-size:76px;font-weight:800">ことばで性格が育つ</span></div>
-    <div style="flex:1;display:flex;align-items:center;gap:56px">
-      <svg width="500" height="295" viewBox="0 0 220 130"><g fill="#007888"><circle cx="24" cy="56" r="11"/><path d="M6 88a17.6 16.5 0 0 1 35.2 0Z"/></g><g fill="#E8891C"><circle cx="196" cy="56" r="11"/><path d="M178 88a17.6 16.5 0 0 1 35.2 0Z"/></g><circle cx="110" cy="66" r="34" fill="#fff" stroke="#E8891C" stroke-width="3"/><image href="img/kotoha_icon.png" x="81" y="37" width="57" height="57"/><g fill="none" stroke-width="4" stroke-linecap="round"><g stroke="#007888"><path d="M36 38Q66 12 92 28"/><path d="M83 17L93 29L78 32"/><path d="M130 28Q156 12 180 36"/><path d="M178 22L182 38L166 36"/></g><g stroke="#E8891C"><path d="M184 100Q156 124 130 106"/><path d="M144 102L129 105L136 119"/><path d="M90 106Q62 124 38 102"/><path d="M52 101L37 101L41 116"/></g></g></svg>
-      <div>
-        <div style="font-size:42px;line-height:1.5;color:var(--ink2);white-space:nowrap">あなたのことばが、次の人の会う<br>コトハを変える。その逆も。</div>
-        <div style="font-size:54px;line-height:1.4;font-weight:800;color:var(--warm-d);border-left:10px solid var(--warm);padding-left:28px;margin-top:28px;white-space:nowrap">知らない人とも、<br>影響を与え合える。</div>
+    <div style="flex:1;background:var(--warm-l);display:flex;flex-direction:column">
+      <div style="position:relative;height:170px;background:var(--teal);color:#fff;padding:0 44px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px">
+        <span style="font-size:30px;font-weight:800;color:var(--teal);background:#fff;border-radius:999px;padding:1px 22px">孤独の原因</span>
+        <span style="font-size:46px;font-weight:800;line-height:1.3">同じ時間が減った</span>
+        <div style="position:absolute;left:60px;bottom:-33px;border:34px solid transparent;border-bottom:0;border-top-color:var(--teal)"></div>
       </div>
+      <div style="flex:1;display:flex;align-items:center;padding:20px 40px 0;font-size:54px;line-height:1.5;font-weight:800;color:var(--warm-d)"><div>同じ目的と、<br>同じ時間をつくる。</div></div>
     </div>
-    <div style="align-self:flex-start;display:flex;align-items:center;gap:12px;font-size:34px;font-weight:700;color:var(--teal);background:var(--teal-l);border-radius:999px;padding:8px 30px"><i class="ti ti-corner-down-right"></i>孤独の理由「ひとりで生きられる」に答える</div>
   </div>
   <div class="part">コトハについて</div>
 </section>
 
+<!-- 15 設計 2 -->
 <section>
-  <div class="hd"><h2>コトハの 3つの設計</h2><span style="font-size:32px;color:var(--mute);font-weight:700">孤独の理由に、こう答える</span><div class="dots"><span></span><span></span><span class="on"></span></div></div>
-  <div class="card" style="position:absolute;left:72px;right:72px;top:170px;height:640px;padding:44px 56px;display:flex;flex-direction:column">
-    <div style="display:flex;align-items:center;gap:28px"><span class="badge" style="width:84px;height:84px;font-size:48px">3</span><span style="font-size:76px;font-weight:800">100年忘れない</span></div>
-    <div style="flex:1;display:flex;align-items:center;gap:56px">
-      <svg width="500" height="295" viewBox="0 0 220 130"><g transform="translate(34 74) rotate(14)"><path d="M0 0C-11 -14 -10 -34 0 -48C10 -34 11 -14 0 0Z" fill="#57BFD3"/><path d="M0 6V-40" stroke="#fff" stroke-width="1.8"/></g><g transform="translate(64 71) rotate(18)"><path d="M0 0C-11 -14 -10 -34 0 -48C10 -34 11 -14 0 0Z" fill="#F2A33A"/><path d="M0 6V-40" stroke="#fff" stroke-width="1.8"/></g><g transform="translate(94 68) rotate(22)"><path d="M0 0C-11 -14 -10 -34 0 -48C10 -34 11 -14 0 0Z" fill="#EE8FB2"/><path d="M0 6V-40" stroke="#fff" stroke-width="1.8"/></g><g transform="translate(124 65) rotate(26)"><path d="M0 0C-11 -14 -10 -34 0 -48C10 -34 11 -14 0 0Z" fill="#57BFD3"/><path d="M0 6V-40" stroke="#fff" stroke-width="1.8"/></g><g transform="translate(154 62) rotate(30)"><path d="M0 0C-11 -14 -10 -34 0 -48C10 -34 11 -14 0 0Z" fill="#E9CF8B"/><path d="M0 6V-40" stroke="#fff" stroke-width="1.8"/></g><g transform="translate(184 59) rotate(34)"><path d="M0 0C-11 -14 -10 -34 0 -48C10 -34 11 -14 0 0Z" fill="#F2A33A"/><path d="M0 6V-40" stroke="#fff" stroke-width="1.8"/></g><path d="M20 90H196" stroke="#0B2028" stroke-width="3"/><path d="M188 82L200 90L188 98" fill="none" stroke="#0B2028" stroke-width="3"/><g font-family="Oxanium" font-size="22" font-weight="700"><text x="12" y="118" fill="#B8620E" style="font-family:Oxanium">2027</text><text x="156" y="118" fill="#007888" style="font-family:Oxanium">2127</text></g></svg>
-      <div>
-        <div style="font-size:42px;line-height:1.5;color:var(--ink2);white-space:nowrap">もらったことばは羽になり、<br>つばさに残りつづける。</div>
-        <div style="font-size:54px;line-height:1.4;font-weight:800;color:var(--warm-d);border-left:10px solid var(--warm);padding-left:28px;margin-top:28px;white-space:nowrap">今日のことばが、<br>2127年のだれかに届く。</div>
-      </div>
+  <div class="hd"><h2>コトハの 4つの設計</h2><div class="dots"><span></span><span class=on></span><span></span><span></span></div></div>
+  <div class="card" style="position:absolute;left:72px;right:72px;top:170px;height:640px;display:flex;overflow:hidden;white-space:nowrap">
+    <div style="width:770px;flex:none;padding:40px 48px;display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;gap:24px"><span class="badge" style="width:80px;height:80px;font-size:46px">2</span><span style="font-size:64px;font-weight:800;letter-spacing:-.02em">手がかかる</span></div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:center"><svg width="508" height="300" viewBox="0 0 220 130" style="flex:none;"><circle cx="44" cy="84" r="34" fill="#fff" stroke="#E8891C" stroke-width="3"/><image href="img/kotoha_icon.png" x="15" y="55" width="57" height="57"/><path d="M64 14H112a10 10 0 0 1 10 10V44a10 10 0 0 1 -10 10H86L72 64L74 54H64a10 10 0 0 1 -10 -10V24a10 10 0 0 1 10 -10Z" fill="#FCEBD3" stroke="#E8891C" stroke-width="2.5" stroke-linejoin="round"/><path d="M70 33H106C106 44 98 48 88 48C78 48 70 44 70 33Z" fill="#B8620E"/><path d="M80 28q-3 -4 0 -8M88 28q-3 -4 0 -8M96 28q-3 -4 0 -8" stroke="#B8620E" stroke-width="2" fill="none" stroke-linecap="round"/><g fill="#007888"><circle cx="126" cy="82" r="10"/><path d="M110 111a16.0 15.0 0 0 1 32.0 0Z"/></g><g fill="#E8891C"><circle cx="198" cy="82" r="10"/><path d="M182 111a16.0 15.0 0 0 1 32.0 0Z"/></g><g fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M136 66Q162 46 188 64" stroke="#007888"/><path d="M186 53L189 65L177 66" stroke="#007888"/><path d="M190 117Q162 131 136 118" stroke="#E8891C"/><path d="M137 129L135 117L147 115" stroke="#E8891C"/></g></svg></div>
+      <div style="font-size:38px;line-height:1.5;color:var(--ink2)">おなかがすくし、さみしいと鳴く。<br>ひとりでは、育てきれない。</div>
     </div>
-    <div style="align-self:flex-start;display:flex;align-items:center;gap:12px;font-size:34px;font-weight:700;color:var(--teal);background:var(--teal-l);border-radius:999px;padding:8px 30px"><i class="ti ti-corner-down-right"></i>時代を超えて、人と人をつなぐ</div>
+    <div style="flex:1;background:var(--warm-l);display:flex;flex-direction:column">
+      <div style="position:relative;height:170px;background:var(--teal);color:#fff;padding:0 44px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px">
+        <span style="font-size:30px;font-weight:800;color:var(--teal);background:#fff;border-radius:999px;padding:1px 22px">孤独の原因</span>
+        <span style="font-size:46px;font-weight:800;line-height:1.3">ひとりで生きられる</span>
+        <div style="position:absolute;left:60px;bottom:-33px;border:34px solid transparent;border-bottom:0;border-top-color:var(--teal)"></div>
+      </div>
+      <div style="flex:1;display:flex;align-items:center;padding:20px 40px 0;font-size:54px;line-height:1.5;font-weight:800;color:var(--warm-d)"><div><span style="letter-spacing:-.045em">コトハが人を求めるから、</span><br>人が人を求める。</div></div>
+    </div>
   </div>
   <div class="part">コトハについて</div>
 </section>
 
-<!-- 19 いつも、コトハを通じてつながっている -->
+<!-- 16 設計 3 -->
+<section>
+  <div class="hd"><h2>コトハの 4つの設計</h2><div class="dots"><span></span><span></span><span class=on></span><span></span></div></div>
+  <div class="card" style="position:absolute;left:72px;right:72px;top:170px;height:640px;display:flex;overflow:hidden;white-space:nowrap">
+    <div style="width:770px;flex:none;padding:40px 48px;display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;gap:24px"><span class="badge" style="width:80px;height:80px;font-size:46px">3</span><span style="font-size:64px;font-weight:800;letter-spacing:-.02em">ことばで性格が育つ</span></div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:center"><svg width="508" height="300" viewBox="0 0 220 130" style="flex:none;"><g fill="#007888"><circle cx="24" cy="56" r="11"/><path d="M6 88a17.6 16.5 0 0 1 35.2 0Z"/></g><g fill="#E8891C"><circle cx="196" cy="56" r="11"/><path d="M178 88a17.6 16.5 0 0 1 35.2 0Z"/></g><circle cx="110" cy="66" r="34" fill="#fff" stroke="#E8891C" stroke-width="3"/><image href="img/kotoha_icon.png" x="81" y="37" width="57" height="57"/><g fill="none" stroke-width="4" stroke-linecap="round"><g stroke="#007888"><path d="M36 38Q66 12 92 28"/><path d="M83 17L93 29L78 32"/><path d="M130 28Q156 12 180 36"/><path d="M178 22L182 38L166 36"/></g><g stroke="#E8891C"><path d="M184 100Q156 124 130 106"/><path d="M144 102L129 105L136 119"/><path d="M90 106Q62 124 38 102"/><path d="M52 101L37 101L41 116"/></g></g></svg></div>
+      <div style="font-size:38px;line-height:1.5;color:var(--ink2)"><span style="white-space:nowrap;letter-spacing:-.02em">あなたのことばで変わったコトハに、</span><br>ほかの人も会う。その逆も。</div>
+    </div>
+    <div style="flex:1;background:var(--warm-l);display:flex;flex-direction:column">
+      <div style="position:relative;height:170px;background:var(--teal);color:#fff;padding:0 44px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px">
+        <span style="font-size:30px;font-weight:800;color:var(--teal);background:#fff;border-radius:999px;padding:1px 22px">つながりの本質</span>
+        <span style="font-size:46px;font-weight:800;line-height:1.3">影響を与え合うこと</span>
+        <div style="position:absolute;left:60px;bottom:-33px;border:34px solid transparent;border-bottom:0;border-top-color:var(--teal)"></div>
+      </div>
+      <div style="flex:1;display:flex;align-items:center;padding:20px 40px 0;font-size:54px;line-height:1.5;font-weight:800;color:var(--warm-d)"><div>はなれていても、<br>影響を与え合える。</div></div>
+    </div>
+  </div>
+  <div class="part">コトハについて</div>
+</section>
+
+<!-- 17 設計 4 -->
+<section>
+  <div class="hd"><h2>コトハの 4つの設計</h2><div class="dots"><span></span><span></span><span></span><span class=on></span></div></div>
+  <div class="card" style="position:absolute;left:72px;right:72px;top:170px;height:640px;display:flex;overflow:hidden;white-space:nowrap">
+    <div style="width:770px;flex:none;padding:40px 48px;display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;gap:24px"><span class="badge" style="width:80px;height:80px;font-size:46px">4</span><span style="font-size:64px;font-weight:800;letter-spacing:-.02em">100年忘れない</span></div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:center"><svg width="508" height="300" viewBox="0 0 220 130" style="flex:none;"><g transform="translate(34 74) rotate(14)"><path d="M0 0C-11 -14 -10 -34 0 -48C10 -34 11 -14 0 0Z" fill="#57BFD3"/><path d="M0 6V-40" stroke="#fff" stroke-width="1.8"/></g><g transform="translate(64 71) rotate(18)"><path d="M0 0C-11 -14 -10 -34 0 -48C10 -34 11 -14 0 0Z" fill="#F2A33A"/><path d="M0 6V-40" stroke="#fff" stroke-width="1.8"/></g><g transform="translate(94 68) rotate(22)"><path d="M0 0C-11 -14 -10 -34 0 -48C10 -34 11 -14 0 0Z" fill="#EE8FB2"/><path d="M0 6V-40" stroke="#fff" stroke-width="1.8"/></g><g transform="translate(124 65) rotate(26)"><path d="M0 0C-11 -14 -10 -34 0 -48C10 -34 11 -14 0 0Z" fill="#57BFD3"/><path d="M0 6V-40" stroke="#fff" stroke-width="1.8"/></g><g transform="translate(154 62) rotate(30)"><path d="M0 0C-11 -14 -10 -34 0 -48C10 -34 11 -14 0 0Z" fill="#E9CF8B"/><path d="M0 6V-40" stroke="#fff" stroke-width="1.8"/></g><g transform="translate(184 59) rotate(34)"><path d="M0 0C-11 -14 -10 -34 0 -48C10 -34 11 -14 0 0Z" fill="#F2A33A"/><path d="M0 6V-40" stroke="#fff" stroke-width="1.8"/></g><path d="M20 90H196" stroke="#0B2028" stroke-width="3"/><path d="M188 82L200 90L188 98" fill="none" stroke="#0B2028" stroke-width="3"/><g font-family="Oxanium" font-size="22" font-weight="700"><text x="12" y="118" fill="#B8620E" style="font-family:Oxanium">2027</text><text x="156" y="118" fill="#007888" style="font-family:Oxanium">2127</text></g></svg></div>
+      <div style="font-size:38px;line-height:1.5;color:var(--ink2)">もらったことばは羽になり、<br>つばさに残りつづける。</div>
+    </div>
+    <div style="flex:1;background:var(--warm-l);display:flex;flex-direction:column">
+      <div style="position:relative;height:170px;background:var(--teal);color:#fff;padding:0 44px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px">
+        <span style="font-size:30px;font-weight:800;color:var(--teal);background:#fff;border-radius:999px;padding:1px 22px">コトハの役割</span>
+        <span style="font-size:46px;font-weight:800;line-height:1.3">時代を超えて、つなぐ</span>
+        <div style="position:absolute;left:60px;bottom:-33px;border:34px solid transparent;border-bottom:0;border-top-color:var(--teal)"></div>
+      </div>
+      <div style="flex:1;display:flex;align-items:center;padding:20px 40px 0;font-size:54px;line-height:1.5;font-weight:800;color:var(--warm-d)"><div>今日のことばが、<br>2127年のだれかに届く。</div></div>
+    </div>
+  </div>
+  <div class="part">コトハについて</div>
+</section>
+
+<!-- 18 いつも、つながっている -->
 <section>
   <div class="hd"><span class="ic" style="width:72px;height:72px;font-size:42px;background:var(--warm);color:#fff"><i class="ti ti-link"></i></span><h2>いつも、<span style="color:var(--warm-d)">コトハを通じて</span>つながっている</h2></div>
-  <div style="position:absolute;left:72px;top:156px;font-size:34px;color:var(--ink2)">はなれていても、同じ一匹を、それぞれの場所から世話できる。<span style="font-size:26px;color:var(--mute)">（2127年のコトハ）</span></div>
-  <div style="position:absolute;left:72px;right:72px;top:240px;height:290px;background:var(--warm-l);border-radius:32px">
+  <div style="position:absolute;left:72px;right:72px;top:200px;height:290px;background:var(--warm-l);border-radius:32px">
     <svg style="position:absolute;left:0;top:0" width="1456" height="290" viewBox="0 0 1456 290">
       <g stroke="#E8891C" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="3 12"><path d="M548 84H628M548 206H628M908 84H828M908 206H828"/></g>
     </svg>
@@ -377,7 +394,7 @@ svg text{font-family:'M PLUS 1',sans-serif}
     <div class="hubi" style="left:28px;top:164px"><span class="ic"><i class="ti ti-world"></i></span>海外の人と、ことばをこえて</div>
     <div class="hubi" style="left:908px;top:164px"><span class="ic"><i class="ti ti-users-group"></i></span>ひとり暮らしの人と、町の人</div>
   </div>
-  <div style="position:absolute;left:72px;right:72px;top:572px;height:200px;display:flex">
+  <div style="position:absolute;left:72px;right:72px;top:556px;height:200px;display:flex">
     <div style="flex:1;display:flex;gap:22px;padding-right:36px">
       <i class="ti ti-shield-check" style="font-size:64px;color:var(--teal)"></i>
       <div><div style="font-size:40px;font-weight:800">さりげない見守りにも</div><div style="font-size:34px;line-height:1.45;color:var(--ink2);margin-top:6px">世話をしている＝今日も元気。<br>はなれた家族に、そっと伝わる。</div></div>
@@ -391,11 +408,34 @@ svg text{font-family:'M PLUS 1',sans-serif}
   <div class="part">コトハについて</div>
 </section>
 
+<!-- 19 コトハの部屋は、えらべる（パネルにはない。オンラインゲームの部屋と同じ考え） -->
+<section>
+  <div class="hd"><span class="ic" style="width:72px;height:72px;font-size:42px;background:var(--warm);color:#fff"><i class="ti ti-door"></i></span><h2>コトハの部屋は、<span style="color:var(--warm-d)">えらべる</span></h2></div>
+  <div style="position:absolute;left:72px;top:164px;width:1456px;height:640px">
+    <div style="position:absolute;left:0px;top:0;width:708px;height:430px;background:var(--teal-l);border:3px solid #7CC0C9;border-radius:32px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;white-space:nowrap">
+      <svg width="480" height="240" viewBox="0 0 320 160" style="flex:none"><rect x="4" y="4" width="312" height="152" rx="20" fill="#fff" stroke="#7CC0C9" stroke-width="3"/><g stroke="#7CC0C9" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"><path d="M76 48L122 68M76 112L122 94M244 48L198 68M244 112L198 94"/></g><g fill="#007888"><circle cx="50" cy="34" r="11"/><path d="M32 66a18 17 0 0 1 36 0Z"/></g><g fill="#007888"><circle cx="50" cy="98" r="11"/><path d="M32 130a18 17 0 0 1 36 0Z"/></g><g fill="#007888"><circle cx="270" cy="34" r="11"/><path d="M252 66a18 17 0 0 1 36 0Z"/></g><g fill="#007888"><circle cx="270" cy="98" r="11"/><path d="M252 130a18 17 0 0 1 36 0Z"/></g><circle cx="160" cy="80" r="40" fill="#fff" stroke="#E8891C" stroke-width="3"/><image href="img/kotoha_icon.png" x="127" y="47" width="66" height="66"/></svg>
+      <div style="display:flex;align-items:center;gap:16px;font-size:50px;font-weight:800;line-height:1.3;color:var(--teal)"><i class="ti ti-users"></i>なかまの部屋</div>
+      <div style="font-size:36px;font-weight:700;color:var(--ink2)">家族・恋人・友だちと育てる</div>
+    </div>
+    <div style="position:absolute;left:748px;top:0;width:708px;height:430px;background:var(--warm-l);border:3px solid #F2C68A;border-radius:32px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;white-space:nowrap">
+      <svg width="480" height="240" viewBox="0 0 320 160" style="flex:none"><rect x="4" y="4" width="312" height="152" rx="20" fill="#fff" stroke="#F2C68A" stroke-width="3"/><g stroke="#F2C68A" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"><path d="M76 48L122 68M76 112L122 94M244 48L198 68M244 112L198 94"/></g><g fill="#007888"><circle cx="50" cy="34" r="11"/><path d="M32 66a18 17 0 0 1 36 0Z"/></g><g fill="#E8891C"><circle cx="50" cy="98" r="11"/><path d="M32 130a18 17 0 0 1 36 0Z"/></g><g fill="#D9708F"><circle cx="270" cy="34" r="11"/><path d="M252 66a18 17 0 0 1 36 0Z"/></g><g fill="#5E7C85"><circle cx="270" cy="98" r="11"/><path d="M252 130a18 17 0 0 1 36 0Z"/></g><circle cx="160" cy="80" r="40" fill="#fff" stroke="#E8891C" stroke-width="3"/><image href="img/kotoha_icon.png" x="127" y="47" width="66" height="66"/></svg>
+      <div style="display:flex;align-items:center;gap:16px;font-size:50px;font-weight:800;line-height:1.3;color:var(--warm-d)"><i class="ti ti-world"></i>みんなの部屋</div>
+      <div style="font-size:36px;font-weight:700;color:var(--ink2)">はじめて会う人と育てる</div>
+    </div>
+    <svg style="position:absolute;left:0;top:430px" width="1456" height="80" viewBox="0 0 1456 80"><path d="M354 6V40H1102V6M728 40V76" fill="none" stroke="#E8891C" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 13"/></svg>
+    <div style="position:absolute;left:180px;top:510px;width:1096px;height:124px;border-radius:999px;background:var(--night);color:#fff;display:flex;align-items:center;justify-content:center;gap:30px;white-space:nowrap">
+      <span style="width:100px;height:100px;border-radius:50%;background:#fff;border:5px solid var(--warm);display:flex;align-items:center;justify-content:center;flex:none"><img src="img/kotoha_icon.png" style="width:82px;height:82px" alt="コトハ"></span>
+      <span style="font-size:42px;font-weight:800"><span style="color:#C9DDE2">部屋はたくさん。</span>でも、大元のコトハは<span style="color:#FFD08A">ひとつ。</span></span>
+    </div>
+  </div>
+  <div class="part">コトハについて</div>
+</section>
+
 <!-- 20 問い -->
 <section class="teal">
   <div class="center" style="gap:40px">
     <i class="ti ti-message-question" style="font-size:150px;color:#FFD08A"></i>
-    <div style="font-size:88px;font-weight:800">あなたは、次のだれかに、<br>どんなことばを残しますか？</div>
+    <div style="font-size:88px;font-weight:800">あなたなら、だれと<br>コトハを育てたい？</div>
   </div>
   <div class="part">コトハについて</div>
 </section>
