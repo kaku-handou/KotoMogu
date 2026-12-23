@@ -21,10 +21,13 @@ BORN = {"trust": 0.3, "sociability": 0.3, "curiosity": 0.4, "caution": 0.5}
 FLOOR = 0.1 #性格はこれより下がらない（いたずらで、コトハがこわれないように）
 
 #1組の来場者で、性格がどれだけ動くか（大きいほど早く育つ）
-TRUST_UP = 0.03
+#ことばは 1つごとに、どれか 1つの性格を育てる（AI が選ぶ。llm.py の grow）。やさしい手は、信頼を育てる
+WORD_UP = 0.03          #1組のことばと手で育つ量の上限（4つの性格の合計）
+WORD_WEIGHT = 0.4       #ことば 1つの重さ。やさしいことばほど、これに足す
+WORD_KIND = 0.6
 TRUST_DOWN = 0.03
-SOCIABILITY_UP = 0.015
-CURIOSITY_UP = 0.015
+SOCIABILITY_UP = 0.01   #新しく来た人の数・2人以上でいっしょに来た
+CURIOSITY_UP = 0.01     #いろいろな手やことばをもらった
 CURIOSITY_NEW = 0.04    #生まれて初めての手の形・言語
 CAUTION_UP = 0.05
 CAUTION_DOWN = 0.008
@@ -37,6 +40,14 @@ STAGES = [
     (0.38, "なれてきた", "ひとに なれてきた"),
     (0.65, "なついている", "ひとが だいすき"),
 ]
+
+#性格が育ったときに、モニターに出すひとこと
+GREW = {
+    "trust": "やさしく してもらって、ひとを すこし 信じるようになった",
+    "sociability": "たくさん 話しかけてもらって、すこし ひとなつっこく なった",
+    "curiosity": "いろいろ してもらって、すこし 知りたがりに なった",
+    "caution": "気づかって もらって、すこし しっかりものに なった",
+}
 
 VISIT_GAP = 10      #だれもいない時間がこの秒数続いたあとに来た人には、あいさつする
 VISIT_END = 17      #だれもいない・何も届かない時間がこの秒数続いたら、短期記憶を長期記憶に変える（ALONE_EAT の 15秒より長く）
@@ -71,13 +82,15 @@ class ShortMemory: #短期記憶：今いる人たちのこと
         self.words = 0          #コトハに向けたことばの数
         self.kind = 0           #やさしいことばの数
         self.harsh = 0          #ひどいことばの数
-        self.warmth = 0.0       #やさしさの合計（ことば・手）
+        self.grow = Counter()   #どの性格を育てることばを、どれだけもらったか（やさしい手は信頼に入れる）
+        self.langs = set()      #生まれて初めて聞いた言語（まだ食べていない）
+        self.cold = 0.0         #つめたさの合計（ことば・手。信頼が下がる）
         self.fright = 0.0       #こわさの合計
         self.gestures = Counter()
         self.people = 0         #新しく来た人の数
         self.together = False   #2人以上でいっしょに来た
         self.news = 0           #生まれて初めてのできごとの数
-        self.last_text = ""     #最後に聞いた、画面に出してよいことば
+        self.talked = []        #さっき話したこと（画面に出してよいことばだけ。新しい 3つ。llm.py が返事を作るときに見る）
 
     def empty(self):
         return not (self.words or self.gestures or self.people or self.together)
@@ -216,7 +229,10 @@ class Life:
         self.record["touches"] += 1
         self.short.gestures[name] += 1
         if self.short.gestures[name] <= 3: #同じ手を何度しても、性格に効くのは 3回まで
-            self.short.warmth += affection * 3
+            if affection > 0:
+                self.short.grow["trust"] += affection * 3
+            else:
+                self.short.cold -= affection * 3
         if name not in self.record["gestures"]:
             self.record["gestures"].append(name)
             self.short.news += 1
@@ -226,12 +242,22 @@ class Life:
         #好奇心が強いほど、早くあきる
         return same > 0 and random.random() < min(0.8, same * (0.15 + 0.3 * self.nature["curiosity"]))
 
-    def word(self, feel, tension, show, text, now): #コトハに向けたことばの採点。feel は 愛情 × 自信
+    def word(self, feel, tension, show, text, lang, grow, now): #コトハに向けたことばの採点。feel は 愛情 × 自信。このことばで育つ性格を返す
         self.last_event = now
         self.short.words += 1
-        self.short.warmth += clamp(feel * 2, -1, 1)
+        lang = str(lang or "")[:2].lower()
+        if feel < HARSH: #ひどいことばで育つのは、慎重さだけ（下の fright）
+            grow = "caution"
+        elif lang and lang not in self.record["langs"] and lang not in self.short.langs:
+            self.short.langs.add(lang)
+            grow = "curiosity" #生まれて初めての言語。いちばん育つのは好奇心（digest の CURIOSITY_NEW）
+        elif grow not in BORN: #AI が選べなかったとき
+            grow = "trust" if feel > KIND else "sociability"
+        if feel >= HARSH:
+            self.short.grow[grow] += WORD_WEIGHT + WORD_KIND * clamp(feel)
+        self.short.cold += clamp(-feel * 2)
         if show:
-            self.short.last_text = text
+            self.short.talked = (self.short.talked + [text])[-3:]
         if feel > KIND:
             self.short.kind += 1
             self.record["kind"] += 1
@@ -240,6 +266,7 @@ class Life:
             self.short.harsh += 1
             self.short.fright += clamp(-feel + max(0, tension))
             self.wary_until = now + 20 + 40 * self.nature["caution"]
+        return grow
 
     #----- 短期記憶 → 長期記憶 -----
 
@@ -273,13 +300,16 @@ class Life:
         n = self.nature
         before, stage = dict(n), self.stage()
 
-        warmth = math.tanh(s.warmth) #-1〜+1。たくさん話しても、1組の分には上限がある
-        if warmth >= 0:
-            self.move("trust", TRUST_UP * warmth * power)
-        else:
-            self.move("trust", TRUST_DOWN * warmth * power)
+        cold = s.cold - s.grow["trust"] #やさしさと、つめたさは、打ち消し合う
+        s.grow["trust"] = max(0.0, -cold)
+        total = sum(s.grow.values())
+        if total: #ことばと手で育つ分。たくさん話しても、1組の分には上限がある
+            for key, amount in s.grow.items():
+                self.move(key, WORD_UP * math.tanh(total) * amount / total * power)
+        if cold > 0:
+            self.move("trust", -TRUST_DOWN * math.tanh(cold) * power)
         self.move("sociability", SOCIABILITY_UP * (min(1, s.people / 2) + (1 if s.together else 0)) * power)
-        kinds = len(s.gestures) + min(3, s.words)
+        kinds = len(s.gestures) + min(1, s.words) #手の種類と、話したか
         if s.news:
             self.move("curiosity", CURIOSITY_NEW * min(2, s.news)) #初めてのことは、続いてもそのまま効く
         if kinds >= 3:
@@ -288,13 +318,13 @@ class Life:
             self.move("curiosity", -CURIOSITY_UP * 0.5 * power)
         if s.fright:
             self.move("caution", CAUTION_UP * min(1, s.fright) * power)
-        else:
+        elif not s.grow["caution"]: #おだやかなとき。気づかいのことばで育ったときは下げない
             self.move("caution", -CAUTION_DOWN * power)
 
         self.mark(now)
         self.tell(s, before, stage, now)
         self.save(now)
-        print(f"(life) 長期記憶になった：やさしさ {warmth:+.2f} → " + "・".join(f"{k} {n[k]:.3f}({n[k] - before[k]:+.3f})" for k in n))
+        print(f"(life) 長期記憶になった：{ {k: round(x, 2) for k, x in s.grow.items()} } → " + "・".join(f"{k} {n[k]:.3f}({n[k] - before[k]:+.3f})" for k in n))
 
     def move(self, key, amount): #端に近いほど動きにくい（はりつかない）
         x = self.nature[key]
@@ -307,12 +337,12 @@ class Life:
             self.say("grew", "コトハが そだった", f"みんなの おかげで、{STAGES[self.stage()][2]}", now)
         elif s.harsh and n["trust"] < before["trust"]:
             self.say("grew", "コトハの こころ", "すこし びっくりしたみたい。やさしく 話しかけてあげてね", now)
-        elif s.kind and n["trust"] - before["trust"] > 0.002:
-            self.say("grew", "コトハが すこし そだった", "やさしい ことばを もらって、ひとを すこし 信じるようになった", now)
+        elif n[(top := max(s.grow, key=s.grow.get))] - before[top] > 0.002: #ことばや手で、いちばん育った性格
+            self.say("grew", "コトハが すこし そだった", GREW[top], now)
         elif s.together:
             self.say("grew", "コトハが すこし そだった", "いっしょに 来てくれて、すこし ひとなつっこく なった", now)
         elif n["curiosity"] - before["curiosity"] > 0.005:
-            self.say("grew", "コトハが すこし そだった", "いろいろ してもらって、すこし 知りたがりに なった", now)
+            self.say("grew", "コトハが すこし そだった", GREW["curiosity"], now)
 
     def say(self, kind, label, text, now, **more):
         self.notice_id += 1
@@ -363,8 +393,6 @@ class Life:
     #----- モニターへ -----
 
     def refresh(self, now): #/state に入れるもの。サーバーは別の流れで読むので、ここで作って丸ごと入れかえる
-        s, h = self.short, self.history
-        step = max(1, math.ceil(len(h) / 60))
         v = self.v
         if v.state == "sleeping":
             need = "コトハは ねている。ちかづくと 目を さますよ"
@@ -379,18 +407,11 @@ class Life:
         notice = self.notice
         self.snapshot = {
             "loneliness": round(v.loneliness, 3),
+            "wary": self.wary(now),
             "need": need,
             "nature": {k: round(x, 4) for k, x in self.nature.items()},
-            "born_nature": dict(BORN),
             "stage": self.stage(),
-            "stage_name": self.stage_name(),
-            "stage_from": [x[0] for x in STAGES],
-            "record": {**{k: self.record[k] for k in ("people", "words", "kind", "meals", "touches", "together", "recalls")},
-                       "langs": len(self.record["langs"]), "days": len(self.record["days"]), "keepsakes": len(self.keepsakes)},
-            "firsts": self.firsts[-6:],
-            "keepsakes": [{"text": k["text"], "lang": k["lang"]} for k in self.keepsakes[-3:]],
-            "history": [p[:2] for p in h[:-1:step] + h[-1:]],
-            "short": {"words": s.words, "kind": s.kind, "gestures": sum(s.gestures.values()), "people": s.people,
-                      "last_text": s.last_text, "wary": self.wary(now)},
+            "met": self.record["people"], #生まれてから会った人の数
+            "talked": list(self.short.talked),
             "notice": {**{k: x for k, x in notice.items() if k != "at"}, "ago": round(now - notice["at"], 1)} if notice else None,
         }

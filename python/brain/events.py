@@ -39,6 +39,8 @@ class Llm:
     text: str = ""          #採点したもとのことば
     lang: str = ""          #ja, en など（voice.py の文字にする AI が返したもの）
     kotoha: bool = False    #コトハに話しかけたことばか
+    reply: str = ""         #コトハの短い返事（鳴き声を文字にしたもの。モニターに出す）
+    grow: str = ""          #このことばで育つ性格（trust・sociability・curiosity・caution）。羽の色になる
     show: bool = False      #みんなに見える画面に出してよいか（名前・電話番号・ひどいことばは False）
 
 @dataclass

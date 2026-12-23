@@ -13,7 +13,8 @@ EAT_MAX = 30        #食べる：Unity から「終わったよ」が来なく�
 LATE_JOIN = 6       #食べ始めてこの秒数の間に届いたことばも、いっしょに食べる（「かわいいね、ばいばい」の「かわいいね」は、AI の採点が少し遅れて届くため）
 ALONE_EAT = 15      #近くにだれもいなくなって、この秒数たったら、おさらに残ったことばを食べる
 PLATE_MAX = 8       #おさらにのる数。いっぱいになったら食べる（モニターのおさらの席も 8つ）
-HEARD_SECONDS = 10  #聞こえたことばを、モニターに何秒出すか
+HEARD_SECONDS = 10  #聞こえたことばを、返事がまだのとき、モニターに何秒出すか（これより遅く届いた返事は出さない）
+REPLY_SECONDS = 12  #コトハの返事を、モニターに何秒出すか
 HEARD_MAX = 5       #聞こえたことばを、いくつまで覚えるか
 
 
@@ -28,7 +29,8 @@ class Meal:
         self.plate = []         #おさらのことば（古い順）{"id", "text", "lang"}
         self.eating = []        #今食べていることば（同じ形）
         self.motion = None      #今流している食べる動画の名前
-        self.heard = []         #聞こえたことば（新しい順）{"text", "lang", "at"}
+        self.heard = []         #聞こえたことばと、コトハの返事（新しい順）{"id", "text", "lang", "at", "show", "reply", "reply_at"}
+        self.heard_id = 0
         self.last_near = time.time() #最後に近くに人が見えた時刻
         self.next_id = 1        #おさらのことばの番号（モニターが玉を見分けるため。brain を起動し直すと 1 から）
 
@@ -49,11 +51,26 @@ class Meal:
         if visitors > 0:
             self.last_near = now
 
-    def note(self, text, lang, now): #聞こえたことばを覚える（モニターの「聞こえたよ」）
-        self.heard = ([{"text": text, "lang": lang, "at": now}] + self.heard)[:HEARD_MAX]
+    def note(self, text, lang, now): #聞こえたことばを覚える（モニターの会話）
+        self.heard_id += 1
+        self.heard = ([{"id": self.heard_id, "text": text, "lang": lang, "at": now, "show": True, "reply": None, "reply_at": 0.0}]
+                      + self.heard)[:HEARD_MAX]
 
-    def offer(self, text, lang, feel, now): #コトハに向けたことば（AI が選んだもの）が届いた。おさらにのせる
-        word = {"id": self.next_id, "text": text, "lang": lang, "feel": feel}
+    def answer(self, text, kotoha, show, reply, now): #AI の答えが届いた。コトハに向けたことばなら返事を出し、ちがえば会話から消す
+        for h in reversed(self.heard): #同じことばが 2つあれば、古いほうから
+            if h["reply"] is None and h["text"] == text:
+                break
+        else:
+            return
+        if not kotoha: #来場者どうしのおしゃべり・放送
+            self.heard = [x for x in self.heard if x is not h]
+            return
+        h["show"] = show #名前・電話番号・ひどいことばは、返事だけ出して、文は消す
+        h["reply"] = reply.strip() or "……"
+        h["reply_at"] = now
+
+    def offer(self, text, lang, feel, grow, now): #コトハに向けたことば（AI が選んだもの）が届いた。おさらにのせる
+        word = {"id": self.next_id, "text": text, "lang": lang, "feel": feel, "grow": grow} #grow は、このことばで育つ性格（羽の色）
         self.next_id += 1
         if self.busy() and now - self.scene_start < LATE_JOIN:
             self.eating.append(word) #食べ始めたばかりなら、いっしょに食べる
@@ -84,7 +101,7 @@ class Meal:
     def ate(self, now): #食べ終わった。おなかと元気が戻り、ことばはコトハのからだに加わる
         self.v.finish_video(self.motion)
         for word in self.eating:
-            self.memory.add(word["text"], word["lang"], word["feel"])
+            self.memory.add(word["text"], word["lang"], word["feel"], word["grow"])
         self.life.ate(self.eating, now) #短期記憶が、長期記憶（性格・思い出）に変わる
         print(f"(meal) 食べ終わった：{len(self.eating)}こ（からだは今日 {len(self.memory.messages)}こ）")
         self.eating = []
@@ -112,6 +129,8 @@ class Meal:
             "plate": list(self.plate),    #おさらのことば（古い順）
             "eating": list(self.eating),  #今食べていることば
             "plate_max": PLATE_MAX,
-            "heard": [{"text": h["text"], "lang": h["lang"], "ago": round(now - h["at"], 1)}
-                      for h in self.heard if now - h["at"] < HEARD_SECONDS],
+            "heard": [{"id": h["id"], "text": h["text"] if h["show"] else "", "lang": h["lang"], "reply": h["reply"],
+                       "reply_ago": round(now - h["reply_at"], 1)}
+                      for h in self.heard
+                      if (now - h["at"] < HEARD_SECONDS if h["reply"] is None else now - h["reply_at"] < REPLY_SECONDS)],
         }

@@ -149,7 +149,7 @@ while True:
 
         #Speech
         if isinstance(event, Speech):
-            meal.note(event.text, event.lang, now) #モニターの「聞こえたよ」
+            meal.note(event.text, event.lang, now) #モニターの会話に、すぐ出す（返事は AI の答えが届いてから）
             word, motion = find_word(event.text)
             if motion == "EAT": #帰るときのことば（ばいばい など）
                 if visitors > 0:
@@ -173,11 +173,12 @@ while True:
             confidence = event.llm_confidence
             v.apply("llm", "llm_affection", event.llm_affection*confidence)
             v.apply("llm", "llm_tension", event.llm_tension*confidence)
+            meal.answer(event.text, event.kotoha, event.show, event.reply, now) #モニターの会話に、返事を出す
             if event.text and event.kotoha:
                 feel = event.llm_affection * confidence
-                life.word(feel, event.llm_tension * confidence, event.show, event.text, now) #短期記憶に入れる
+                grow = life.word(feel, event.llm_tension * confidence, event.show, event.text, event.lang, event.grow, now) #短期記憶に入れる。育つ性格が返る
                 if event.show:
-                    meal.offer(event.text, event.lang, feel, now)
+                    meal.offer(event.text, event.lang, feel, grow, now)
                 #決まったことば（KEYWORDS）がなくても、やさしいことば・ひどいことばに反応する
                 if find_word(event.text)[1] is None:
                     if feel > KIND:

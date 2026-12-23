@@ -2,12 +2,18 @@
 #コトハが食べたことばを、1つ1行でファイルに書いておく
 #brain が起動し直しても、今日の数とことばが消えないように、起動したときに読みこみ直す
 #  python/messages/2027-01-10.jsonl（日付ごと。Git には入れない。展示が終わったら消す）
-#  1行の中身：{"no": 12, "time": "14:02", "text": "...", "lang": "ja", "feel": 0.3}（feel は、やさしさの点数）
+#  1行の中身：{"no": 12, "time": "14:02", "text": "...", "lang": "ja", "feel": 0.3, "grow": "trust"}（feel は、やさしさの点数。grow は、このことばで育った性格＝羽の色）
 #  python/messages/2027-01-10_people.txt（今日来てくれた人の数。数字が 1つだけ）
 #文字だけを残す。声・顔・手は残さない
 import json
+import re
 import time
 from pathlib import Path
+
+#つばさ（モニター）：全部の日のことばから、羽 1枚に 1つずつのせる。羽の数は index.html の PANELS の枚数の合計とそろえる
+WING_MAX = 88
+WING_NEW = 12     #新しいことばは、この数だけは必ず残す（来たばかりの人の羽が、すぐ消えないように）
+BYE = re.compile(r"(ばい|バイ|bye|good|さようなら|さよなら|またね|コトハ|ことは|ちゃん|くん|[\s、。！？!?,.・ー〜~])+", re.I)
 
 FOLDER = Path(__file__).resolve().parent.parent / "messages"
 
@@ -21,7 +27,13 @@ class Memory:
         day = time.strftime('%Y-%m-%d')
         self.path = FOLDER / f"{day}.jsonl"
         self.people_path = FOLDER / f"{day}_people.txt"
-        self.messages = self.load() #古い順
+        self.day = day
+        self.messages = self.load(self.path) #今日のことば（古い順）
+        self.wing = [None] * WING_MAX #つばさの羽。何番目の羽に、どのことばがのっているか
+        self.order = []               #つばさのことば（古い順）
+        for path in sorted(FOLDER.glob("????-??-??.jsonl")): #昔の日から順にのせる（何度起動しても、同じつばさになる）
+            for no, message in enumerate(self.load(path), 1):
+                self.put(path.stem, no, message)
         self.people = self.load_people()
         print(f"(memory) 今日のことば：{len(self.messages)}こ・来てくれた人：{self.people}人（{self.path}）")
         #来てくれた人を数えるための覚え書き
@@ -32,11 +44,11 @@ class Memory:
 
     #----- コトハのからだ（今日のことば） -----
 
-    def load(self):
-        if not self.path.exists():
+    def load(self, path):
+        if not path.exists():
             return []
         messages = []
-        with open(self.path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             for line in f:
                 try:
                     message = json.loads(line)
@@ -47,9 +59,10 @@ class Memory:
                     messages.append(message)
         return messages
 
-    def add(self, text, lang, feel=0.0): #食べたことばを覚えて、ファイルに書く。何こ目かを付けて返す
-        message = {"no": len(self.messages) + 1, "time": time.strftime("%H:%M"), "text": text, "lang": lang, "feel": round(feel, 2)}
-        self.messages = self.messages + [message] #作り直して入れかえる（サーバーが読んでいる途中でもこわれない）
+    def add(self, text, lang, feel=0.0, grow=""): #食べたことばを覚えて、ファイルに書く。何こ目かを付けて返す
+        message = {"no": len(self.messages) + 1, "time": time.strftime("%H:%M"), "text": text, "lang": lang, "feel": round(feel, 2), "grow": grow}
+        self.messages.append(message)
+        self.put(self.day, message["no"], message)
         try:
             FOLDER.mkdir(exist_ok=True)
             with open(self.path, "a", encoding="utf-8") as f:
@@ -57,6 +70,34 @@ class Memory:
         except OSError as error: #書けなくても brain は止めない（今日の数は覚えたまま）
             print("(memory) ファイルに書けませんでした:", error)
         return message
+
+    #----- つばさ（いろいろな日のことば） -----
+
+    def put(self, day, no, message): #ことばを羽にのせる。羽が足りなくなったら、時期がかたよらないように 1枚入れかえる
+        time_text = str(message.get("time", ""))
+        try:
+            at = time.mktime(time.strptime(f"{day} {time_text}", "%Y-%m-%d %H:%M"))
+        except ValueError:
+            at = self.order[-1]["at"] if self.order else 0.0
+        word = {"id": f"{day}-{no}", "day": day, "time": time_text, "text": message["text"], "lang": message.get("lang", ""), "grow": message.get("grow", ""), "at": at}
+        if None in self.wing:
+            word["slot"] = self.wing.index(None)
+        else:
+            old = self.fade()
+            self.order.remove(old)
+            word["slot"] = old["slot"]
+        self.order.append(word)
+        wing = list(self.wing) #作り直して入れかえる（サーバーが読んでいる途中でもこわれない）
+        wing[word["slot"]] = word
+        self.wing = wing
+
+    def fade(self): #つばさから外すことばを選ぶ（ファイルには残る）。あいさつだけ・同じことばから先に、前後の時間が近いものを
+        texts = [w["text"] for w in self.order]
+        old = range(len(self.order) - WING_NEW)
+        weak = [i for i in old if BYE.fullmatch(texts[i]) or texts[i] in texts[i + 1:]]
+        def gap(i): #このことばがなくなると、どれだけ時間があくか。小さいほど、なくなっても困らない
+            return self.order[i + 1]["at"] - (self.order[i - 1]["at"] if i else float("-inf"))
+        return self.order[min(weak or old, key=gap)]
 
     #----- 今日来てくれた人の数 -----
 

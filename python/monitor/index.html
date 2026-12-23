@@ -6,811 +6,135 @@
 <title>KOTOHA monitor</title>
 <link rel="icon" type="image/png" href="img/icon.png">
 <!--
-  ステータスモニター（縦置き・9:16）。2026-12-19 に新しい企画「みんなで育てるペット」に合わせて作り直した
-  上＝「コトハのからだ」：コトハが今日食べたことばが光の玉になって、ボールに並ぶ（食べたものが体になる）。
-        数秒ごとに 1つ開いて読ませる。今日食べたことばの数と、今日来てくれた人の数
-  下＝「いま」：聞こえたことば（すぐ浮かんで、数秒で消える）、「おさら」（コトハに向けた、まだ食べていないことば）、コトハの気分
-  食べる場面：おさらの玉がのぼって、コトハのからだに吸いこまれる。食べ終わると、ボールに加わって光る
-  「コトハの心を見る」で 3D グラフ（graph.js）が開く
-  住所に ?demo を付けると、brain なしでにせの値で動く（?demo=eat のように場面を止めることもできる）
+  ステータスモニター「みんなのことばで できた つばさ」（縦置き・9:16）。2026-12-23 に作り直した
+    上：つばさ … 羽 1枚が、だれかに もらったことば 1つ。さわると、そのことばと、もらった日が読める。線だけの羽は、これからもらうことば
+                羽の色は、そのことばで育った性格の色。骨ととげは、コトハの体（絵から写し取った骨格）
+    中：会話   … 来場者のことばと、コトハの返事
+    下：性格   … 4枚の羽の大きさ（信頼・人なつっこさ・好奇心・慎重さ）
+  「ばいばい」で、話したことばが羽になって舞い上がり、つばさにおさまる
+  住所に ?demo を付けると、brain なしでにせの値で動く（下の 7）
 -->
 <style>
-  /* ===== 色と文字（ここを変えると全体の雰囲気が変わる） ===== */
   :root {
-    --bg: #000000;
-    --ink: #eef6fa;          /* いちばん明るい文字 */
-    --ink-2: #9fb0bb;        /* 説明の文字 */
-    --ink-3: #5b6a74;        /* うすい文字 */
-    --accent: #3fe0f0;       /* SF っぽい差し色 */
-    --affection: #ff4f8b;    /* X 愛情 */
-    --energy: #2ee59d;       /* Y エネルギー */
-    --tension: #ffa04a;      /* Z 緊張 */
-    --sleep: #8f86ff;
-    --warm: #ffb454;         /* ごはん・食べたことばの光（eat1 のオーブとそろえる） */
-    --warn: #ff6a4a;
-    --mono: "Consolas", "SFMono-Regular", "Menlo", "Yu Gothic UI", "Hiragino Sans", monospace;
-    --jp: "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", "Meiryo", sans-serif;
-    --num: "Segoe UI Variable Display", "Segoe UI", "Helvetica Neue", "Yu Gothic UI", sans-serif;   /* 大きな数字 */
-    --label: "Segoe UI", "Helvetica Neue", "Yu Gothic UI", sans-serif;                            /* 小さな英字のラベル */
-    /* フォントはネットから読まない（会場でネットが切れても崩れないように、Windows に入っているものだけ） */
-
-    /* 上（コトハのからだ）が画面の上から何%を使うか。だれもいないときは大きくする（下の .stage の行） */
-    --body-h: 54%;
+    --bg: #0b2b33;
+    --ink: #fff6e4;          /* いちばん明るい文字 */
+    --ink-2: #b9d3d2;        /* 小さい文字 */
+    --warm: #f6b645;         /* コトハの角の色（名前・日付） */
+    /* フォントはネットから読まない（Windows に入っているものだけ）。絵本のような、教科書の文字 */
+    --jp: "UD Digi Kyokasho NP", "UD Digi Kyokasho NK", "Yu Gothic UI", "Meiryo", sans-serif;
   }
-
   * { box-sizing: border-box; margin: 0; padding: 0; }
-
-  html, body {
-    height: 100%;
-    background: var(--bg);
-    color: var(--ink);
-    font-family: var(--jp);
-    overflow: hidden;
-  }
-  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  html, body { height: 100%; background: #071d23; color: var(--ink); font-family: var(--jp); overflow: hidden; }
 
   /* 縦長 9:16 の舞台。縦置きモニター（1080×1920）ではぴったり画面いっぱいになる。
-     横長の画面で開いたときは、9:16 の枠で真ん中に出る。
      中の大きさはすべて「舞台の高さの何%か（cqh）」で決めている */
   .stage {
-    position: relative;
-    container-type: size;
-    height: 100vh;
-    width: min(100vw, calc(100vh * 9 / 16));
-    margin: 0 auto;
-    overflow: hidden;
-    background: #000;
+    position: relative; container-type: size;
+    height: 100vh; width: min(100vw, calc(100vh * 9 / 16));
+    margin: 0 auto; overflow: hidden;
+    background: radial-gradient(90% 55% at 45% 34%, #14444d 0, var(--bg) 60%, #071d23 100%);
   }
-  .stage.alone { --body-h: 62%; }                         /* だれもいない：上を大きく（呼びこみ） */
+  .stage > * { position: absolute; left: 4cqh; right: 4cqh; pointer-events: none; }
+  .stage > canvas { left: 0; top: 0; width: 100%; height: 100%; pointer-events: auto; touch-action: none; cursor: grab; }
 
-  .era { font-family: var(--label); font-size: 1.3cqh; letter-spacing: 0.32em; color: var(--ink-3); white-space: nowrap; }
-  .era b { font-family: var(--num); font-weight: 600; letter-spacing: 0.18em; color: var(--warm); margin-right: 0.6cqh; }
-  .en { font-family: var(--label); font-size: 1.05cqh; letter-spacing: 0.32em; color: var(--ink-3); }
+  .stage > #title { left: 1.6cqh; right: auto; top: 2.4cqh; min-width: 7cqh; display: flex; flex-direction: column; align-items: center; }
+  #title b { font-size: 4.2cqh; line-height: 1.2; font-weight: 400; }
+  #title span { writing-mode: vertical-rl; font-size: 2.1cqh; letter-spacing: 0.08em; color: var(--ink-2); }
 
-  /* ===================================================================
-     上：コトハのからだ（今日食べたことば）
-     =================================================================== */
-  #body {
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: var(--body-h);
-    transition: height 0.9s ease;
-    display: flex;
-    flex-direction: column;
-    padding: 2.6cqh 3cqh 0;
-    background:
-      radial-gradient(ellipse 80% 55% at 50% 46%, #1a120866 0%, transparent 70%),     /* からだのぬくもり（うすいだいだい） */
-      radial-gradient(ellipse 100% 70% at 50% 40%, #07131a 0%, #000 75%);
-    z-index: 1;
-  }
-  #body::before {                        /* 遠くの星（動かない、ごくうすい点） */
-    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.5;
-    background-image:
-      radial-gradient(1px 1px at 12% 22%, #fff9 50%, transparent 51%),
-      radial-gradient(1px 1px at 78% 14%, #fff7 50%, transparent 51%),
-      radial-gradient(1px 1px at 64% 38%, #fff6 50%, transparent 51%),
-      radial-gradient(1px 1px at 30% 61%, #fff6 50%, transparent 51%),
-      radial-gradient(1px 1px at 88% 57%, #fff8 50%, transparent 51%),
-      radial-gradient(1px 1px at 46% 9%, #fff5 50%, transparent 51%),
-      radial-gradient(1px 1px at 8% 48%, #fff5 50%, transparent 51%),
-      radial-gradient(1.5px 1.5px at 92% 31%, #ffd9a8aa 50%, transparent 51%),
-      radial-gradient(1.5px 1.5px at 22% 80%, #ffd9a888 50%, transparent 51%),
-      radial-gradient(1px 1px at 70% 76%, #fff5 50%, transparent 51%);
-  }
-  #body::after {                         /* 下はしの細い線（上と下の区切り） */
-    content: ""; position: absolute; left: 8%; right: 8%; bottom: 0; height: 1px;
-    background: linear-gradient(90deg, transparent, #ffb45444, transparent);
-  }
-  .b-head {
-    position: relative;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    flex: none;
-  }
-  .b-title { margin-top: 1cqh; font-size: 2.8cqh; font-weight: 300; letter-spacing: 0.16em; }
-  .b-sub { margin-top: 0.6cqh; font-size: 1.6cqh; font-weight: 300; letter-spacing: 0.14em; color: var(--ink-2); }
-  .b-sub + .en { margin-top: 0.5cqh; }
-  .b-count { text-align: right; line-height: 1; white-space: nowrap; }
-  .b-count .label { font-size: 1.3cqh; letter-spacing: 0.24em; color: var(--ink-3); margin-bottom: 0.3cqh; }
-  #count {
-    display: inline-block;
-    font-family: var(--num);
-    font-size: 8.4cqh;
-    font-weight: 200;
-    letter-spacing: -0.02em;
-    color: var(--ink);
-    text-shadow: 0 0 3cqh #ffb45440;
-  }
-  #people {
-    display: inline-block;
-    font-family: var(--num);
-    font-size: 4.2cqh;
-    font-weight: 200;
-    color: var(--ink);
-    margin-left: 1cqh;
-    text-shadow: 0 0 2cqh #3fe0f040;
-  }
-  #count.pop, #people.pop { animation: pop 1.2s ease-out; }
-  @keyframes pop { 0% { transform: scale(1.35); color: var(--warm); } 100% { transform: none; } }
-  .b-count .unit { font-size: 2cqh; font-weight: 300; margin-left: 0.5cqh; color: var(--ink-2); }
-  .b-count .people { margin-top: 1.2cqh; display: flex; align-items: baseline; justify-content: flex-end; }
-  .b-count .people .label { margin: 0; }
-
-  /* 光の玉のボール（どこへでも回る。グー・ドラッグで回せる。玉を押すと開く） */
-  #orbs {
-    position: relative;
-    flex: 1;
-    min-height: 0;
-    margin: 0 -3cqh;
-    touch-action: none;
-    cursor: grab;
-    z-index: 0;                          /* 玉の重なりを、この中だけにとじこめる */
-  }
-  #orbs::before {                        /* 食べたことばが吸いこまれた瞬間に、ボールのまん中が光る */
-    content: ""; position: absolute; left: 50%; top: 50%;
-    width: 24cqh; height: 24cqh; margin: -12cqh 0 0 -12cqh;
-    border-radius: 50%;
-    background: radial-gradient(circle, #ffe2bd88 0%, #ffb45433 40%, transparent 70%);
-    opacity: 0;
-    pointer-events: none;
-  }
-  #orbs.gulp::before { animation: gulp 1.2s ease-out; }
-  @keyframes gulp { 0% { opacity: 1; transform: scale(0.5); } 100% { opacity: 0; transform: scale(1.5); } }
-  .orb {
-    position: absolute;
-    left: 0; top: 0;
-    width: 10cqh; height: 10cqh;        /* 押せる範囲（見える玉より大きい。Leap で押しやすく） */
-    border-radius: 50%;
-    will-change: transform, opacity;
-  }
-  .orb i {                               /* 見える玉 */
-    position: absolute;
-    left: 50%; top: 50%;
-    width: 4.2cqh; height: 4.2cqh;      /* 2026-12-19、koki が「小さくて押しにくい」と言って 2倍にした */
-    margin: -2.1cqh 0 0 -2.1cqh;
-    border-radius: 50%;
-    background: radial-gradient(circle, #fff 0 16%, var(--c) 46%, transparent 72%);
-    box-shadow: 0 0 3.2cqh var(--c);
-    transition: transform 0.5s, box-shadow 0.5s;
-  }
-  .orb.back { pointer-events: none; }    /* ボールの向こう側の玉は押せない */
-  .orb.leap-hover i, .orb:hover i { transform: scale(1.5); }
-  .orb.open i { transform: scale(2); box-shadow: 0 0 3cqh var(--c), 0 0 0 0.25cqh #ffffff55; }
-  .orb.arrive i { animation: arrive 1.6s ease-out; }
-  @keyframes arrive { 0% { transform: scale(4); box-shadow: 0 0 6cqh var(--c); } }
-  .orb .tag {                            /* 「いま たべた」 */
-    position: absolute;
-    left: 50%; bottom: 100%;
-    transform: translateX(-50%);
-    white-space: nowrap;
-    font-size: 1.5cqh;
-    letter-spacing: 0.15em;
-    color: var(--warm);
-    opacity: 0;
-    transition: opacity 0.5s;
-  }
-  .orb.ate i { transform: scale(2.4); box-shadow: 0 0 4cqh var(--warm), 0 0 0 0.3cqh var(--warm); animation: beat 1.4s ease-in-out infinite; }
-  .orb.ate .tag { opacity: 1; }
-  @keyframes beat { 50% { box-shadow: 0 0 6cqh var(--warm), 0 0 0 0.6cqh #ffb45466; } }
-
-  /* 開いた玉のことば：枠をつけず、玉の下にふわっと浮かべる */
-  #reading {
-    position: relative;
-    flex: none;
-    min-height: 14cqh;
-    margin-bottom: 1cqh;
-    padding: 1.6cqh 1cqh 1.4cqh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    transition: opacity 0.4s;
-    z-index: 1;
-  }
-  #reading::before {                     /* 上に細い光の線（ことばの色） */
-    content: ""; position: absolute; top: 0; left: 18%; right: 18%; height: 1px;
-    background: linear-gradient(90deg, transparent, var(--c, var(--warm)), transparent);
-    opacity: 0.7;
-    transition: background 0.4s;
-  }
+  /* さわった羽の、ことばと日付 */
+  #reading { top: 60.5cqh; height: 10cqh; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; transition: opacity 0.25s; }
   #reading.fade { opacity: 0; }
-  #r-label { font-size: 1.4cqh; letter-spacing: 0.24em; color: var(--warm); margin-bottom: 0.8cqh; }
-  #r-label:empty { display: none; }
+  #r-label { font-size: 2cqh; color: var(--warm); margin-bottom: 0.5cqh; }
   #r-text {
-    font-size: var(--rs, 3.4cqh);
-    font-weight: 300;
-    line-height: 1.55;
-    letter-spacing: 0.03em;
-    text-shadow: 0 0 2.4cqh #000;
-    word-break: auto-phrase;
-    overflow-wrap: anywhere;
-    max-height: 4.5em;                   /* 長いことばは 3行まで（残りはふわっと消す） */
-    overflow: hidden;
-    -webkit-mask-image: linear-gradient(#000 75%, transparent);
-            mask-image: linear-gradient(#000 75%, transparent);
-  }
-  #r-text.short { -webkit-mask-image: none; mask-image: none; }
-  #r-meta { margin-top: 1cqh; font-family: var(--label); font-size: 1.25cqh; letter-spacing: 0.16em; color: var(--ink-3); display: flex; align-items: center; gap: 0.9cqh; }
-  #r-meta::before { content: ""; width: 0.8cqh; height: 0.8cqh; border-radius: 50%; background: var(--c, var(--warm)); box-shadow: 0 0 1cqh var(--c, var(--warm)); }
-  #r-meta:empty { display: none; }
-  #reading.empty #r-text { color: var(--ink-2); }
-
-  /* ===================================================================
-     下：いま（聞こえたことば・おさら・コトハの気分・ボタン）
-     =================================================================== */
-  #now {
-    position: absolute;
-    left: 0; right: 0; bottom: 0;
-    top: var(--body-h);
-    transition: top 0.9s ease;
-    display: flex;
-    flex-direction: column;
-    gap: 1.2cqh;
-    padding: 1.6cqh 3cqh 2.4cqh;
-    background: radial-gradient(ellipse 90% 60% at 50% 45%, #06141a 0%, #000 75%);
-    z-index: 2;
-  }
-
-  /* 聞こえたことば：まん中に浮かんで、少しずつ上へのぼりながら消える（コトハに向けたことばは、このあと おさらに のる） */
-  #heard {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    text-align: center;
-    gap: 1cqh;
-    overflow: hidden;
-    transition: opacity 0.6s;
-    -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 85%, transparent);
-            mask-image: linear-gradient(transparent, #000 30%, #000 85%, transparent);
-  }
-  .alone #heard .w { visibility: hidden; }              /* 通りがかりの話し声は出さない。コトハのようすは出す */
-  #heard .w {
-    display: flex;
-    align-items: baseline;
-    justify-content: center;
-    gap: 1.2cqh;
-    max-width: 100%;
-    font-size: 2cqh;
-    font-weight: 300;
-    line-height: 1.45;
-    color: var(--ink-2);
-    word-break: auto-phrase;
-    will-change: transform, opacity;
-  }
-  #heard .w:last-child { font-size: 3.2cqh; color: var(--ink); text-shadow: 0 0 2cqh #9fe9f533; }
-  #heard .w::before {
-    content: "";
-    flex: none;
-    width: 0.8cqh; height: 0.8cqh;
-    border-radius: 50%;
-    background: var(--c);
-    box-shadow: 0 0 1cqh var(--c);
-    transform: translateY(-0.25em);
-  }
-  #heard .none { font-size: 2cqh; font-weight: 300; letter-spacing: 0.08em; color: var(--ink-2); animation: breathe 3.2s ease-in-out infinite; }
-
-  /* おさら：コトハに向けた、まだ食べていないことば（席は 8つ。後ろの列の文字は玉の上、前の列は玉の下） */
-  #plate { position: relative; flex: none; height: 20cqh; }
-  .p-label { position: absolute; left: 0; top: 0; font-size: 1.35cqh; letter-spacing: 0.16em; color: var(--ink-3); white-space: nowrap; }
-  .p-label b { font-weight: normal; font-size: 1.6cqh; letter-spacing: 0.3em; color: var(--warm); margin-right: 0.6cqh; }
-  #dish {                                /* お皿（上から見た楕円） */
-    position: absolute; left: 3%; right: 3%; top: 30%; bottom: 3%;
-    border-radius: 50%;
-    border: 1px solid #ffffff1f;
-    background: radial-gradient(ellipse at 50% 42%, #ffffff12 0%, #ffffff07 55%, transparent 75%);
-    box-shadow: inset 0 -0.6cqh 1.6cqh #ffffff0c, 0 0 3cqh #ffb45410;
-    transition: box-shadow 0.8s, border-color 0.8s;
-  }
-  #dish::after { content: ""; position: absolute; inset: 20% 16%; border-radius: 50%; border: 1px solid #ffffff10; }
-  .eating #dish { border-color: #ffb45455; box-shadow: inset 0 -0.6cqh 1.6cqh #ffb45422, 0 0 4cqh #ffb45433; }
-  #p-items { position: absolute; inset: 0; }
-  .p-item { position: absolute; width: 0; height: 0; }
-  .p-item i {
-    position: absolute; left: -1.5cqh; top: -1.5cqh;
-    width: 3cqh; height: 3cqh;
-    border-radius: 50%;
-    background: radial-gradient(circle, #fff 0 16%, var(--c) 46%, transparent 72%);
-    box-shadow: 0 0 2.4cqh var(--c);
-  }
-  .p-item.new i { animation: land 0.9s ease-out; }
-  @keyframes land { 0% { transform: translateY(-4cqh) scale(1.8); opacity: 0; } 60% { opacity: 1; } }
-  .p-item span {
-    position: absolute; left: 0; width: 11.5cqh; margin-left: -5.75cqh;
-    text-align: center;
-    font-size: 1.3cqh; line-height: 1.35; letter-spacing: 0.02em;
-    color: var(--ink-2);
-    word-break: auto-phrase; overflow-wrap: anywhere;
+    font-size: var(--rs, 3cqh); line-height: 1.35; word-break: auto-phrase; overflow-wrap: anywhere;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;   /* 長いことばは 2行まで */
   }
-  .p-item.front span { top: 1.8cqh; }
-  .p-item.back span { bottom: 1.8cqh; }
-  #p-empty, #p-eat {
-    position: absolute; left: 0; right: 0; top: 56%;
-    text-align: center;
-    font-size: 1.7cqh; letter-spacing: 0.16em; color: var(--ink-3);
-    transition: opacity 0.6s;
-    pointer-events: none;
-  }
-  #p-eat { color: #ffd9a8; opacity: 0; }
-  .eating #p-eat { opacity: 1; animation: breathe 1.6s ease-in-out infinite; }   /* ゆっくり光るのは食べている間だけ（ふだんに付けると、うすく見えてしまう） */
-  .eating #p-empty, .has-plate #p-empty { opacity: 0; }
+  #bye { top: 69cqh; text-align: center; font-size: 2cqh; color: var(--ink-2); opacity: 0; transition: opacity 0.6s; }
+  .has-wait #bye { opacity: 1; }
+  .has-wait.is-read #bye { opacity: 0; }
 
-  /* おさらから、コトハのからだへのぼる玉（食べる場面） */
-  #flying { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
-  .fly { position: absolute; width: 0; height: 0; }
-  .fly i {
-    position: absolute; left: -1.5cqh; top: -1.5cqh;
-    width: 3cqh; height: 3cqh;
-    border-radius: 50%;
-    background: radial-gradient(circle, #fff 0 18%, var(--c) 46%, transparent 72%);
-    box-shadow: 0 0 3cqh var(--c), 0 0 6cqh #ffb45455;
-  }
+  /* 会話 */
+  #talk { top: 72cqh; height: 12cqh; }
+  #talk > div { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; transition: opacity 0.4s; }
+  #t-you { align-self: flex-end; max-width: 85%; font-size: 2.4cqh; line-height: 1.4; color: var(--ink-2); text-align: right;
+           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.4em; }
+  #t-reply { font-size: var(--ts, 4.6cqh); line-height: 1.35; white-space: nowrap; align-self: center; text-align: center; max-width: 100%; }
+  #t-reply.long { white-space: normal; overflow-wrap: anywhere; }
+  #t-reply.in { animation: in 0.5s ease-out; }
+  @keyframes in { 0% { opacity: 0; transform: translateY(1cqh); } }
+  #t-reply.dots { animation: breathe 1.2s ease-in-out infinite; }
+  @keyframes breathe { 50% { opacity: 0.35; } }
+  #idle { align-items: center; text-align: center; font-size: 2.9cqh; line-height: 1.5; word-break: auto-phrase; }
+  #talk:not(.on) #t-box, #talk.on #idle { opacity: 0; }
 
-  /* コトハの気分（小さく） */
-  #mood {
-    flex: none;
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 1.8cqh;
-    padding-top: 1.2cqh;
-    border-top: 1px solid #ffffff0f;
-  }
-  #mood .m-name { font-size: 1.3cqh; letter-spacing: 0.24em; color: var(--ink-2); white-space: nowrap; }
-  #mood .m-name small { display: block; margin-top: 0.3cqh; font-size: 1.3cqh; color: var(--ink-2); letter-spacing: 0.04em; }
-  #mood .bar { margin-top: 0.8cqh; height: 0.35cqh; border-radius: 0.2cqh; background: #ffffff12; overflow: hidden; }
-  #mood .bar i { display: block; height: 100%; width: 50%; background: var(--c); box-shadow: 0 0 1cqh var(--c); transition: width 1s, background 1s; }
+  /* 性格の羽の名前（羽の絵は canvas） */
+  #nature { bottom: 2.2cqh; display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-size: 1.9cqh; white-space: nowrap; }
+  #nature div { transition: color 1.5s; }
+  #nature .changed { color: var(--warm); transition: color 0.2s; }
 
-  .n-actions { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 1.6cqh; align-items: center; }
-  .btn {
-    min-height: 6cqh;
-    padding: 0.8cqh 1.6cqh;
-    border-radius: 1.2cqh;
-    border: 1px solid rgba(255,255,255,0.14);
-    background: linear-gradient(rgba(255,255,255,0.05), rgba(255,255,255,0.015));
-    font-size: 1.95cqh;
-    letter-spacing: 0.12em;
-    line-height: 1.3;
-    transition: background 0.2s, border-color 0.2s, transform 0.15s, box-shadow 0.2s;
-  }
-  .btn small { display: block; font-family: var(--label); font-size: 1cqh; letter-spacing: 0.32em; color: var(--ink-3); margin-top: 0.5cqh; }
-  .btn:hover, .btn.leap-hover { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.4); }
-  .btn:active { transform: scale(0.97); }
-  .n-guide { position: absolute; right: 0; top: 0; font-size: 1.45cqh; letter-spacing: 0.06em; color: var(--ink-2); white-space: nowrap; }
-  .n-guide b { font-weight: normal; color: #ffd9a8; }
-
-  /* Leap の案内（しばらく手がかざされないときだけ） */
-  #hint {
-    position: absolute; right: 3cqh; top: 1.4cqh;
-    font-size: 1.5cqh;
-    letter-spacing: 0.12em;
-    color: var(--accent);
-    opacity: 0;
-    transition: opacity 0.8s;
-    white-space: nowrap;
-    z-index: 1;
-  }
-  #hint.on { opacity: 1; animation: breathe 2.4s ease-in-out infinite; }
-  @keyframes breathe { 50% { opacity: 0.45; } }
-
-  /* ===================================================================
-     コトハの心（3D グラフ）。「コトハの心を見る」で開く
-     =================================================================== */
-  #mind, #growth {
-    position: absolute;
-    inset: 2cqh 1.6cqh;
-    z-index: 6;
-    display: flex;
-    flex-direction: column;
-    background: rgba(0, 6, 10, 0.97);
-    border: 1px solid rgba(63,224,240,0.25);
-    border-radius: 2cqh;
-    box-shadow: 0 0 6cqh #000;
-    opacity: 0; visibility: hidden;
-    transform: scale(0.97);
-    transition: opacity 0.4s, visibility 0.4s, transform 0.4s;
-    overflow: hidden;
-  }
-  .mind-open #mind { opacity: 1; visibility: visible; transform: none; }
-  .m-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 2cqh 2.4cqh 0; }
-  .m-head .title { font-size: 2.3cqh; letter-spacing: 0.2em; }
-  .m-head .btn { min-height: 5cqh; font-size: 1.8cqh; }
-  .m-time { flex: none; height: 0.3cqh; margin: 1.4cqh 2.4cqh 0; background: #ffffff10; }
-  .m-time i { display: block; height: 100%; width: 100%; background: var(--accent); opacity: 0.6; }
-  .graph { position: relative; flex: none; height: 68%; }
-  .m-foot {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    gap: 0.8cqh;
-    padding: 0 2.4cqh 2.4cqh;
-    font-size: 1.6cqh;
-    letter-spacing: 0.1em;
-    color: var(--ink-3);
-  }
-
-  #space {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    display: block;
-    cursor: grab;
-    touch-action: none;
-  }
-  #space:active { cursor: grabbing; }
-
-  /* グラフの上に重ねる文字（HUD） */
-  .hud {
-    position: absolute;
-    font-family: var(--mono);
-    pointer-events: none;
-  }
-  .hud .cap {
-    font-size: 1.05cqh;
-    letter-spacing: 0.35em;
-    color: var(--ink-3);
-  }
-  .hud .cap .jp { font-family: var(--jp); letter-spacing: 0.15em; margin-left: 0.8cqh; }
-
-  /* 左上：いまの ようす */
-  .hud-state { top: 2.4cqh; left: 2.6cqh; }
-  #state-value {
-    display: flex;
-    align-items: center;
-    gap: 1.1cqh;
-    margin-top: 0.8cqh;
-    font-size: 2.6cqh;
-    font-weight: 300;
-    letter-spacing: 0.14em;
-    white-space: nowrap;
-  }
-  #state-dot {
-    width: 1.3cqh; height: 1.3cqh;
-    border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 1.4cqh var(--accent);
-    flex: none;
-  }
-  .sleeping #state-dot { background: #8f86ff; box-shadow: 0 0 1.4cqh #8f86ff; }
-  .waking #state-dot   { background: #ffc040; box-shadow: 0 0 1.4cqh #ffc040; }
-  .awake #state-dot    { animation: pulse 1.6s ease-in-out infinite; }
-  .sleeping #state-dot { animation: pulse 4s ease-in-out infinite; }
-  .waking #state-dot   { animation: pulse 0.5s ease-in-out infinite; }
-  @keyframes pulse { 50% { opacity: 0.3; } }
-  #state-sub {
-    margin-top: 0.5cqh;
-    font-size: 1.25cqh;
-    letter-spacing: 0.22em;
-    color: var(--ink-2);
-  }
-
-  /* 右上：まんぷく */
-  .hud-fullness {
-    top: 1.4cqh; right: 1.4cqh; text-align: right;
-    padding: 1cqh 1.2cqh;                     /* 押せる（さわると、まんぷくの説明が出る）。枠の線は出さず、近づくと中が光る */
-    border-radius: 1cqh;
-    pointer-events: auto;
-    cursor: pointer;
-    transition: background 0.2s;
-  }
-  .hud-fullness:hover, .hud-fullness.leap-hover { background: rgba(255,255,255,0.07); }
-  .hud-fullness.on { background: rgba(255,255,255,0.10); }
-  .gauge {
-    display: grid;
-    grid-template-columns: repeat(20, 1fr);
-    gap: 0.3cqh;
-    width: 19cqh;
-    height: 1.5cqh;
-    margin: 1cqh 0 0 auto;
-  }
-  .gauge i {
-    display: block;
-    background: #ffffff14;
-    transform: skewX(-18deg);
-    transition: background 0.4s, box-shadow 0.4s;
-  }
-  .gauge-row {
-    display: flex;
-    justify-content: flex-end;
-    align-items: baseline;
-    gap: 1cqh;
-    margin-top: 0.7cqh;
-  }
-  #fullness-value { font-size: 2.6cqh; font-weight: 300; }
-  #fullness-word { font-size: 1.15cqh; letter-spacing: 0.25em; color: var(--ink-2); }
-
-  /* 下：X Y Z の数字 */
-  .hud-readout {
-    left: 0; right: 0; bottom: 1.2cqh;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    text-align: center;
-  }
-  /* 3つの欄は押せる（さわると、その軸の説明が出る）。枠の線は出さず、近づくと中が光る */
-  .hud-readout > div {
-    display: flex; flex-direction: column; gap: 0.2cqh;
-    margin: 0 1.2cqh; padding: 0.8cqh 0;
-    border-radius: 1cqh;
-    pointer-events: auto;
-    cursor: pointer;
-    transition: background 0.2s;
-  }
-  .hud-readout > div:hover, .hud-readout > div.leap-hover { background: rgba(255,255,255,0.07); }
-  .hud-readout > div.on { background: rgba(255,255,255,0.10); }
-  .hud-readout .name { font-family: var(--jp); font-size: 1.25cqh; letter-spacing: 0.2em; }
-  .hud-readout .v { font-size: 3.4cqh; font-weight: 300; letter-spacing: 0.04em; color: var(--ink); }
-  .hud-readout .x .name { color: var(--affection); }
-  .hud-readout .y .name { color: var(--energy); }
-  .hud-readout .z .name { color: var(--tension); }
-
-  /* 軸の説明カード（欄を押すと出て、AXIS_SECONDS 秒で消える）。グラフの下に出る */
-  #axis-card {
-    position: absolute;
-    z-index: 5;
-    left: 2.4cqh; right: 2.4cqh; top: calc(100% + 1cqh);
-    padding: 2cqh 2.4cqh 2.2cqh;
-    background: rgba(4, 16, 22, 0.98);
-    border: 1px solid rgba(255,255,255,0.12);
-    border-left: 0.5cqh solid var(--c, var(--accent));
-    border-radius: 1.2cqh;
-    font-family: var(--jp);
-    opacity: 0; transform: translateY(1cqh);
-    transition: opacity 0.3s, transform 0.3s;
-    pointer-events: none;
-    overflow: hidden;
-  }
-  #axis-card.show { opacity: 1; transform: none; }
-  #axis-card .title { font-size: 2.2cqh; font-weight: bold; color: var(--c); letter-spacing: 0.1em; }
-  #axis-card .lead { margin-top: 0.8cqh; font-size: 2.1cqh; color: var(--ink); }
-  #axis-card .row { margin-top: 1cqh; font-size: 1.6cqh; color: var(--ink-2); line-height: 1.6; display: flex; gap: 1cqh; }
-  #axis-card .row b { flex: none; color: var(--c); font-weight: normal; }
-  #axis-card .time { position: absolute; left: 0; bottom: 0; height: 0.3cqh; background: var(--c); opacity: 0.6; }
-
-  /* ===================================================================
-     コトハの そだち（性格・記憶・経験）。「コトハの そだちを見る」で開く。窓の形は #mind と同じ
-     =================================================================== */
-  #growth { overflow: hidden; }
-  .growth-open #growth { opacity: 1; visibility: visible; transform: none; }
-  .g-main { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 2cqh 2.6cqh 2.6cqh; }
-  .g-now { display: flex; align-items: baseline; gap: 1.6cqh; }
-  #g-stage { white-space: nowrap; font-size: 3.6cqh; font-weight: 300; letter-spacing: 0.08em; }
-  .g-now span { white-space: nowrap; font-size: 1.45cqh; color: var(--ink-2); }
-  .g-h { font-size: 1.9cqh; letter-spacing: 0.1em; margin-bottom: 0.8cqh; color: var(--ink); }
-  .g-h small { font-size: 1.5cqh; color: var(--ink-2); margin-left: 1.2cqh; letter-spacing: 0.04em; }
-  #g-chart { display: block; width: 100%; height: 14cqh; }
-  .g-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7cqh 3cqh; }
-  .g-bar { display: grid; grid-template-columns: 9.5cqh 1fr; align-items: center; font-size: 1.65cqh; }
-  .g-bar div { position: relative; height: 0.7cqh; border-radius: 0.35cqh; background: #ffffff16; }
-  .g-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0.35cqh; background: var(--accent); transition: width 1s; }
-  .g-bar.nature i { background: var(--warm); }
-  .g-bar u { position: absolute; top: -0.5cqh; bottom: -0.5cqh; width: 0.25cqh; background: var(--ink); }   /* 生まれたときの値 */
-  .g-mem { display: grid; grid-template-columns: 1fr 1fr; gap: 3cqh; font-size: 1.6cqh; line-height: 1.65; color: var(--ink-2); }
-  .g-mem p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .g-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1cqh; font-size: 1.4cqh; color: var(--ink-2); }
-  .g-nums b { display: block; font-family: var(--num); font-size: 3.6cqh; font-weight: 300; color: var(--ink); line-height: 1.2; }
-  #g-firsts { margin-top: 0.8cqh; font-size: 1.55cqh; line-height: 1.7; color: var(--ink-2); }
-  #g-firsts span { color: var(--ink-3); margin-right: 1.2cqh; }
-
-  /* 上の左：人への信頼（いつも出しておく） */
-  #trust { margin-top: 1.5cqh; width: 25cqh; }
-  #trust div { font-size: 1.55cqh; color: var(--ink-2); letter-spacing: 0.06em; }
-  #trust b { font-weight: normal; color: var(--ink); margin-left: 0.8cqh; }
-  #trust p { margin-top: 0.7cqh; height: 0.5cqh; border-radius: 0.25cqh; background: #ffffff16; }
-  #trust i { display: block; height: 100%; width: 0; border-radius: 0.25cqh; background: var(--warm); transition: width 2s; }
-
-  /* 右下の小さな接続ランプ（brain が止まると赤くなる） */
-  #link {
-    position: absolute;
-    right: 1.6cqh; bottom: 0.8cqh;
-    font-family: var(--mono);
-    font-size: 0.9cqh;
-    letter-spacing: 0.25em;
-    color: var(--ink-3);
-    z-index: 7;
-  }
-  #link::before {
-    content: "";
-    display: inline-block;
-    width: 0.6cqh; height: 0.6cqh;
-    border-radius: 50%;
-    background: var(--accent);
-    margin-right: 0.6cqh;
-    vertical-align: middle;
-  }
-  #link.lost { color: var(--warn); }
-  #link.lost::before { background: var(--warn); animation: pulse 1s infinite; }
+  /* スタッフ用：brain とつながっていないときだけ、右下に出る */
+  .stage > #link { left: auto; right: 1cqh; bottom: 0.5cqh; font-size: 1.1cqh; color: var(--ink-2); }
+  #link.lost { color: #ff8a6a; }
 </style>
 </head>
 <body>
 <div class="stage" id="stage">
-
-  <!-- 上：コトハのからだ（今日食べたことば） -->
-  <section id="body">
-    <div class="b-head">
-      <div>
-        <div class="era"><b>2127</b> · みんなで育てるペット</div>
-        <div class="b-title">コトハのからだ</div>
-        <div class="b-sub">みんなが話しかけた ことばで できている</div>
-        <div class="en">KOTOHA IS MADE OF EVERYONE'S WORDS</div>
-        <div id="trust"><div>ひとへの 信頼<b id="trust-name"></b></div><p><i id="trust-bar"></i></p></div>
-      </div>
-      <div class="b-count">
-        <div class="label">今日 たべた ことば</div>
-        <div><span id="count">0</span><span class="unit">こ</span></div>
-        <div class="people"><span class="label">来てくれた人</span><span id="people">0</span><span class="unit">人</span></div>
-      </div>
-    </div>
-    <div id="orbs"></div>
-    <div id="reading">
-      <div id="r-label"></div>
-      <div id="r-text"></div>
-      <div id="r-meta"></div>
-    </div>
-  </section>
-
-  <!-- 下：いま -->
-  <section id="now">
-    <span id="hint">✋ 手をかざして、さわってみて</span>
-    <div id="heard"></div>
-    <div id="plate">
-      <div class="p-label"><b>おさら</b>まだ たべていない ことば</div>
-      <div class="n-guide">「<b>ばいばい</b>」と言うと、コトハが たべるよ</div>
-      <div id="dish"></div>
-      <div id="p-items"></div>
-      <div id="p-empty">コトハに話しかけると、ことばが ここに のるよ</div>
-      <div id="p-eat">もぐもぐ…　コトハが ことばを たべているよ</div>
-    </div>
-    <div id="mood">
-      <div><div class="m-name">きもち<small id="m-aff">--</small></div><div class="bar"><i id="bar-aff" style="--c: var(--affection)"></i></div></div>
-      <div><div class="m-name">ストレス<small id="m-ten">--</small></div><div class="bar"><i id="bar-ten" style="--c: var(--tension)"></i></div></div>
-      <div><div class="m-name">おなか<small id="m-full">--</small></div><div class="bar"><i id="bar-full" style="--c: var(--accent)"></i></div></div>
-      <div><div class="m-name">ねむけ<small id="m-sleep">--</small></div><div class="bar"><i id="bar-sleep" style="--c: var(--sleep)"></i></div></div>
-      <div><div class="m-name">さみしさ<small id="m-lone">--</small></div><div class="bar"><i id="bar-lone" style="--c: #5aa8ff"></i></div></div>
-    </div>
-    <div class="n-actions">
-      <button class="btn" id="btn-mind">コトハの心を見る<small>KOTOHA'S MIND</small></button>
-      <button class="btn" id="btn-growth">コトハの そだちを見る<small>KOTOHA'S GROWTH</small></button>
-    </div>
-  </section>
-
-  <!-- おさらから、コトハのからだへのぼる玉 -->
-  <div id="flying"></div>
-
-  <!-- コトハの心（3D グラフ） -->
-  <section id="mind">
-    <div class="m-head">
-      <span class="title">コトハの心<span class="en" style="margin-left: 1.4cqh">KOTOHA'S MIND</span></span>
-      <button class="btn" id="btn-mind-close">とじる</button>
-    </div>
-    <div class="m-time"><i id="m-time"></i></div>
-    <div class="graph">
-      <canvas id="space"></canvas>
-
-      <div class="hud hud-state" id="state-box">
-        <div class="cap">STATE<span class="jp">いまの ようす</span></div>
-        <div id="state-value"><span id="state-dot"></span><span id="state-text">-</span></div>
-        <div id="state-sub">-</div>
-      </div>
-
-      <div class="hud hud-fullness" data-axis="f" data-leap-click>
-        <div class="cap">FULLNESS<span class="jp">まんぷく</span></div>
-        <div class="gauge" id="gauge"></div>
-        <div class="gauge-row">
-          <span id="fullness-word">-</span>
-          <span id="fullness-value">--%</span>
-        </div>
-      </div>
-
-      <div class="hud hud-readout">
-        <div class="x" data-axis="x" data-leap-click><span class="name">X 愛情</span><span class="v" id="x-value">-</span></div>
-        <div class="y" data-axis="y" data-leap-click><span class="name">Y エネルギー</span><span class="v" id="y-value">-</span></div>
-        <div class="z" data-axis="z" data-leap-click><span class="name">Z 緊張</span><span class="v" id="z-value">-</span></div>
-      </div>
-
-      <div id="axis-card"><div class="time"></div></div>
-    </div>
-    <div class="m-foot">
-      <div>コトハの気分は、来てくれた人みんなの接し方で動きます。</div>
-      <div>数字や まんぷくを押すと、説明が出るよ · グーでつかむと 回せるよ</div>
-    </div>
-  </section>
-
-  <!-- コトハの そだち（性格・記憶・経験） -->
-  <section id="growth" class="window">
-    <div class="m-head">
-      <span class="title">コトハの そだち</span>
-      <button class="btn" id="btn-growth-close">とじる</button>
-    </div>
-    <div class="m-time"><i id="g-time"></i></div>
-    <div class="g-main">
-      <div class="g-now"><div id="g-stage">-</div><span>来てくれた人 みんなの 接し方で、すこしずつ 育つ</span></div>
-      <div><div class="g-h">ひとへの 信頼<small>うまれた日から いままで</small></div><svg id="g-chart" role="img" aria-label="ひとへの信頼の移り変わり"></svg></div>
-      <div><div class="g-h">いまの ようす<small>すぐに かわる</small></div><div class="g-bars" id="g-state"></div></div>
-      <div><div class="g-h">せいかく<small>すこしずつ かわる（白い線は うまれたとき）</small></div><div class="g-bars" id="g-nature"></div></div>
-      <div class="g-mem">
-        <div><div class="g-h">みじかい 記憶</div><div id="g-short"></div></div>
-        <div><div class="g-h">ながい 記憶</div><div id="g-long"></div></div>
-      </div>
-      <div><div class="g-h">これまでの けいけん</div><div class="g-nums" id="g-nums"></div><div id="g-firsts"></div></div>
-    </div>
-  </section>
-
-  <div id="link">LIVE</div>
+  <canvas id="wing"></canvas>
+  <div id="title"></div>
+  <div id="reading"><div id="r-label"></div><div id="r-text"></div></div>
+  <div id="bye">「ばいばい」で つばさに なるよ</div>
+  <div id="talk">
+    <div id="t-box"><div id="t-you"></div><div id="t-reply"></div></div>
+    <div id="idle"></div>
+  </div>
+  <div id="nature"></div>
+  <div id="link"></div>
 </div>
 
-<script src="graph.js"></script>
 <script>
 // =====================================================================
 //  0. 会場で変えてよい値
 // =====================================================================
-const READ_SECONDS = 6;      // 玉を 1つ開いて読ませる間隔（秒）
-const READ_HOLD = 12;        // 玉を押したら、その玉をこの秒数読ませる
-const MAX_ORBS = 150;        // 玉を新しいものからいくつまで出すか
-const AUTO_TURN = 0.025;     // 玉のボールがひとりでに回る速さ（1秒に何ラジアン）
-const BALL_TURN = Math.PI / 2;   // 玉のボール：手（マウス・Leap のグー）を画面の横はばの半分動かすと、何ラジアン回るか（π/2＝90度。端から端で 180度）
-const BALL_SPIN = 2.5;       // 玉のボール：はじいたあと、回り続ける勢いがへる速さ（大きいほど早く止まる）
-const BALL_MAX_SPIN = 6;     // 玉のボール：はじいたときの勢いの上限（1秒に何ラジアン。6＝1秒に約1回転）
-const BALL_REST = 8;         // 玉のボール：手をはなしてこの秒数は、ひとりでに回らない・「いま たべた」へ戻らない
-const ALONE_AFTER = 8;       // 近くに人がいなくなってこの秒数で、呼びこみの画面（上を大きく）
-const GRAPH_SECONDS = 45;    // コトハの心（3D グラフ）を自動で閉じる秒数
+const READ_SECONDS = 7;      // だれも話していないとき、羽を 1枚ずつ光らせて読ませる間隔（秒）
+const READ_HOLD = 12;        // 羽を押したら、指をはなしてもこの秒数読ませる
+const TOUCH_KEEP = 2;        // 羽から指がはなれても、この秒数はことばを残す
+const TOUCH_STEADY = 0.12;   // となりの羽に移るまで、指がそこにある秒数（ちらつきを止める）
 const HINT_AFTER = 30;       // 手をかざさない時間がこの秒数続いたら、Leap の案内を出す
-const HEARD_SECONDS = 10;    // 聞こえたことばを出す秒数（brain の meal.py の HEARD_SECONDS とそろえる）
-const FLY_SECONDS = 1.6;     // 食べる：おさらの玉が、コトハのからだへのぼる秒数
-const FLY_GAP = 0.25;        // 食べる：玉が 1つずつ、この秒数ずつずれてのぼる
-const ATE_EACH = 3.5;        // 食べ終わったあと、食べたことばを 1つずつ「いま たべた ことば」として読ませる秒数
-const NOTICE_SECONDS = 8;    // 「コトハが すこし そだった」「思い出している ことば」を読ませる秒数
-const ATE_MAX = 6;           // 食べたことばを、新しいものからいくつまで読ませるか
+const LAND_SECONDS = 1.8;    // 食べ終わって、羽がつばさにおさまるまでの秒数
+const LAND_GAP = 0.45;       // 羽が 1枚ずつ、この秒数ずつずれておさまる
+const ATE_EACH = 3.5;        // おさまったことばを 1つずつ読ませる秒数
+const ATE_MAX = 6;           // 新しいものからいくつまで読ませるか
+const NOTICE_SECONDS = 8;    // 「ひとを すこし 信じるようになった」「思い出している ことば」を読ませる秒数
+const REPLY_KEEP = 3;        // 返事が出てからこの秒数は、次のことばが聞こえても、返事を残す
+const CHANGED = 0.003;       // 性格がこれより変わったら、その羽を光らせる
+const FLAP_EVERY = 14;       // だれも話していないとき、この秒数ごとにゆっくり羽ばたく
 
-// おさらの席（8つ）：左から x（横はばの %）、y（おさらの高さの %）、後ろの列（文字を玉の上に出す）か。
-// 前の列のまん中から順にうめる
-const SLOTS = [
-  [37.5, 64, false], [62.5, 64, false], [37.5, 44, true], [62.5, 44, true],
-  [12.5, 64, false], [87.5, 64, false], [12.5, 44, true], [87.5, 44, true],
-];
+const NATURE = [["trust", "信頼"], ["sociability", "人なつっこさ"], ["curiosity", "好奇心"], ["caution", "慎重さ"]];
 
-// 言語ごとの玉の色（点数では変えない）。lang は voice.py の文字にする AI が返す "ja" "en" など
-const LANG = {
-  ja: { name: "日本語",   color: "#ffb454" },
-  en: { name: "English",  color: "#3fe0d0" },
-  fr: { name: "Français", color: "#a98bff" },
-  zh: { name: "中文",     color: "#ff6fae" },
-  tr: { name: "Türkçe",   color: "#5aa8ff" },
-};
-const OTHER_LANG = { name: "", color: "#9fb0bb" };
-function langOf(code) { return LANG[String(code || "").slice(0, 2).toLowerCase()] || OTHER_LANG; }
-
+// コトハの体の色：水色・オレンジ・ピンク・クリーム
+const COLORS = ["#4fd6bb", "#ffc766", "#fb9fcb", "#fdeedd"];   // 信頼＝水色、人なつっこさ＝オレンジ、好奇心＝ピンク、慎重さ＝クリーム
 
 // =====================================================================
-//  1. brain から値をもらう（0.5秒ごと）。?demo のときは、にせの brain（下の 6）から
+//  1. brain から値をもらう（0.5秒ごと）。?demo のときは、にせの brain（下の 7）から
 // =====================================================================
 const params = new URLSearchParams(location.search);
 const DEMO = params.has("demo");
-const stage = document.getElementById("stage");
 const $ = id => document.getElementById(id);
-
-let latest = null;           // いちばん新しい /state
-let scene = "normal";
-let nearAt = performance.now();       // 最後に近くに人がいた時刻
-
-async function getState() {
-  if (DEMO) return demo.state();
-  const res = await fetch("/state", { cache: "no-store" });
-  return await res.json();
-}
+const stage = $("stage"), canvas = $("wing"), g = canvas.getContext("2d");
+let scene = "normal", talking = false;
 
 async function update() {
   const link = $("link");
   try {
-    const data = await getState();
-    latest = data;
-    receive(data);
-    link.textContent = DEMO ? "DEMO" : "LIVE";
+    const data = DEMO ? demo.state() : await (await fetch("/state", { cache: "no-store" })).json();
+    scene = data.scene || "normal";
+    syncMotes(data.plate || [], data.eating || []);
+    syncWing(data.wing || []);
+    showTitle(data.met ?? 0);
+    showNature(data.nature);
+    syncNotice(data.notice);
+    showTalk(data);
+    link.textContent = DEMO ? "DEMO" : "";
     link.className = "";
   } catch (e) {
     // brain.py が止まっているとき。画面は最後のまま残す
@@ -818,663 +142,649 @@ async function update() {
     link.className = "lost";
   }
 }
-function receive(data) {
-  const now = performance.now();
-  const next = data.scene || "normal";
-  if (next !== scene && next === "eat") { closeMind(); closeGrowth(); }   // 食べ始めたら、コトハの心を閉じる（食べるところを見てもらう）
-  scene = next;
-  if (data.near) nearAt = now;
 
-  syncPlate(data.plate || [], data.eating || []);       // 先におさら（食べる玉は、おさらの場所から飛ぶため）
-  syncOrbs(data.messages || []);
-  syncHeard(data.heard || []);
-  showMood(data);
-  showCounts(data);
-  showGrowth(data);
-  syncNotice(data.notice);
-  kotohaGraph.update(data);
+let met = null;
+function showTitle(n) {
+  if (n === met) return;
+  met = n;
+  $("title").innerHTML = n ? `<b>${Number(n)}</b><span>人と 出会って<br>できた つばさ</span>` : "<span>これから みんなと<br>つくる つばさ</span>";
 }
 
 
 // =====================================================================
-//  2. 上：コトハのからだ（今日食べたことば。光の玉）
+//  2. 羽の絵（先に 1枚ずつ描いておき、毎フレームはそれを回して並べるだけ）
 // =====================================================================
-const orbsBox = $("orbs");
-const orbs = new Map();      // no → { el, msg, p（ボールの表面の場所）, depth }
-const GOLDEN = 2.399963;     // 玉をむらなく散らす角度（黄金角）
-let orbsReady = false;       // 最初の読みこみが済んだか（それより後にふえた玉は、食べたばかりの玉）
-const ateQueue = [];         // 食べたばかりで、まだ読ませていない玉の番号
-let ateNo = null, ateUntil = 0;
+// 羽の形：根もと u=0 〜 先 u=1 の、はばの割合。絵も、さわったかの判定も、これを使う
+function vane(u) { return u <= 0 || u >= 1 ? 0 : 1.36 * Math.pow(u, 0.62) * Math.pow(1 - Math.pow(u, 2.3), 0.92); }
+const BEND = 0.3;            // 先が少し曲がる量（はばの半分の何倍か）
 
-// ---- 玉のボール（左右・上下、どこへでも回る） ----
-// 玉は、ボールの表面の決まった場所（番号で決まる。開き直しても同じ）にある。
-// ボールの向きを 3×3 の表（回転）で持ち、つかんで動かすと、その分だけ回す。
-let ball = [1, 0, 0, 0, 1, 0, 0, 0, 1];   // ボールの向き
-let spin = { x: 0, y: 0 };                 // はじいたあとの回る勢い（1秒に何ラジアン。x＝左右、y＝上下）
-let restUntil = 0;                         // この時刻までは、ひとりでに回らない
-
-function turn(m, axis, angle) {            // 表 m を、軸 axis のまわりに angle だけ回したものにする（画面から見た軸）
-  if (!angle) return m;
-  const [x, y, z] = axis, c = Math.cos(angle), s = Math.sin(angle), k = 1 - c;
-  const r = [c + x * x * k, x * y * k - z * s, x * z * k + y * s,
-             y * x * k + z * s, c + y * y * k, y * z * k - x * s,
-             z * x * k - y * s, z * y * k + x * s, c + z * z * k];
-  const o = [];
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o.push(r[i * 3] * m[j] + r[i * 3 + 1] * m[3 + j] + r[i * 3 + 2] * m[6 + j]);
-  return tidy(o);
-}
-function tidy(m) {                         // 計算のずれで、表がゆがまないように整える
-  const a = [m[0], m[3], m[6]], b = [m[1], m[4], m[7]];
-  const n = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
-  const A = n(a), dot = A[0] * b[0] + A[1] * b[1] + A[2] * b[2];
-  const B = n([b[0] - dot * A[0], b[1] - dot * A[1], b[2] - dot * A[2]]);
-  const C = [A[1] * B[2] - A[2] * B[1], A[2] * B[0] - A[0] * B[2], A[0] * B[1] - A[1] * B[0]];
-  return [A[0], B[0], C[0], A[1], B[1], C[1], A[2], B[2], C[2]];
-}
-function place(o) {                        // 玉の今の場所（x：右、y：下、z：手前が +）
-  const [px, py, pz] = o.p, m = ball;
-  return [m[0] * px + m[1] * py + m[2] * pz, m[3] * px + m[4] * py + m[5] * pz, m[6] * px + m[7] * py + m[8] * pz];
-}
-function spinBall(dx, dy) {                // 横に dx・縦に dy ラジアン回す（右へ動かすと、手前の玉が右へ）
-  ball = turn(ball, [0, 1, 0], dx);
-  ball = turn(ball, [1, 0, 0], -dy);
+function mix(a, b, k) {      // 2つの色をまぜる
+  const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const A = p(a), B = p(b);
+  return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, "0")).join("");
 }
 
-// 番号から、毎回同じ 0〜1 の数を作る（ページを開き直しても玉の場所が変わらない）
+function outline(c, L, W, side) {   // side：0＝全体、-1＝左半分、1＝右半分
+  const N = 40, x = (u, s) => W * (BEND * u * u + s * vane(u)), U = i => 1 - Math.pow(1 - i / N, 2);   // 先のほうは細かく（まるく見えるように）
+  c.beginPath();
+  c.moveTo(0, 0);
+  for (let i = 1; i <= N; i++) c.lineTo(x(U(i), side === 1 ? 0 : -1), -L * U(i));
+  for (let i = N - 1; i >= 0; i--) c.lineTo(x(U(i), side === -1 ? 0 : 1), -L * U(i));
+  c.closePath();
+}
+
+const PAD = 6;
+function sprite(L, W, color) {      // color が null のときは、線だけの羽
+  const s = document.createElement("canvas");
+  s.width = Math.ceil(W * 3.4) + PAD * 2; s.height = Math.ceil(L) + PAD * 2;
+  s.ox = W * 1.5 + PAD; s.oy = L + PAD;      // 根もとの場所
+  s.L = L; s.W = W;
+  const c = s.getContext("2d");
+  c.translate(s.ox, s.oy);
+  c.lineJoin = "round";
+  if (!color) {
+    outline(c, L, W, 0);
+    c.fillStyle = "#1a4850"; c.fill();
+    c.strokeStyle = "#5e9c9e"; c.lineWidth = Math.max(1, W * 0.05); c.stroke();
+    return s;
+  }
+  const along = (a, b, d) => { const f = c.createLinearGradient(0, 0, W * BEND, -L); f.addColorStop(0, a); f.addColorStop(0.62, b); f.addColorStop(0.86, d); return f; };   // 上に重なる羽のかげになる所は、暗い
+  outline(c, L, W, 0);
+  c.fillStyle = along(mix(color, "#1c6a70", 0.5), mix(color, "#1c6a70", 0.08), mix(color, "#ffffff", 0.22)); c.fill();
+  outline(c, L, W, -1);              // 左半分に光が当たる（粘土のような、つやのある羽）
+  c.fillStyle = along("#ffffff00", "#ffffff30", "#ffffff4c"); c.fill();
+  // 細い毛の線
+  c.save(); outline(c, L, W, 0); c.clip();
+  c.lineWidth = Math.max(0.7, W * 0.02);
+  for (let u = 0.16; u < 0.97; u += 0.042) {
+    const x0 = W * BEND * u * u, y0 = -L * u, r = W * 1.15;
+    c.strokeStyle = "#06262e1c"; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(x0 + r * 0.5, y0 - r * 0.45, x0 + r, y0 - r * 1.15); c.stroke();
+    c.strokeStyle = "#ffffff20"; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(x0 - r * 0.5, y0 - r * 0.45, x0 - r, y0 - r * 1.15); c.stroke();
+  }
+  c.restore();
+  // まん中のじく
+  c.beginPath(); c.moveTo(0, 0);
+  for (let u = 0.05; u <= 0.93; u += 0.04) c.lineTo(W * BEND * u * u, -L * u);
+  c.strokeStyle = mix(color, "#fffaf0", 0.65); c.lineWidth = Math.max(1, W * 0.07); c.lineCap = "round"; c.stroke();
+  outline(c, L, W, 0);               // ふち（重なった羽が、1枚ずつ見えるように）
+  c.strokeStyle = "#06222abb"; c.lineWidth = Math.max(1, W * 0.06); c.stroke();
+  return s;
+}
+
+let U = 1, W0 = 1, H0 = 1, dpr = 1;    // U＝画面の高さの 1%
+let art = [], artMote = [], artEmpty = [], artNature = [], artNatureEmpty = null;
+function resize() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  W0 = stage.clientWidth; H0 = stage.clientHeight; U = H0 / 100;
+  canvas.width = Math.round(W0 * dpr); canvas.height = Math.round(H0 * dpr);
+  const k = U * dpr;
+  const sizes = [0, 1, 2, 3].map(kind => { const all = feathers.filter(f => f.kind === kind); return [Math.max(...all.map(f => f.len)) * SCALE * k, Math.max(...all.map(f => f.w)) * SCALE * k]; });
+  art = sizes.map(([l, w]) => COLORS.map(c => sprite(l, w, c)));
+  artEmpty = sizes.map(([l, w]) => sprite(l, w, null));
+  artMote = COLORS.map(c => sprite(6.4 * k, 1.35 * k, c));
+  artNature = COLORS.map(c => sprite(9.5 * k, 1.95 * k, c));
+  artNatureEmpty = sprite(9.5 * k, 1.95 * k, null);
+}
+
+function drawSprite(s, x, y, a, L, W, alpha, glow, color) {   // 根もと (x, y)・向き a（0＝上、右まわり）・長さ L・はば W で描く
+  if (alpha <= 0.01 || L <= 0.5) return;
+  g.save();
+  g.globalAlpha = alpha;
+  g.translate(x, y); g.rotate(a);
+  g.scale(W / s.W, L / s.L);
+  if (glow > 0.01) { g.shadowColor = color || "#fff3d0"; g.shadowBlur = 3.2 * U * dpr * glow; }
+  g.drawImage(s, -s.ox, -s.oy);
+  if (glow > 0.01) {                 // 光っている羽は、白っぽく明るくする
+    g.shadowBlur = 0; g.globalCompositeOperation = "lighter"; g.globalAlpha = alpha * 0.2 * glow;
+    g.drawImage(s, -s.ox, -s.oy);
+  }
+  g.restore();
+}
+
+
+// =====================================================================
+//  3. つばさ
+// =====================================================================
 function hash(n) { const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); }
+function colorOf(w) { return Math.max(0, NATURE.findIndex(([key]) => key === w.grow)); }   // 羽の色＝そのことばで、いちばん育った性格（brain の life.py が決める）
 
-function syncOrbs(messages) {
-  const list = messages.slice(-MAX_ORBS);
-  const keep = new Set(list.map(m => m.no));
-  for (const [no, o] of orbs) if (!keep.has(no)) { o.el.remove(); orbs.delete(no); }
-  const added = [];
-  for (const m of list) {
-    if (orbs.has(m.no)) continue;
-    const el = document.createElement("button");
-    el.className = "orb";
-    el.type = "button";
-    el.style.setProperty("--c", langOf(m.lang).color);
-    el.innerHTML = '<i></i><span class="tag">いま たべた</span>';
-    el.addEventListener("click", () => { if (!dragMoved) openOrb(m.no, READ_HOLD); });
-    orbsBox.appendChild(el);
-    // ボールの表面にむらなく散らす（高さは番号から、まわりの角度は黄金角）
-    const y = 0.92 * (1 - 2 * hash(m.no)), r = Math.sqrt(1 - y * y), a = m.no * GOLDEN;
-    orbs.set(m.no, { el, msg: m, p: [r * Math.sin(a), y, r * Math.cos(a)], depth: 1 });
-    added.push(m.no);
+// コトハの翼の絵（右の翼）から写し取った骨格。数字は、その絵の中の場所（ピクセル）
+const BALL = [498.5, 55];              // 玉のような関節。羽ばたくときの中心
+const TURN = -37 * Math.PI / 180;      // 縦の画面に大きく入るように、翼を持ち上げる
+const SCALE = 0.187, AT = [7.2, 31];   // 大きさと、玉の場所（画面の高さの何%か）
+function curve(points, n = 48) {       // 点をなめらかにつなぎ、長さで等分する
+  const P = [points[0], ...points, points[points.length - 1]], raw = [];
+  for (let i = 1; i < P.length - 2; i++) for (let k = 0; k < 16; k++) {
+    const t = k / 16, [a, b, c, d] = [P[i - 1], P[i], P[i + 1], P[i + 2]];
+    raw.push([0, 1].map(j => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t)));
   }
-  if (orbsReady && added.length) {         // 食べたばかりの玉：ぱっと光らせて、順に読ませる
-    for (const no of added) { const o = orbs.get(no); o.el.classList.add("arrive"); }
-    ateQueue.push(...added);
-    while (ateQueue.length > ATE_MAX) ateQueue.shift();
+  raw.push(points[points.length - 1]);
+  const len = [0]; for (let i = 1; i < raw.length; i++) len.push(len[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]));
+  const out = []; let j = 1;
+  for (let i = 0; i <= n; i++) { const L = len[len.length - 1] * i / n; while (j < raw.length - 1 && len[j] < L) j++; const k = (L - len[j - 1]) / (len[j] - len[j - 1] || 1); out.push([0, 1].map(q => raw[j - 1][q] + (raw[j][q] - raw[j - 1][q]) * k)); }
+  return out;
+}
+const on = (c, s) => { const x = Math.max(0, Math.min(1, s)) * (c.length - 1), i = Math.min(c.length - 2, Math.floor(x)), k = x - i; return [0, 1].map(j => c[i][j] + (c[i + 1][j] - c[i][j]) * k); };
+
+const LEAD = curve([[500, 53], [530, 45], [565, 37], [630, 35], [690, 41], [740, 60], [783, 89]]);   // 上がわの、弓なりの骨
+const FINGER1 = curve([[502, 58], [535, 60], [575, 72], [620, 97], [660, 133], [690, 169]]);          // 指の骨（長い）
+const FINGER2 = curve([[502, 60], [520, 74], [541, 103], [561, 143], [575, 178], [585, 209]]);        // 指の骨（短い）
+const ARM = curve([[498, 57], [495, 85], [487, 128]]);                                                // 玉からひじ
+const STRUT = curve([[491, 130], [496, 150], [494, 178], [489, 201]]);                                // ひじから下へのびる細い骨
+const FOREARM = curve([[490, 128], [466, 137], [440, 153], [423, 171], [411, 192]]);                  // ひじから体へ
+const EDGE_A = curve([[783, 89], [748, 79], [715, 85], [692, 102], [684, 128], [690, 169]]);          // えぐれたふち
+const EDGE_B = curve([[690, 169], [668, 147], [640, 140], [612, 148], [592, 170], [585, 209]]);
+const EDGE_C = curve([[585, 209], [571, 183], [545, 170], [518, 173], [499, 188], [489, 201]]);
+const EDGE_D = curve([[489, 201], [478, 179], [455, 169], [430, 175], [411, 192]]);
+const ARMSTRUT = curve([[498, 57], [495, 85], [491, 128], [496, 150], [494, 178], [489, 201]]);
+
+// 骨と骨の間に、羽をならべる：[左の骨, 右の骨, ふち, [外がわの列から順の枚数]]
+const PANELS = [[LEAD, FINGER1, EDGE_A, [11, 9, 7, 5]], [FINGER1, FINGER2, EDGE_B, [9, 8, 6, 4]], [FINGER2, ARMSTRUT, EDGE_C, [7, 6, 5, 3]], [STRUT, FOREARM, EDGE_D, [5, 3]]];
+// 骨に生えているとげ（コトハの体の一部。羽ではないので、ことばはのらない・さわれない）：[根もと x, y, 先 x, y, はばの半分, 色]
+const MINT = "#5fdcc2", GOLD = "#ffcb74", ROSE = "#fba6ce", MILK = "#d8f3e2";
+const SPIKES = [[696, 38, 740, 53, 4.2, "#fbe6cf"], [658, 32, 702, 36, 5, GOLD], [622, 37, 663, 37, 4.6, MILK], [632, 34, 677, 24, 5.4, MILK], [610, 33, 648, 21, 5.4, MINT],
+  [581, 29, 638, 12, 7.2, ROSE], [577, 34, 620, 27, 5.2, ROSE], [526, 37, 582, 2, 8.6, GOLD], [545, 33, 597, 16, 7.4, MINT], [506, 47, 533, 15, 5.8, GOLD], [536, 45, 600, 35, 5.4, MINT], [507, 54, 541, 31, 6.6, MINT],
+  [438, 146, 465, 117, 5, "#fbc4da"], [420, 166, 444, 135, 4.8, "#e6faf2"]];
+
+const feathers = [];
+function patch(b0, b1, edge, s, v) {   // 2本の骨の間の場所（s：0＝付け根〜1＝ふち、v：0＝左の骨〜1＝右の骨）
+  const p = on(b0, s), q = on(b1, s), e = on(edge, v), p1 = on(b0, 1), q1 = on(b1, 1), k = s * s;
+  return [0, 1].map(j => p[j] + (q[j] - p[j]) * v + k * (e[j] - p1[j] - (q1[j] - p1[j]) * v));
+}
+PANELS.forEach(([b0, b1, edge, counts], panel) => counts.forEach((n, row) => {
+  const small = panel === 3, tip = small ? [1.0, 0.62][row] : [1.0, 0.78, 0.57, 0.38][row], root = small ? tip - 0.62 : tip - [0.46, 0.42, 0.38, 0.32][row];
+  for (let i = 0; i < n; i++) {
+    const v = (i + 0.5) / n, seed = feathers.length;
+    const b = patch(b0, b1, edge, Math.max(0.02, root), v), t = patch(b0, b1, edge, tip, v);
+    const l = patch(b0, b1, edge, tip - 0.1, (i) / n), r = patch(b0, b1, edge, tip - 0.1, (i + 1) / n);
+    feathers.push({ kind: small ? row + 2 : row, panel, v, seed, b, t, w: Math.hypot(r[0] - l[0], r[1] - l[1]) * 0.5 * 1.42 });
   }
-  orbsReady = true;
+}));
+for (const f of feathers) Object.assign(f, { len: Math.hypot(f.t[0] - f.b[0], f.t[1] - f.b[1]), word: null, grow: 0, glow: 0, lift: 0, born: 0 });
+
+// 羽がうまる順番：玉に近い羽から。どの数のときも、つばさの形に見える
+const slots = feathers.map((f, i) => i).sort((p, q) => {
+  const s = f => (f.panel === 3 ? 0.35 : (3 - f.kind) * 0.24) + hash(f.seed + 11) * 0.3;
+  return s(feathers[p]) - s(feathers[q]);
+});
+const drawOrder = feathers.map((f, i) => i).sort((p, q) => feathers[p].kind - feathers[q].kind || p - q);
+
+let fold = 0, foldV = 0, pull = 0;     // つばさの閉じぐあい（0＝ひらいている）。pull は、グーでつかんで動かした分
+let flapAt = -99, flapN = 0, flapSize = 0;
+function flap(n, size) { flapAt = performance.now() / 1000; flapN = n; flapSize = size; }
+
+function spot(p, time) {               // 絵の中の場所 → 画面の場所。羽ばたくと、骨が玉のまわりに、うでのほうへ閉じる
+  const dx = p[0] - BALL[0], dy = p[1] - BALL[1], d = Math.hypot(dx, dy);
+  let a = Math.atan2(dy, dx); const arm = 2.05;
+  if (a < arm && a > -2.4) a = arm - (arm - a) * (1 - 0.42 * fold) + Math.sin(time * 0.9 - d * 0.012) * 0.00007 * d;
+  a += TURN;
+  const near = d * (1 - 0.18 * Math.max(0, fold));   // 閉じるときは少し手前にすぼまる（先が画面から出ないように）
+  return [(AT[0] + near * SCALE * Math.cos(a)) * U, (AT[1] + near * SCALE * Math.sin(a)) * U];
+}
+function pose(f, time) {               // 羽の今の場所・向き・長さ（画面の座標）
+  const b = spot(f.b, time), t = spot(f.t, time), dx = t[0] - b[0], dy = t[1] - b[1];
+  const a = Math.atan2(dx, -dy) + Math.sin(time * 1.6 + f.seed * 1.3) * 0.008;
+  return { x: b[0], y: b[1], a, L: Math.hypot(dx, dy) * (1 + 0.06 * f.lift), W: f.w * SCALE * U * (1 - 0.3 * Math.max(0, fold)) * (1 + 0.18 * f.lift) };
 }
 
-// グー（Leap）・マウス・タッチでつかんで動かすと、ボールがその向きに回る。はなすと少し回り続ける
+let wingReady = false;
+const ateQueue = [];                   // おさまったばかりで、まだ読ませていない羽
+function syncWing(words) {
+  const now = performance.now() / 1000;
+  const bySlot = new Map(words.map(w => [w.slot, w]));
+  let order = 0;
+  slots.forEach((index, slot) => {
+    const f = feathers[index], w = bySlot.get(slot) || null;
+    if ((f.coming || (f.word && f.word.id) || null) === (w && w.id)) return;   // もうある・今飛んでくる途中
+    if (!wingReady) { f.word = w; f.born = now + 0.15 + slot * 0.018; return; }   // 開いたとき：付け根から順に生える
+    if (!w) { f.word = null; f.coming = null; f.grow = 0; return; }
+    f.coming = w.id;
+    land(w, f, order++);                                                            // 食べ終わった：羽が飛んできておさまる
+  });
+  wingReady = true;
+}
+
+
+// =====================================================================
+//  4. まだつばさになっていない羽（話したことば → 浮かぶ → 食べると舞う → つばさにおさまる）
+// =====================================================================
+const motes = [];                      // { id, text, color, state: "wait"/"swirl"/"land"/"gone", x, y, a, L, W }
+function newMote(w) {
+  const m = { id: w.id, text: w.text, color: colorOf(w), state: "wait", at: performance.now() / 1000,
+              x: W0 * 0.8, y: 75 * U, a: 1.2, L: 1 * U, W: 0.4 * U };
+  motes.push(m);
+  return m;
+}
+function syncMotes(plate, eating) {
+  const time = performance.now() / 1000;
+  for (const w of plate) if (!motes.some(m => m.id === w.id && m.state === "wait")) newMote(w);
+  for (const w of eating) {
+    const m = motes.find(m => m.id === w.id && m.state === "wait") || (motes.some(m => m.id === w.id && m.state === "swirl") ? null : newMote(w));
+    if (m) { m.state = "swirl"; m.at = time; m.text = w.text; }
+  }
+  const alive = new Set([...plate, ...eating].map(w => w.id));
+  for (const m of motes) {
+    if (m.state === "wait" && !alive.has(m.id)) { m.state = "gone"; m.at = time; }
+    if (m.state === "swirl" && !alive.has(m.id)) { if (!m.free) m.free = time; if (time - m.free > 3) { m.state = "gone"; m.at = time; } }   // つばさに場所がないとき
+  }
+  stage.classList.toggle("has-wait", plate.length > 0);
+}
+function land(word, f, order) {
+  const time = performance.now() / 1000;
+  let m = motes.find(m => m.state === "swirl" && m.text === word.text);
+  if (!m) { m = newMote({ id: -1, text: word.text }); m.color = colorOf(word); m.x = W0 * 0.5; m.y = 66 * U; }
+  m.state = "land"; m.at = time + order * LAND_GAP; m.f = f; m.word = word; m.from = null; m.id = -1;
+}
+
+function moveMotes(dt, time) {
+  const waiting = motes.filter(m => m.state === "wait"), swirl = motes.filter(m => m.state === "swirl");
+  for (const m of motes) {
+    let to = null, speed = 3;
+    if (m.state === "wait") {          // つばさの下に、ならんで浮かぶ
+      const i = waiting.indexOf(m), gap = Math.min(5.2 * U, W0 * 0.8 / waiting.length);
+      to = { x: W0 / 2 + (i - (waiting.length - 1) / 2) * gap - 1.5 * U, y: (67.6 + 0.5 * Math.sin(time * 1.3 + m.id)) * U,
+             a: 0.75 + 0.14 * Math.sin(time * 1.1 + m.id * 2), L: 6 * U, W: 1.3 * U };
+    } else if (m.state === "swirl" || (m.state === "land" && time < m.at)) {   // 食べている間：つばさの前を、くるくる舞う
+      const i = Math.max(0, swirl.indexOf(m)), p = time * 0.9 + i * Math.PI * 2 / Math.max(1, swirl.length);
+      to = { x: W0 * (0.52 + 0.3 * Math.cos(p)), y: (37 + 14 * Math.sin(p) + 3 * Math.sin(p * 2.3 + i)) * U, a: p + Math.PI + 0.5 * Math.sin(time * 2 + i), L: 8 * U, W: 1.7 * U };
+      speed = 1.8;
+    } else if (m.state === "land") {
+      if (!m.from) m.from = { x: m.x, y: m.y, a: m.a, L: m.L, W: m.W };
+      const k = Math.min(1, (time - m.at) / LAND_SECONDS), e = k * k * (3 - 2 * k), q = pose(m.f, time), o = m.from;
+      const da = Math.atan2(Math.sin(q.a - o.a), Math.cos(q.a - o.a));         // 近いほうに回る
+      m.x = o.x + (q.x - o.x) * e; m.y = o.y + (q.y - o.y) * e - Math.sin(Math.PI * k) * 6 * U; m.a = o.a + da * e;
+      m.L = o.L + (q.L - o.L) * e * e; m.W = o.W + (q.W - o.W) * e * e; m.blend = e;
+      if (k >= 1) {
+        m.f.word = m.word; if (m.f.coming === m.word.id) m.f.coming = null; m.f.grow = 1; m.f.born = 0; m.f.glow = 1.6; m.state = "end";
+        ateQueue.push(m.f); while (ateQueue.length > ATE_MAX) ateQueue.shift();
+        if (!motes.some(x => x.state === "land" && x !== m)) flap(2, 0.34);     // 全部おさまったら、うれしくて羽ばたく
+      }
+      continue;
+    }
+    if (to) {
+      const e = 1 - Math.exp(-speed * dt);
+      for (const key of ["x", "y", "L", "W"]) m[key] += (to[key] - m[key]) * e;
+      m.a += Math.atan2(Math.sin(to.a - m.a), Math.cos(to.a - m.a)) * e;
+    }
+    if (m.state === "gone") { m.y -= 3 * U * dt; if (time - m.at > 1) m.state = "end"; }
+  }
+  for (let i = motes.length - 1; i >= 0; i--) if (motes[i].state === "end") motes.splice(i, 1);
+}
+function drawMotes(time) {
+  for (const m of motes) {
+    const alpha = m.state === "gone" ? 1 - (time - m.at) : m.state === "wait" ? 1 - Math.min(1, shade * 2.4) : 1, b = m.state === "land" ? m.blend || 0 : 0;
+    const glow = m.state === "wait" ? 0.45 : 0.9;
+    drawSprite(artMote[m.color], m.x, m.y, m.a, m.L, m.W, alpha * (1 - b), glow * (1 - b), COLORS[m.color]);
+    if (b) drawSprite(art[m.f.kind][colorOf(m.word)], m.x, m.y, m.a, m.L, m.W, Math.min(1, b * 1.5), glow, COLORS[colorOf(m.word)]);
+  }
+}
+
+
+// =====================================================================
+//  5. さわる・つかむ・読む
+// =====================================================================
+let mouse = null;                      // 本物のマウスの場所（試すとき用）。Leap は window.leapPos
+canvas.addEventListener("pointermove", e => { if (e.pointerId !== 77) mouse = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener("pointerleave", () => { mouse = null; });
+
+function finger() {                    // 今さわっている場所（舞台の中の座標）
+  const p = window.leapState && window.leapState.hand && window.leapPos ? window.leapPos : mouse;
+  if (!p) return null;
+  const r = stage.getBoundingClientRect();
+  return { x: p.x - r.left, y: p.y - r.top };
+}
+function featherAt(p, time) {          // その場所の、いちばん手前の羽
+  for (let i = drawOrder.length - 1; i >= 0; i--) {
+    const f = feathers[drawOrder[i]], q = pose(f, time);
+    const dx = p.x - q.x, dy = p.y - q.y, c = Math.cos(q.a), s = Math.sin(q.a);
+    const lx = dx * c + dy * s, u = (dx * s - dy * c) / q.L;
+    if (u > 0.05 && u < 1 && Math.abs(lx - q.W * BEND * u * u) < q.W * vane(u)) return f;
+  }
+  return null;
+}
+
+// グー（Leap）・マウスでつかんで動かすと、つばさが閉じたり開いたりする。はなすと羽ばたいて戻る
 let drag = null, dragMoved = false;
-orbsBox.addEventListener("pointerdown", e => {
-  drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, at: performance.now(),
-           vx: 0, vy: 0, k: BALL_TURN / Math.max(1, orbsBox.clientWidth / 2) };
-  spin = { x: 0, y: 0 };
-  dragMoved = false;
-});
+canvas.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY }; dragMoved = false; });
 window.addEventListener("pointermove", e => {
   if (!drag) return;
-  if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) dragMoved = true;
-  const now = performance.now(), dt = (now - drag.at) / 1000;
-  const dx = (e.clientX - drag.x) * drag.k, dy = (e.clientY - drag.y) * drag.k;
-  spinBall(dx, dy);
-  drag.x = e.clientX; drag.y = e.clientY;
-  if (dt < 0.008) { drag.vx += dx; drag.vy += dy; return; }                                                 // 間が短すぎると速さが正しく測れないので、次でまとめて測る
-  spin = { x: spin.x * 0.6 + (drag.vx + dx) / dt * 0.4, y: spin.y * 0.6 + (drag.vy + dy) / dt * 0.4 };   // 最近の動きの速さ（はなしたあとの勢い）
-  drag.vx = 0; drag.vy = 0; drag.at = now;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.hypot(dx, dy) > 10) dragMoved = true;
+  pull = Math.max(-0.12, Math.min(0.75, (dy - dx * 0.4) / (H0 * 0.32)));
 });
-window.addEventListener("pointerup", () => {
-  if (drag && performance.now() - drag.at > 120) spin = { x: 0, y: 0 };   // 止めてからはなしたら、回り続けない
-  const v = Math.hypot(spin.x, spin.y);
-  if (v > BALL_MAX_SPIN) spin = { x: spin.x / v * BALL_MAX_SPIN, y: spin.y / v * BALL_MAX_SPIN };
-  if (drag) restUntil = performance.now() + BALL_REST * 1000;
-  drag = null;
-  setTimeout(() => { dragMoved = false; }, 50);                            // click は pointerup のすぐあとに来るので、それが済んでから戻す
+function letGo() {
+  if (drag && dragMoved && pull > 0.15) flap(2, 0.22);
+  drag = null; pull = 0;
+  setTimeout(() => { dragMoved = false; }, 50);              // click は pointerup のすぐあとに来る
+}
+window.addEventListener("pointerup", letGo);
+window.addEventListener("pointercancel", letGo);
+
+let reading = null;                    // 今読ませている { f, label, text, until, why }
+canvas.addEventListener("click", e => {
+  if (dragMoved) return;
+  const r = stage.getBoundingClientRect(), f = featherAt({ x: e.clientX - r.left, y: e.clientY - r.top }, performance.now() / 1000);
+  if (f) { read(f, "touch", READ_HOLD); f.glow = 1.6; }
 });
-window.addEventListener("pointercancel", () => { drag = null; spin = { x: 0, y: 0 }; });
 
-// 玉を動かす（毎フレーム）
-function moveOrbs(dt, t, openNo, ateOne) {
-  const now = performance.now();
-  const resting = drag || now < restUntil;
-  if (!drag && (spin.x || spin.y)) {                                       // はじいた勢いで回り続け、だんだん止まる
-    spinBall(spin.x * dt, spin.y * dt);
-    const f = Math.exp(-BALL_SPIN * dt);
-    spin = { x: spin.x * f, y: spin.y * f };
-    if (Math.hypot(spin.x, spin.y) < 0.02) spin = { x: 0, y: 0 };
+function dayName(day) {
+  const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  if (day === today) return "きょう もらった ことば";
+  const [y, m, n] = String(day).split("-").map(Number);
+  return `${y}年 ${m}月${n}日に もらった ことば`;
+}
+function read(f, why, seconds) {
+  reading = { f, why, until: performance.now() + seconds * 1000,
+              label: f.word ? (why === "ate" ? "いま つばさに なった ことば" : dayName(f.word.day)) : "",
+              text: f.word ? `「${f.word.text}」` : "これから もらう ことば" };
+}
+
+const recent = [];                     // 最近読ませたことば（すぐにくり返さない）
+let lastDay = "";
+function pickNext() {                  // ひとりでに読ませる羽。前とちがう日のことばを先に選ぶ
+  const all = feathers.filter(f => f.word && f.grow > 0.9);
+  if (!all.length) return;
+  let pool = all.filter(f => !recent.includes(f.word.text));
+  if (!pool.length) pool = all;
+  const other = [...new Set(pool.map(f => f.word.day))].filter(d => d !== lastDay);
+  if (other.length) { const day = other[Math.floor(Math.random() * other.length)]; pool = pool.filter(f => f.word.day === day); }
+  const f = pool[Math.floor(Math.random() * pool.length)];
+  lastDay = f.word.day;
+  recent.push(f.word.text); if (recent.length > 8) recent.shift();
+  read(f, "auto", READ_SECONDS);
+}
+
+let pointed = null, maybe = null, maybeAt = 0;
+function chooseReading(now, time) {
+  const p = drag ? null : finger();
+  const hit = p ? featherAt(p, time) : null;
+  if (hit !== maybe) { maybe = hit; maybeAt = time; }
+  if (!p || time - maybeAt > TOUCH_STEADY) pointed = maybe;  // さかい目で、手のふるえや羽のゆれのために、ちらちら入れかわらないように
+  canvas.toggleAttribute("data-leap-click", !!pointed);      // 羽の上でだけ、Leap のカーソルが「押せる」形になる
+  if (pointed && !(reading && reading.why === "touch" && reading.f === pointed)) read(pointed, "touch", TOUCH_KEEP);
+  else if (pointed) reading.until = Math.max(reading.until, now + TOUCH_KEEP * 1000);
+  if (reading && reading.why === "touch" && now < reading.until) return;
+
+  if (motes.some(m => m.state === "wait")) { ateQueue.length = 0; if (reading && reading.why !== "touch") reading = null; }   // 次の会話が始まったら、そちらを見せる
+  if (ateQueue.length && (!reading || reading.why !== "ate" || now > reading.until)) { read(ateQueue.shift(), "ate", ATE_EACH); return; }
+  if (reading && reading.why === "ate" && now < reading.until) return;
+
+  if (recall) {                                              // だれもいなくてさみしいとき、もらったことばを思い出す
+    const text = recall.text, f = feathers.find(f => f.word && f.word.text === text) || null;
+    reading = { f, why: "recall", until: now + NOTICE_SECONDS * 1000, label: "コトハが 思い出している ことば", text: `「${text}」` };
+    recall = null; flap(1, 0.2);
+    return;
   }
-  // 「いま たべた」玉は、手をはなして少したってから、手前のまん中へ回してくる
-  const steer = resting ? null : orbs.get(ateOne);
-  if (steer && !drag) {
-    const q = place(steer);
-    const axis = [q[1], -q[0], 0];                                         // 玉 → 手前のまん中（0, 0, 1）へ回す軸
-    const len = Math.hypot(axis[0], axis[1]);
-    const angle = Math.atan2(len, q[2]);
-    if (len > 1e-4) ball = turn(ball, [axis[0] / len, axis[1] / len, 0], angle * Math.min(1, dt * 1.5));
-    else if (q[2] < 0) ball = turn(ball, [0, 1, 0], Math.min(1, dt * 1.5) * Math.PI);   // ちょうど真うしろにあるとき
-    spin = { x: 0, y: 0 };
-  } else if (!resting && !spin.x && !spin.y) {
-    ball = turn(ball, [0, 1, 0], dt * AUTO_TURN);                            // ひとりでに、ゆっくり左右に回る
-  }
-
-  const W = orbsBox.clientWidth, H = orbsBox.clientHeight;
-  const RX = W * 0.42, RY = H * 0.42;
-  for (const [no, o] of orbs) {
-    const [qx, qy, qz] = place(o);
-    o.depth = qz;
-    const k = (qz + 1) / 2;                            // 1＝手前、0＝向こう側
-    const x = W / 2 + RX * qx;
-    const y = H / 2 + RY * qy + Math.sin(t * 0.6 + no) * H * 0.012;
-    const s = 0.5 + 0.5 * k;
-    o.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${s})`;
-    o.el.style.opacity = (0.18 + 0.82 * k).toFixed(2);
-    o.el.style.zIndex = no === ateOne ? 200 : Math.round(k * 100);
-    o.el.classList.toggle("back", qz < -0.15);
-    o.el.classList.toggle("open", no === openNo && no !== ateOne);
-    o.el.classList.toggle("ate", no === ateOne);
-  }
+  if (reading && now < reading.until && !(reading.why === "auto" && talking)) return;
+  reading = null;
+  if (!talking && scene === "normal") pickNext();            // 話している間は、会話のじゃまをしない
 }
 
-// ---- 開いて読ませる ----
-let readNo = null, readUntil = 0, cardNo = undefined, cardAte = false;
-const recent = [];           // 最近読ませた玉（すぐに同じ玉をくり返さない）
-
-function openOrb(no, seconds) {
-  readNo = no;
-  readUntil = performance.now() + seconds * 1000;
-  notice = null; ateNo = null; ateUntil = 0; ateQueue.length = 0;   // 押した玉を優先する（「いま たべた」の順番は終わりにする）
-  recent.push(no);
-  if (recent.length > 6) recent.shift();
-}
-
-function pickNext() {
-  const all = [...orbs.values()];
-  if (all.length === 0) { readNo = null; return; }
-  let pool = all.filter(o => o.depth > 0.25 && !recent.includes(o.msg.no));   // 手前にある玉から選ぶ
-  if (pool.length === 0) pool = all.filter(o => !recent.includes(o.msg.no));
-  if (pool.length === 0) pool = all;
-  const no = pool[Math.floor(Math.random() * pool.length)].msg.no;
-  readNo = no;
-  readUntil = performance.now() + READ_SECONDS * 1000;
-  recent.push(no);
-  if (recent.length > 6) recent.shift();
-}
-
-function readSize(text, big) {
-  const n = [...text].length;
-  const base = n <= 20 ? 3.6 : n <= 45 ? 3.0 : n <= 90 ? 2.5 : 2.1;
-  return (big ? base * 1.12 : base) + "cqh";
-}
-
-// 下のカードに、開いた玉のことばを出す（変わったときだけ、ふわっと入れかえる）
-function showCard(no, ate, note) {               // note：玉のことばの代わりに出す、おしらせ
-  if (note) no = "note" + note.id;
-  if (no === cardNo && ate === cardAte) return;
-  const first = cardNo === undefined;
-  cardNo = no; cardAte = ate;
-  const card = $("reading");
-  const fill = () => {
-    const o = no != null ? orbs.get(no) : null;
-    if (note) {
-      card.classList.remove("empty");
-      card.style.setProperty("--c", note.kind === "recall" ? langOf(note.lang).color : "var(--warm)");
-      $("r-label").textContent = note.label;
-      $("r-text").textContent = note.kind === "recall" ? `「${note.text}」` : note.text;
-      $("r-text").className = [...note.text].length <= 60 ? "short" : "";
-      $("r-text").style.setProperty("--rs", note.kind === "recall" ? readSize(note.text, true) : "2.8cqh");
-      $("r-meta").textContent = note.when ? note.when + " に もらった ことば" : "";
-    } else if (!o) {
-      card.classList.add("empty");
-      card.style.setProperty("--c", "var(--warm)");
-      $("r-label").textContent = "";
-      $("r-text").textContent = "まだ からっぽ。コトハに話しかけて、ことばを たべさせてあげて。";
-      $("r-text").className = "short";
-      $("r-text").style.setProperty("--rs", "2.6cqh");
-      $("r-meta").textContent = "";
-    } else {
-      const m = o.msg, lang = langOf(m.lang);
-      card.classList.remove("empty");
-      card.style.setProperty("--c", ate ? "var(--warm)" : lang.color);
-      $("r-label").textContent = ate ? "コトハが いま たべた ことば" : "";
-      $("r-text").textContent = m.text;
-      $("r-text").className = [...m.text].length <= 60 ? "short" : "";
-      $("r-text").style.setProperty("--rs", readSize(m.text, stage.classList.contains("alone")));
-      $("r-meta").textContent = [m.time, lang.name, `今日 ${m.no}こ目`].filter(Boolean).join("  ·  ");
-    }
-    card.classList.remove("fade");
-  };
-  if (first) { fill(); return; }
+let cardKey = "";
+function showCard() {                  // 変わったときだけ、ふわっと入れかえる
+  const key = reading ? reading.label + reading.text : "";
+  if (key === cardKey) return;
+  cardKey = key;
+  const card = $("reading"), now = reading;
   card.classList.add("fade");
-  setTimeout(fill, 400);
-}
-
-// 今日食べたことばの数・来てくれた人の数（ふえたら、ぽんとはねる）
-const shown = { count: null, people: null };
-function showNumber(id, value) {
-  const el = $(id);
-  if (shown[id] === value) return;
-  el.textContent = value;
-  if (shown[id] != null && value > shown[id]) { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
-  shown[id] = value;
-}
-function showCounts(d) {
-  showNumber("count", d.today || 0);
-  showNumber("people", d.people || 0);
+  stage.classList.toggle("is-read", !!now);
+  if (!now) return;
+  setTimeout(() => {
+    if (cardKey !== key) return;
+    const n = [...now.text].length;
+    $("r-label").textContent = now.label;
+    $("r-text").textContent = now.text;
+    $("r-text").style.setProperty("--rs", (n <= 15 ? 3.3 : n <= 32 ? 2.7 : 2.2) + "cqh");
+    card.classList.remove("fade");
+  }, now.why === "touch" ? 60 : 250);
 }
 
 
 // =====================================================================
-//  3. 下：おさら（コトハに向けた、まだ食べていないことば）と、食べる場面
+//  6. 会話・性格・毎フレーム
 // =====================================================================
-const plateBox = $("p-items");
-const plateItems = new Map();   // id → { el }
-const flown = new Set();        // もう からだへ のぼらせた id
-
-function syncPlate(plate, eating) {
-  // 食べることば：おさらの場所から、コトハのからだへのぼらせる（おさらに出ていなければ、おさらのまん中から）
-  eating.forEach((w, i) => {
-    if (flown.has(w.id)) return;
-    flown.add(w.id);
-    flyWord(w, flown.size - 1, plateItems.get(w.id));
-  });
-  if (eating.length === 0) flown.clear();   // brain を起動し直すと id が 1 からになるので、覚えておかない
-
-  const keep = new Set(plate.map(w => w.id));
-  for (const [id, it] of plateItems) if (!keep.has(id)) { it.el.remove(); plateItems.delete(id); }
-  plate.forEach((w, i) => {
-    if (plateItems.has(w.id)) return;
-    const [x, y, back] = SLOTS[i % SLOTS.length];
-    const el = document.createElement("div");
-    el.className = "p-item new " + (back ? "back" : "front");
-    el.style.left = x + "%";
-    el.style.top = (y + (i >= SLOTS.length ? 6 : 0)) + "%";   // 席より多いとき（めったにない）は、少しずらす
-    el.style.setProperty("--c", langOf(w.lang).color);
-    el.innerHTML = "<i></i><span></span>";
-    el.querySelector("span").textContent = w.text;
-    plateBox.appendChild(el);
-    plateItems.set(w.id, { el });
-  });
-}
-
-// おさらの玉を 1つ、コトハのからだ（ボールのまん中）へのぼらせる
-function flyWord(w, order, item) {
-  const s = stage.getBoundingClientRect();
-  let from;
-  if (item) { const r = item.el.getBoundingClientRect(); from = { x: r.left - s.left, y: r.top - s.top }; }
-  else { const r = $("dish").getBoundingClientRect(); from = { x: r.left + r.width / 2 - s.left, y: r.top + r.height * 0.45 - s.top }; }
-  const b = orbsBox.getBoundingClientRect();
-  const to = { x: b.left + b.width / 2 - s.left, y: b.top + b.height / 2 - s.top };
-  const px = stage.clientHeight / 100;
-
-  const el = document.createElement("div");
-  el.className = "fly";
-  el.style.left = from.x + "px";
-  el.style.top = from.y + "px";
-  el.style.setProperty("--c", langOf(w.lang).color);
-  el.innerHTML = "<i></i>";
-  $("flying").appendChild(el);
-  if (item) item.el.style.visibility = "hidden";       // おさらの玉は、のぼる玉に入れかわる
-
-  const dx = to.x - from.x, dy = to.y - from.y;
-  const anim = el.animate([
-    { transform: "translate(0, 0) scale(1)", opacity: 1 },
-    { transform: `translate(0, ${-2 * px}px) scale(1.4)`, opacity: 1, offset: 0.15 },
-    { transform: `translate(${dx * 0.85}px, ${dy * 0.85}px) scale(0.7)`, opacity: 1, offset: 0.8 },
-    { transform: `translate(${dx}px, ${dy}px) scale(0.2)`, opacity: 0 },
-  ], { duration: FLY_SECONDS * 1000, delay: order * FLY_GAP * 1000, easing: "cubic-bezier(0.45, 0, 0.35, 1)", fill: "both" });
-  anim.onfinish = () => {
-    el.remove();
-    orbsBox.classList.remove("gulp"); void orbsBox.offsetWidth; orbsBox.classList.add("gulp");   // からだのまん中が光る
-  };
-}
-
-
-// =====================================================================
-//  4. 下：聞こえたことば・コトハの気分
-// =====================================================================
-const heardBox = $("heard");
-let heardItems = [];         // { text, born（この PC の時計で聞こえた時刻）, el }
-
-function syncHeard(list) {
-  const now = performance.now();
-  let added = false;
-  for (const h of list) {
-    const born = now - (h.ago || 0) * 1000;
-    if (heardItems.some(x => x.text === h.text && Math.abs(x.born - born) < 1500)) continue;
-    const el = document.createElement("div");
-    el.className = "w";
-    el.style.setProperty("--c", langOf(h.lang).color);
-    el.textContent = h.text;
-    heardItems.push({ text: h.text, born, el });
-    added = true;
-  }
-  if (!added) return;
-  heardItems.sort((a, b) => a.born - b.born);
-  while (heardItems.length > 5) heardItems.shift().el.remove();
-  for (const x of heardItems) heardBox.appendChild(x.el);   // 古い順に並べる（新しいものがいちばん下）
-}
-
-function moveHeard(now) {
-  const px = stage.clientHeight / 100;                 // 1cqh が何 px か
-  heardItems = heardItems.filter(x => {
-    const age = (now - x.born) / 1000;
-    if (age > HEARD_SECONDS) { x.el.remove(); return false; }
-    const fadeIn = Math.min(1, age * 3);
-    const fadeOut = Math.pow(1 - age / HEARD_SECONDS, 0.6);
-    x.el.style.opacity = (fadeIn * fadeOut).toFixed(2);
-    x.el.style.transform = `translateY(${(-age * 0.5 * px).toFixed(1)}px)`;   // 少しずつ上へのぼる
-    return true;
-  });
-  let none = heardBox.querySelector(".none");
-  if (heardItems.length === 0 && !none) {
-    none = document.createElement("div");
-    none.className = "none";
-    heardBox.appendChild(none);
-  } else if (heardItems.length > 0 && none) none.remove();
-  if (none) {                                           // コトハのようす（「おなかが すいてきたみたい」など。life.py が決める）
-    const need = latest?.need || "コトハに 話しかけてみて";
-    if (none.textContent !== need) none.textContent = need;
-  }
-}
-
-function showMood(d) {
-  const aff = d.affection ?? 0.5, full = d.fullness ?? 0.5, energy = d.energy ?? 0.5;
-  $("bar-aff").style.width = (aff * 100) + "%";
-  $("m-aff").textContent = aff >= 0.65 ? "ごきげん" : aff <= 0.35 ? "ふきげん" : "ふつう";
-  const ten = d.tension ?? 0.5, lone = d.loneliness ?? 0;
-  $("bar-ten").style.width = (ten * 100) + "%";
-  $("m-ten").textContent = ten >= 0.65 ? "どきどき" : ten <= 0.4 ? "ゆったり" : "ふつう";
-  $("bar-lone").style.width = (lone * 100) + "%";
-  $("m-lone").textContent = lone >= 0.5 ? "さみしい" : lone >= 0.2 ? "すこし" : "ない";
-  $("bar-full").style.width = (full * 100) + "%";
-  $("bar-full").style.setProperty("--c", kotohaGraph.fullnessColor(full));
-  $("m-full").textContent = full >= 0.75 ? "いっぱい" : full < 0.15 ? "ぺこぺこ" : full < 0.4 ? "すいた" : "ふつう";
-  const sleeping = d.state === "sleeping";
-  $("bar-sleep").style.width = ((sleeping ? 1 : 1 - energy) * 100) + "%";
-  $("m-sleep").textContent = sleeping ? "ねている" : energy <= 0.15 ? "ねむい" : energy >= 0.6 ? "げんき" : "ふつう";
-}
-
-
-// =====================================================================
-//  5. コトハの心（3D グラフ）を開く・閉じる
-// =====================================================================
-let mindUntil = 0;
-function openMind() {
-  closeGrowth();
-  stage.classList.add("mind-open");
-  mindUntil = performance.now() + GRAPH_SECONDS * 1000;
-  kotohaGraph.open();
-}
-function closeMind() {
-  if (!stage.classList.contains("mind-open")) return;
-  stage.classList.remove("mind-open");
-  kotohaGraph.close();
-}
-$("btn-mind").addEventListener("click", openMind);
-$("btn-mind-close").addEventListener("click", closeMind);
-
-
-// =====================================================================
-//  5b. コトハの そだち（性格・記憶・経験。brain の life.py から）
-// =====================================================================
-const NATURE = [["trust", "信頼"], ["sociability", "人なつっこさ"], ["curiosity", "好奇心"], ["caution", "慎重さ"]];
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));   // 来場者のことばを、そのまま HTML に入れない
-let growthUntil = 0;
-
-function barsHtml(list, cls) {
-  return list.map(([name, v, born]) => `<div class="g-bar ${cls}">${name}<div><i style="width:${(v * 100).toFixed(1)}%"></i>` +
-    (born != null ? `<u style="left:${born * 100}%"></u>` : "") + "</div></div>").join("");
-}
-
-function showGrowth(d) {
-  if (!d.nature) return;                                    // 古い brain のとき
-  $("trust-name").textContent = d.stage_name;
-  $("trust-bar").style.width = (d.nature.trust * 100) + "%";
-  if (!stage.classList.contains("growth-open")) return;     // 開いている間だけ描く
-  $("g-stage").textContent = d.stage_name;
-  const energy = d.energy ?? 0.5;
-  $("g-state").innerHTML = barsHtml([["機嫌", d.affection], ["ストレス", d.tension], ["元気", energy],
-    ["眠気", d.state === "sleeping" ? 1 : 1 - energy], ["空腹", 1 - d.fullness], ["さみしさ", d.loneliness]], "");
-  $("g-nature").innerHTML = barsHtml(NATURE.map(([k, name]) => [name, d.nature[k], d.born_nature[k]]), "nature");
-  const s = d.short, r = d.record;
-  $("g-short").innerHTML = `<p>いま 話した ことば ${s.words}こ・手 ${s.gestures}回</p><p>` +
-    (s.wary ? "すこし びっくりしている" : s.last_text ? `「${esc(s.last_text)}」` : "まだ なにも ない") + "</p>";
-  $("g-long").innerHTML = `<p>やさしい ことばの 思い出 ${r.keepsakes}こ</p>` +
-    (d.keepsakes.length ? d.keepsakes.slice(-1).map(k => `<p>「${esc(k.text)}」</p>`).join("") : "<p>まだ なにも ない</p>");
-  $("g-nums").innerHTML = [[r.people, "会った ひと"], [r.words, "たべた ことば"], [r.langs, "知っている 言語"], [r.together, "いっしょに 来た"]]
-    .map(([n, t]) => `<div><b>${n}</b>${t}</div>`).join("");
-  $("g-firsts").innerHTML = d.firsts.slice(-2).reverse().map(f => `<div><span>${esc(f.at)}</span>${esc(f.text)}</div>`).join("");
-  drawTrust(d);
-}
-
-// 信頼の折れ線。横は「食べた・会った」の順番（夜の間をあけない）、点線は段階の境目
-function drawTrust(d) {
-  const svg = $("g-chart"), W = svg.clientWidth, H = svg.clientHeight, u = stage.clientHeight / 100;
-  if (!W) return;
-  const L = 0.4 * u, R = W - 7 * u, T = 1 * u, B = H - 1 * u;
-  const v = d.history.map(p => p[1]);
-  v.push(d.nature.trust);
-  const x = i => L + (R - L) * (v.length > 1 ? i / (v.length - 1) : 1), y = n => B - (B - T) * n;
-  const label = (tx, ty, size, color, text, extra = "") => `<text x="${tx}" y="${ty}" font-size="${size * u}" fill="${color}" ${extra}>${text}</text>`;
-  const names = ["けいかい中", "なれてきた", "なついている"];
-  let h = `<line x1="${L}" x2="${R}" y1="${B}" y2="${B}" stroke="#ffffff30"/>`;
-  d.stage_from.forEach((from, i) => {
-    if (i) h += `<line x1="${L}" x2="${R}" y1="${y(from)}" y2="${y(from)}" stroke="#ffffff30"/>`;
-    h += label(L, y(from) - 0.7 * u, 1.3, "#9fb0bb", names[i]);
-  });
-  h += `<polyline points="${v.map((n, i) => `${x(i).toFixed(1)},${y(n).toFixed(1)}`).join(" ")}" fill="none" stroke="#ffb454" stroke-width="${0.25 * u}" stroke-linejoin="round" stroke-linecap="round"/>`;
-  h += `<circle cx="${R}" cy="${y(d.nature.trust)}" r="${0.7 * u}" fill="#ffb454" stroke="#00060a" stroke-width="2"/>`;
-  h += label(R + 1.4 * u, y(d.nature.trust) + 0.8 * u, 2.4, "#eef6fa", Math.round(d.nature.trust * 100));
-  svg.innerHTML = h;
-}
-
-function openGrowth() {
-  closeMind();
-  stage.classList.add("growth-open");
-  growthUntil = performance.now() + GRAPH_SECONDS * 1000;
-  if (latest) showGrowth(latest);
-}
-function closeGrowth() { stage.classList.remove("growth-open"); }
-$("btn-growth").addEventListener("click", openGrowth);
-$("btn-growth-close").addEventListener("click", closeGrowth);
-
-// おしらせ（「コトハが すこし そだった」「思い出している ことば」）：上のことばのカードに出す
-let noticeSeen = null, notice = null, noticeUntil = 0;
+let grew = null, grewUntil = 0;        // 「ひとを すこし 信じるようになった」
+let recall = null, noticeSeen = null;
 function syncNotice(n) {
   if (!n || n.id === noticeSeen) return;
   noticeSeen = n.id;
-  if (n.ago < 10) { notice = n; noticeUntil = 0; }          // 開き直したときに、古いものは出さない
+  if (n.ago > 10) return;              // 画面を開き直したときに、古いものは出さない
+  if (n.kind === "recall") recall = n;
+  else { grew = n; grewUntil = 0; }
 }
 
+let talkKey = null;
+function showTalk(d) {
+  const list = d.heard || [];          // 新しい順。reply が null のものは、まだ返事を待っている
+  const replied = list.find(h => h.reply), pending = list.find(h => !h.reply);
+  const next = pending && (!replied || (pending.id > replied.id && replied.reply_ago > REPLY_KEEP)) ? pending : replied;
+  $("talk").classList.toggle("on", !!next);
+  talking = !!next || (d.plate || []).length > 0;
+  if (next) {
+    const key = next.id + (next.reply ? "r" : "");
+    if (key === talkKey) return;
+    talkKey = key;
+    const el = $("t-reply");
+    $("t-you").textContent = next.text;
+    el.textContent = next.reply || "…";
+    el.className = next.reply ? "" : "dots";
+    if (next.reply) { void el.offsetWidth; el.className = "in"; }
+    el.style.setProperty("--ts", "4.6cqh");       // 1行に入るように、長い返事は小さくする
+    const fit = $("talk").clientWidth / Math.max(1, el.scrollWidth);
+    if (fit <= 1) {
+      el.style.setProperty("--ts", "2.6cqh");
+      if (el.scrollWidth > el.clientWidth) el.classList.add("long");   // それでも入らないときは、2行にする
+      else for (let s = 4.6; s >= 2.6; s -= 0.2) { el.style.setProperty("--ts", s.toFixed(1) + "cqh"); if (el.scrollWidth <= el.clientWidth) break; }
+    }
+    return;
+  }
+  talkKey = null;
+  const now = performance.now();       // だれも話していないとき：食べている → 性格が変わった → コトハのようす（life.py の need）
+  if (grew && scene !== "eat") {
+    if (!grewUntil) grewUntil = now + NOTICE_SECONDS * 1000;
+    if (now > grewUntil) grew = null;
+  }
+  const text = scene === "eat" ? "もぐもぐ…" : grew ? grew.text : hint ? "手をかざして、羽に さわってみて" : d.need || "コトハに 話しかけてみて";
+  if ($("idle").textContent !== text) $("idle").textContent = text;
+}
 
-// =====================================================================
-//  6. 毎フレーム：舞台のようす・玉・聞こえたことば・Leap の案内
-// =====================================================================
-let lastFrame = performance.now();
-let lastHand = performance.now();
+$("nature").innerHTML = NATURE.map(([key, name]) => `<div id="n-${key}">${name}</div>`).join("");
+const natures = NATURE.map(([key], i) => ({ key, color: i, value: null, now: 0, until: 0 }));
+function showNature(n) {
+  if (!n) return;
+  for (const q of natures) {
+    if (q.value != null && Math.abs(n[q.key] - q.value) > CHANGED) q.until = performance.now() + 5000;   // 変わったら、5秒光る
+    q.value = n[q.key];
+    $("n-" + q.key).classList.toggle("changed", performance.now() < q.until);
+  }
+}
+function drawNature(dt, now, time) {
+  natures.forEach((q, i) => {
+    q.now += ((q.value || 0) - q.now) * (1 - Math.exp(-1.2 * dt));
+    const x = 4 * U + (W0 - 8 * U) * (i + 0.5) / 4 - 0.8 * U, y = 94.6 * U, a = 0.08 + Math.sin(time * 0.8 + i * 1.7) * 0.03;
+    const glow = now < q.until ? 0.65 + 0.35 * Math.sin(now / 260) : 0;
+    drawSprite(artNatureEmpty, x, y, a, 9.5 * U, 1.95 * U, 0.8, 0);
+    drawSprite(artNature[q.color], x, y, a, 9.5 * U * q.now, 1.95 * U * (0.35 + 0.65 * q.now), 1, glow, COLORS[q.color]);
+  });
+}
 
-// 1コマ描く。途中でエラーが出ても、次のコマは必ず描く（1回のエラーで画面が止まらないように）
-let frameErrors = 0;
-function frame(now) {
+// ---- 骨・つばさのまく・玉の関節 ----
+const BONES = [[STRUT, 3.6, 2.2, 0.72], [ARM, 12, 15.5, 2], [FOREARM, 15.5, 2, 0.95], [FINGER2, 9.5, 3.4, 0.86], [FINGER1, 9.5, 3.4, 0.86], [LEAD, 13, 1.5, 0.82]];   // [骨, 太さ（付け根）, 太さ（先）, 白いつめが始まる所]
+function drawMembrane(time) {
+  const c = spot(BALL, time), f = g.createRadialGradient(c[0], c[1], 0, c[0], c[1], 48 * U);
+  f.addColorStop(0, "#23666a"); f.addColorStop(0.45, "#1c4c53"); f.addColorStop(1, "#2a4c55");
+  g.beginPath();
+  for (const line of [LEAD, EDGE_A, EDGE_B, EDGE_C, EDGE_D, [...FOREARM].reverse(), [...ARM].reverse()]) for (const p of line) g.lineTo(...spot(p, time));
+  g.closePath(); g.fillStyle = f; g.fill();
+}
+function drawBone([line, w0, w1, claw], time) {
+  const n = line.length - 1, pts = line.map(p => spot(p, time)), k = SCALE * U;
+  const side = i => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
+  const width = s => { const w = w0 + (w1 - w0) * s; return s > claw ? (w0 + (w1 - w0) * claw) * (1 + 0.9 * Math.sin(Math.PI * Math.min(1, (s - claw) / (1 - claw) * 1.0) ** 0.8)) * (1 - ((s - claw) / (1 - claw)) ** 2.2) : w; };
+  const shape = (grow, shift) => {     // 先が細くなる骨の形
+    const L = [], R = [];
+    for (let i = 0; i <= n; i++) { const [nx, ny] = side(i), h = (width(i / n) / 2 * grow[0] + grow[1]) * k, o = shift * width(i / n) * k; L.push([pts[i][0] + nx * (o - h), pts[i][1] + ny * (o - h)]); R.unshift([pts[i][0] + nx * (o + h), pts[i][1] + ny * (o + h)]); }
+    g.beginPath(); for (const p of L.concat(R)) g.lineTo(...p); g.closePath();
+  };
+  const paint = (a, b) => { const f = g.createLinearGradient(...pts[0], ...pts[n]); f.addColorStop(0, a); f.addColorStop(Math.min(1, claw * 0.94), a); if (claw < 1) { f.addColorStop(Math.min(1, claw + 0.06), b); f.addColorStop(1, b); } return f; };
+  g.lineJoin = "round";
+  shape([1, 0.9], 0); g.fillStyle = "#0b4a50"; g.fill();                       // ふち
+  shape([1, 0], 0); g.fillStyle = paint("#2fb8a0", "#bfeee2"); g.fill();        // 影になる側
+  shape([0.72, 0], -0.12); g.fillStyle = paint("#4bd8bd", "#f4fffb"); g.fill();
+  shape([0.2, 0], -0.24); g.fillStyle = paint("#a4f2e1", "#ffffff"); g.fill();  // つや
+}
+function drawSpike([bx, by, tx, ty, w, color], time) {   // とげ：つるんとした、かたい粘土のつの（羽のようなじくや毛はない）
+  const b = spot([bx, by], time), t = spot([tx, ty], time), L = Math.hypot(t[0] - b[0], t[1] - b[1]), W = w * SCALE * U;
+  g.save(); g.translate(...b); g.rotate(Math.atan2(t[0] - b[0], b[1] - t[1]));
+  // 根もと近くがいちばん太く、先がとがる。まん中の稜線で、明るい面とかげの面に分かれる
+  const half = q => { g.beginPath(); g.moveTo(0, L * 0.05); g.bezierCurveTo(q * W * 1.5, L * 0.02, q * W * 1.3, -L * 0.42, 0, -L); g.closePath(); };
+  const fill = (a, z) => { const f = g.createLinearGradient(0, 0, 0, -L); f.addColorStop(0, mix(a, "#2fb8a0", 0.3)); f.addColorStop(0.35, a); f.addColorStop(1, z); g.fillStyle = f; g.fill(); };
+  g.lineJoin = "round"; g.lineWidth = 0.22 * U; g.strokeStyle = "#0b4a50";
+  half(-1); g.stroke(); half(1); g.stroke();
+  half(1); fill(mix(color, "#0f7f78", 0.26), mix(color, "#ffffff", 0.2));
+  half(-1); fill(mix(color, "#ffffff", 0.18), "#ffffff");
+  g.restore();
+}
+function drawElbow(time) {             // ひじ：骨の横にふくらんだ、小さなこぶ
+  const [x, y] = spot([488, 128], time), a = spot([474, 125], time), b = spot([498, 130], time), k = SCALE * U;
+  g.save(); g.translate(x, y); g.rotate(Math.atan2(b[1] - a[1], b[0] - a[0]));
+  g.beginPath(); g.ellipse(0, 0, 11 * k, 6.4 * k, 0, 0, 7); g.fillStyle = "#1f9886"; g.fill();
+  const f = g.createRadialGradient(-2 * k, -2.5 * k, 0, 0, 0, 10 * k); f.addColorStop(0, "#a4f2e1"); f.addColorStop(0.45, "#4bd8bd"); f.addColorStop(1, "#2fb8a0");
+  g.beginPath(); g.ellipse(0, -0.3 * k, 10 * k, 5.5 * k, 0, 0, 7); g.fillStyle = f; g.fill();
+  g.restore();
+}
+function drawBall(p, size, time) {
+  const [x, y] = spot(p, time), q = size * SCALE * U, f = g.createRadialGradient(x - q * 0.35, y - q * 0.4, q * 0.1, x, y, q);
+  f.addColorStop(0, "#b9f7ea"); f.addColorStop(0.35, "#58dfc5"); f.addColorStop(1, "#27a894");
+  g.beginPath(); g.arc(x, y, q + 0.17 * U, 0, 7); g.fillStyle = "#0b4a50"; g.fill();
+  g.beginPath(); g.arc(x, y, q, 0, 7); g.fillStyle = f; g.fill();
+}
+
+let lastFrame = performance.now(), lastHand = performance.now(), lastFlap = performance.now() / 1000, hint = false, shade = 0, frameErrors = 0;
+function frame(now) {                  // 途中でエラーが出ても、次のコマは必ず描く（1回のエラーで画面が止まらないように）
   try { drawFrame(now); }
   catch (e) { if (frameErrors++ < 5) console.error("[monitor] 描く途中でエラー：", e); }
   requestAnimationFrame(frame);
 }
-
 function drawFrame(now) {
-  const dt = Math.min(0.1, (now - lastFrame) / 1000);
+  const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000)), time = now / 1000;
   lastFrame = now;
-  const t = now / 1000;
-
-  // 舞台のようす（CSS がこれを見て、上下の大きさや出すものを変える）
-  const alone = scene === "normal" && now - nearAt > ALONE_AFTER * 1000 && plateItems.size === 0;
-  const cls = "stage" + (alone ? " alone" : "") + (scene === "eat" ? " eating" : "") +
-              (plateItems.size > 0 ? " has-plate" : "") + (stage.classList.contains("mind-open") ? " mind-open" : "") +
-              (stage.classList.contains("growth-open") ? " growth-open" : "");
-  if (stage.className !== cls) stage.className = cls;
-
-  // 食べたばかりのことばを、1つずつ「いま たべた ことば」として読ませる（食べている間は待つ）
-  if (scene !== "eat" && (ateNo == null || now > ateUntil)) {
-    ateNo = null;
-    while (ateQueue.length && ateNo == null) { const no = ateQueue.shift(); if (orbs.has(no)) { ateNo = no; ateUntil = now + ATE_EACH * 1000; } }
-  }
-  const ateOne = ateNo != null && now < ateUntil ? ateNo : null;
-
-  // 読ませる玉
-  if (ateOne != null) {
-    readNo = ateOne;
-    readUntil = ateUntil;
-  } else if (readNo == null || now > readUntil || !orbs.has(readNo)) {
-    pickNext();
-  }
-  moveOrbs(dt, t, readNo, ateOne);
-  // おしらせは、「いま たべた ことば」を読ませ終わってから
-  if (notice && scene !== "eat" && ateOne == null && ateQueue.length === 0) {
-    if (!noticeUntil) noticeUntil = now + NOTICE_SECONDS * 1000;
-    if (now > noticeUntil) notice = null;
-  }
-  showCard(readNo, ateOne != null, notice && noticeUntil ? notice : null);
-
-  moveHeard(now);
-
-  // コトハの心：残り時間の線と、自動で閉じる
-  if (stage.classList.contains("mind-open")) {
-    const left = (mindUntil - now) / (GRAPH_SECONDS * 1000);
-    $("m-time").style.width = Math.max(0, left * 100) + "%";
-    if (left <= 0) closeMind();
-  }
-  if (stage.classList.contains("growth-open")) {
-    const left = (growthUntil - now) / (GRAPH_SECONDS * 1000);
-    $("g-time").style.width = Math.max(0, left * 100) + "%";
-    if (left <= 0) closeGrowth();
-  }
+  if (stage.clientWidth !== W0 || stage.clientHeight !== H0 || dpr !== Math.min(2, window.devicePixelRatio || 1)) resize();
 
   // Leap の案内：Leap がつながっていて、しばらく手がかざされていないときだけ
   const leap = window.leapState;
   if (leap && leap.hand) lastHand = now;
-  const hint = !!leap && now - leap.at < 3000 && now - lastHand > HINT_AFTER * 1000 && scene === "normal";
-  $("hint").classList.toggle("on", hint);
+  hint = !!leap && now - leap.at < 3000 && now - lastHand > HINT_AFTER * 1000 && Math.floor(now / 8000) % 2 === 0;
+
+  // 羽ばたき（ばねのように、行きすぎて戻る）
+  if (!talking && !drag && !pointed && scene === "normal" && time - lastFlap > FLAP_EVERY) { flap(2, 0.16); }
+  if (flapAt > lastFlap) lastFlap = flapAt;
+  const beat = time - flapAt < flapN * 1.15 ? flapSize * Math.pow(Math.sin(Math.PI * (time - flapAt) / 1.15), 2) : 0;
+  foldV += ((beat + pull + 0.02 * Math.sin(time * 0.7)) - fold) * 90 * dt - foldV * 13 * dt;
+  fold += foldV * dt;
+
+  chooseReading(now, time);
+  showCard();
+  moveMotes(dt, time);
+
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W0, H0);
+  const lit = reading ? reading.f : null;
+  drawMembrane(time);
+  for (const i of drawOrder) {
+    const f = feathers[i], on = f === lit;
+    if (f.word && f.born && time > f.born) { f.grow += (1 - f.grow) * (1 - Math.exp(-3.5 * dt)); if (f.grow > 0.995) { f.grow = 1; f.born = 0; } }
+    f.glow += ((on ? 1 : 0) - f.glow) * (1 - Math.exp(-(on ? 9 : 1.8) * dt));
+    f.lift += ((on ? 1 : 0) - f.lift) * (1 - Math.exp(-8 * dt));
+    if (!on) drawFeather(f, time);
+  }
+  const want = !lit ? 0 : reading.why === "touch" ? 0.42 : 0.16;
+  shade += (want - shade) * (1 - Math.exp(-5 * dt));
+  if (shade > 0.01) {                  // 読ませている羽が目立つように、ほかの羽を少し暗くする
+    g.globalCompositeOperation = "source-atop"; g.fillStyle = `rgba(8, 36, 43, ${shade})`; g.fillRect(0, 0, W0, H0);
+    g.globalCompositeOperation = "source-over";
+  }
+  for (const b of BONES) drawBone(b, time);   // 骨ととげは体の一部なので、暗くしない
+  drawElbow(time);
+  for (const q of SPIKES) drawSpike(q, time);
+  drawBall(BALL, 13.5, time);
+  if (lit) drawFeather(lit, time);     // 読ませている羽は、いちばん手前に出す
+  drawMotes(time);
+  drawNature(dt, now, time);
+}
+function drawFeather(f, time) {
+  const q = pose(f, time);
+  if (f.grow < 0.98) drawSprite(artEmpty[f.kind], q.x, q.y, q.a, q.L, q.W, 1, f.word ? 0 : f.glow * 0.6);
+  if (f.word && f.grow > 0.01) drawSprite(art[f.kind][colorOf(f.word)], q.x, q.y, q.a, q.L * (0.35 + 0.65 * f.grow), q.W * (0.35 + 0.65 * f.grow), Math.min(1, f.grow * 2), f.glow, "#fff0c8");
 }
 
 
 // =====================================================================
 //  7. ?demo のときの、にせの brain（見た目を確かめるため。本番では使わない）
-//     ?demo         … 話しかける → おさらにのる → 「ばいばい」で食べる → からだに加わる、をくり返す（約40秒で一回り）
-//     ?demo=plate   … おさらに 7こ のったまま止める
-//     ?demo=eat     … 食べている場面で止める（&t=3 でその場面の 3秒目から）
-//     ?demo=alone   … だれもいない（上が大きくなる）
-//     ?demo=empty   … 朝（からだも、おさらも、からっぽ）
+//     ?demo         … 話しかける → 返事 → 「ばいばい」で食べる → 羽がおさまる、をくり返す（約50秒で一回り）
+//     ?demo=talk    … 会話の場面で止める　　?demo=eat   … 食べている場面で止める
+//     ?demo=alone   … だれもいない（思い出している）　?demo=empty … まだ 1枚もない　?demo=many … 全部うまった
 // =====================================================================
 const demo = (() => {
   const fixed = params.get("demo") || null;
   const now = () => performance.now() / 1000;
-  const hhmm = () => new Date().toTimeString().slice(0, 5);
-  const SEED = [
-    ["10:04", "ja", "コトハ、かわいいね"],
-    ["10:05", "ja", "おはよう、コトハ。きょうも げんき？"],
-    ["10:17", "en", "Hello Kotoha! You look happy today."],
-    ["10:31", "ja", "なでなでしてあげる"],
-    ["10:48", "fr", "Tu es trop mignon !"],
-    ["11:02", "ja", "おばあちゃんと いっしょに 来たよ"],
-    ["11:20", "zh", "你好，小可爱"],
-    ["11:35", "tr", "Merhaba Kotoha!"],
-    ["11:52", "ja", "おなか すいてない？ いっぱい たべてね"],
-    ["12:10", "en", "See you again soon."],
-    ["12:26", "ja", "また あした 来るね"],
-  ];
-  // 来場者が話すこと：[ことば, 言語, コトハに向けたことばか]
-  const TALK = [
-    ["こんにちは、コトハ", "ja", true],
-    ["かわいいね、コトハ", "ja", true],
-    ["ねえ、次どこ行く？", "ja", false],
-    ["You are so fluffy!", "en", true],
-    ["いっしょに あそぼう", "ja", true],
-    ["コトハ、ばいばい", "ja", true],
-  ];
-  const PLATE7 = [["こんにちは、コトハ", "ja"], ["かわいいね", "ja"], ["You are so fluffy!", "en"], ["いっしょに あそぼう", "ja"],
-                  ["おなか すいた？", "ja"], ["Coucou Kotoha", "fr"], ["さっきの人と ともだちになったよ", "ja"]];
-  const EAT_SECONDS = 8;     // 食べる動画のつもりの長さ
-  let messages = fixed === "empty" ? [] : SEED.map(([time, lang, text], i) => ({ no: i + 1, time, lang, text }));
-  let people = fixed === "empty" ? 0 : 23;
-  let plate = [], eating = [], heard = [], later = [];
-  let scene = "normal", start = now() - Number(params.get("t") || 0), loop = now(), said = {}, nextId = 1, near = fixed !== "alone";
-
-  function go(s) { scene = s; start = now(); }
-  function word(text, lang) { return { id: nextId++, text, lang }; }
-  function hear(text, lang) { heard.unshift({ text, lang, at: now() }); heard = heard.slice(0, 5); }
-  function eat() { if (scene === "eat") return; eating = plate; plate = []; go("eat"); }
-  function ate() {
-    for (const w of eating) messages = messages.concat([{ no: messages.length + 1, time: hhmm(), text: w.text, lang: w.lang }]);
-    eating = []; go("normal");
-  }
-
-  if (fixed === "plate") plate = PLATE7.map(([t, l]) => word(t, l));
-  if (fixed === "eat") { eating = PLATE7.slice(0, 5).map(([t, l]) => word(t, l)); scene = "eat"; }
+  const [T, S, C, K] = NATURE.map(n => n[0]);   // 信頼・人なつっこさ・好奇心・慎重さ
+  const SEED = [["ja", "コトハ、かわいいね", T], ["ja", "おはよう、コトハ。きょうも げんき？", S], ["en", "What do you like to eat?", C],
+    ["ja", "なでなでしてあげる", T], ["fr", "Tu es trop mignon !", T], ["ja", "おばあちゃんと いっしょに 来たよ", S], ["ja", "むりしないでね", K],
+    ["zh", "你好，小可爱", T], ["tr", "Merhaba Kotoha!", S], ["ja", "100年後は どんな ところ？", C], ["ja", "また あした 来るね", S]];
+  const DAYS = ["2026-12-19", "2026-12-22", "2026-12-23", "2026-12-26"];
+  // 来場者が話すこと：[ことば, 言語, コトハの返事（"" は、コトハに向けていないことば）, 育つ性格]
+  const TALK = [["こんにちは、コトハ", "ja", "こんにちは！", S], ["かわいいね", "ja", "えへへ、ありがと", T], ["ねえ、次どこ行く？", "ja", ""],
+    ["You are so fluffy!", "en", "Hehe, thank you!", T], ["いっしょに あそぼう", "ja", "わーい、あそぼ！", S], ["コトハ、ばいばい", "ja", "ばいばい、またね", S]];
+  const count = fixed === "empty" ? 0 : fixed === "many" ? 88 : Number(params.get("n")) || 48;
+  const pick = i => { const [lang, text, grow] = SEED[Math.floor(hash(i + 3) * SEED.length)]; return { lang, text, grow }; };
+  let wing = Array.from({ length: count }, (_, i) => ({ slot: i, id: "d" + i, day: DAYS[Math.floor(i / count * DAYS.length)], ...pick(i) }));
+  let people = count, next = count, plate = [], eating = [], heard = [], later = [], said = {}, id = 1, noticeId = 0, notice = null;
+  let sc = "normal", start = now(), loop = now();
+  const nat = fixed === "empty" ? { trust: 0.3, sociability: 0.3, curiosity: 0.4, caution: 0.5 } : { trust: 0.54, sociability: 0.52, curiosity: 0.66, caution: 0.41 };
+  const word = (text, lang, grow) => ({ id: id++, text, lang, grow });
+  if (fixed === "talk" || fixed === "eat") plate = TALK.filter(t => t[2]).map(t => word(t[0], t[1], t[3]));
+  if (fixed === "eat") { eating = plate; plate = []; sc = "eat"; }
+  if (fixed === "talk") heard = [{ id: 1, text: "かわいいね", lang: "ja", reply: "えへへ、ありがと", at: now(), rat: 1e9 }];
+  if (fixed === "alone") notice = { id: 1, kind: "recall", text: "おばあちゃんと いっしょに 来たよ", ago: 0 };
 
   function tick() {
     const t = now();
     if (fixed) return;
-    // AI の採点のつもり：聞こえてから 1.5秒後に、コトハに向けたことばだけ おさらに のる
-    later = later.filter(x => { if (t < x.at) return true; if (scene === "eat") eating.push(x.w); else plate.push(x.w); return false; });
-    if (scene === "eat" && t - start > EAT_SECONDS) ate();
+    later = later.filter(f => t < f.at || f.run());
+    if (sc === "eat" && t - start > 8) {
+      for (const w of eating) { const slot = next++ % 88; wing = wing.filter(x => x.slot !== slot).concat([{ slot, id: "n" + id++, day: DAYS[3], text: w.text, lang: w.lang, grow: w.grow }]); }
+      eating = []; sc = "normal";
+      nat.trust += 0.02; nat.sociability += 0.03;
+      notice = { id: ++noticeId, kind: "grew", text: "たくさん 話しかけてもらって、すこし ひとなつっこく なった", ago: 0 };
+    }
     const k = t - loop;
-    if (k > 40) { loop = t; said = {}; near = true; people += 1 + (Math.random() < 0.4 ? 1 : 0); return; }
-    TALK.forEach(([text, lang, toKotoha], i) => {
-      const at = 3 + i * 3.5;
-      if (k > at && !said[i]) {
-        said[i] = 1;
-        hear(text, lang);
-        if (toKotoha) later.push({ at: t + 1.5, w: word(text, lang) });
-        if (text.includes("ばいばい")) eat();
-      }
+    if (k > 52) { loop = t; said = {}; people += 2; return; }
+    TALK.forEach(([text, lang, reply, grow], i) => {
+      if (k < 3 + i * 4 || said[i]) return;
+      said[i] = 1;
+      const h = { id: id++, text, lang, reply: null, at: t, rat: 0 };
+      heard = [h, ...heard].slice(0, 5);
+      if (reply) later.push({ at: t + 1.8, run() { h.reply = reply; h.rat = now(); (sc === "eat" ? eating : plate).push(word(text, lang, grow)); } });
+      else later.push({ at: t + 1.8, run() { heard = heard.filter(x => x !== h); } });
+      if (text.includes("ばいばい")) { eating = plate; plate = []; sc = "eat"; start = t; }
     });
-    near = k < 26;
   }
-
-  // 性格・記憶のにせの値（信頼が 朝から少しずつ育ったつもり）
-  const HISTORY = Array.from({ length: 40 }, (_, i) => [i, fixed === "empty" ? 0.3 : 0.3 + 0.28 * (1 - Math.exp(-i / 18)) + 0.012 * Math.sin(i * 1.7)]);
-  function life() {
-    const trust = HISTORY[39][1], empty = fixed === "empty", alone = fixed === "alone";
-    const notice = empty ? null : alone
-      ? { id: 1, kind: "recall", label: "コトハが 思い出している ことば", text: "おばあちゃんと いっしょに 来たよ", lang: "ja", when: "01/10 11:02", ago: 0 }
-      : messages.length > SEED.length ? { id: messages.length, kind: "grew", label: "コトハが すこし そだった", text: "やさしい ことばを もらって、ひとを すこし 信じるようになった", ago: 0 } : null;
-    return {
-      loneliness: alone ? 0.6 : 0.1, need: alone ? "コトハが さみしそう。話しかけてみて" : "コトハに 話しかけてみて",
-      nature: empty ? { trust: 0.3, sociability: 0.3, curiosity: 0.4, caution: 0.5 } : { trust, sociability: 0.52, curiosity: 0.66, caution: 0.41 },
-      born_nature: { trust: 0.3, sociability: 0.3, curiosity: 0.4, caution: 0.5 },
-      stage: trust >= 0.38 ? 1 : 0, stage_name: trust >= 0.38 ? "なれてきた" : "けいかい中", stage_from: [0, 0.38, 0.65],
-      record: { people, words: messages.length, langs: empty ? 0 : 5, together: empty ? 0 : 6, keepsakes: empty ? 0 : 9 },
-      firsts: empty ? [] : [{ at: "01/10 11:02", text: "はじめて いっしょに 来てくれた ひとたちに あった" }, { at: "01/10 11:20", text: "はじめて 中国語の ことばを たべた" }, { at: "01/10 11:35", text: "はじめて トルコ語の ことばを たべた" }],
-      keepsakes: empty ? [] : [{ text: "コトハ、かわいいね" }, { text: "おなか すいてない？ いっぱい たべてね" }],
-      history: HISTORY, short: { words: plate.length, gestures: 2, last_text: plate.length ? plate[plate.length - 1].text : "", wary: false }, notice,
-    };
-  }
-
   function state() {
     tick();
     const t = now();
     return {
-      affection: 0.5 + 0.35 * Math.sin(t * 0.21),
-      energy: 0.55 + 0.3 * Math.sin(t * 0.13 + 1),
-      tension: 0.4 + 0.3 * Math.sin(t * 0.17 + 2),
-      fullness: 0.5 + 0.45 * Math.sin(t * 0.09),
-      state: "awake", sleep_time: 0, time: t,
-      today: messages.length, people, messages,
-      scene, scene_time: Math.round((t - start) * 10) / 10, scene_limit: scene === "eat" ? 30 : null,
-      near, plate, eating, plate_max: 8, ...life(),
-      heard: heard.filter(h => t - h.at < 10).map(h => ({ text: h.text, lang: h.lang, ago: Math.round((t - h.at) * 10) / 10 })),
+      met: people, wing, scene: sc, plate, eating, nature: { ...nat }, notice,
+      need: fixed === "alone" ? "コトハが さみしそう。話しかけてみて" : "コトハに 話しかけてみて",
+      heard: heard.filter(h => h.reply ? t - h.rat < 12 : t - h.at < 10)
+        .map(h => ({ id: h.id, text: h.text, lang: h.lang, reply: h.reply, reply_ago: t - h.rat })),
     };
   }
   return { state };
 })();
 
-// ここから動き始める（にせの brain ができてから）
+// ここから動き始める（全部の用意ができてから）
+resize();
 setInterval(update, 500);
 update();
 requestAnimationFrame(frame);

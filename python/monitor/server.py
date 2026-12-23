@@ -1,5 +1,5 @@
 #サブモニターの受付（brain の中で起動する。http://localhost:8000）
-#  GET /state … コトハの気分と、おさら・食べている場面・コトハのからだ（今日のことば）・今日来てくれた人の数など（0.5秒ごとに読まれる）
+#  GET /state … コトハの気分と性格・会話・まだ食べていないことば・食べている場面・つばさのことば（いろいろな日のことば）など（0.5秒ごとに読まれる）
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 import threading
 import json
@@ -11,7 +11,6 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/state":
             kotoha = self.server.kotoha
             memory = self.server.memory
-            messages = list(memory.messages) #コトハのからだ＝今日食べたことば（古い順）
 
             data = {
                 "affection": kotoha.affection,
@@ -21,9 +20,7 @@ class Handler(SimpleHTTPRequestHandler):
                 "state": kotoha.state,
                 "sleep_time": kotoha.sleep_time,
                 "time": kotoha.time,
-                "today": len(messages),
-                "people": memory.people,
-                "messages": messages}
+                "wing": [{k: w[k] for k in ("slot", "id", "day", "text", "lang", "grow")} for w in memory.wing if w]} #つばさのことば
             data.update(self.server.meal.state(time.time())) #scene・scene_time・near・plate・eating・heard
             data.update(self.server.life.snapshot) #性格・記憶・経験（life.py の refresh）
             self.reply(200, data)

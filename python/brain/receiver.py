@@ -66,6 +66,8 @@ class Receiver:
                 lang=str(message.get("lang", "")),
                 kotoha=message.get("kotoha") is True,
                 show=message.get("show") is True,
+                reply=str(message.get("reply", "")),
+                grow=str(message.get("grow", "")),
             )
 
         if kind == "hand":

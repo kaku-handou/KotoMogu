@@ -10,7 +10,7 @@
 //      押せるもの：button、a、input、select、label、[onclick]、data-leap-click を付けたもの
 //      押せるものの上にいる間は、その要素に class="leap-hover" が付く（CSS で光らせられる）
 //  ・グー（にぎる）       → その場所でドラッグ（にぎった所に pointerdown、動かすと pointermove、
-//                           ひらくと pointerup）。今のグラフはこれで回る
+//                           ひらくと pointerup）。つばさはこれで羽ばたく
 //
 //  手の位置・板にさわったかは perception/leap_sensor.py が http://localhost:8001/leap から送ってくる
 //  （板の位置 TOUCH_Z もそちらで決める）。
@@ -132,13 +132,14 @@
     ring.setAttribute("r", d.press ? R_NEAR : R_FAR - (R_FAR - R_NEAR) * near);
     if (d.press && !wasPress) {            // 板にさわった瞬間だけ（さわったままでは押し続けない）
       flash();
-      if (hover) hover.click();
+      if (hover) hover.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: y }));   // どこを押したかも伝える（つばさの羽のため）
     }
     wasPress = !!d.press;
   }
 
   function draw() {
     cursor.style.transform = `translate(${x}px, ${y}px)`;
+    window.leapPos = { x, y };             // ページが「今どこをさわっているか」を知るため（つばさの羽が光る）
   }
 
   // ---- 画面を描き直すたびに、目的地へ少しずつ進める ----
