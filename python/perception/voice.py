@@ -1,8 +1,11 @@
 #コトハの耳。マイクで声を聞いて、OpenAI で文字にして、brain と llm.py に送る
 #  マイク → 0.3秒ずつ「人の声？」（PC の中で判定、無料）→ 話し終わったら文字に（OpenAI、有料）
 #        → 5007（brain）と 5008（llm.py）に {"type":"speech","text":..,"lang":..}
+#  コトハが鳴いている間は聞かない（Unity の VoicePlayer.cs が 5009 に知らせてくる）
 #起動：python -m perception.voice（Ctrl+C で終了）
 import io
+import json
+import socket
 import time
 import wave
 
@@ -20,6 +23,11 @@ START_CHUNKS = 2      #声が何回続いたら「話し始めた」とするか
 SILENCE_SECONDS = 0.9 #何秒黙ったら「話し終わった」とするか
 MAX_SECONDS = 10      #長すぎる話はここで区切る
 PREROLL_CHUNKS = 3    #話し始める少し前（0.9秒）も入れる。言葉の頭が切れないように
+
+#---- コトハが鳴いている間は、耳を休ませる ----
+CRYING_PORT = 5009  #Unity から {"type":"crying","until":鳴き終わる時刻} が届く
+CRYING_REST = 0.5   #鳴き終わってからも、この秒数は聞かない（部屋のひびき・スピーカーとマイクの遅れの分）
+CRYING_MAX = 15     #これより長くは休まない（おかしな時刻が届いても、耳がふさがったままにならないように）
 
 #---- 人の声かどうかの基準 ----
 VAD_MODE = 2               #0〜3。大きいほど、声以外をきびしく捨てる
@@ -40,6 +48,35 @@ PROMPT = (
     "Visitors may say greetings and short requests. "
     "The environment may contain background conversations, music, and exhibition narration."
 )
+
+
+#コトハが鳴いているかを知る係
+class Crying:
+    def __init__(self):
+        self.until = 0.0 #この時刻まで鳴いている
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            self.sock.bind(("127.0.0.1", CRYING_PORT))
+        except OSError as error: #ほかのプログラムが使っている。鳴き声も聞いてしまうが、耳は止めない
+            print(f"番号 {CRYING_PORT} が使えません。コトハの鳴き声も聞いてしまいます:", error)
+            self.sock.close()
+            self.sock = None
+            return
+        self.sock.setblocking(False)
+
+    def now(self, now): #今読んだ 0.3秒の音に、コトハの鳴き声が入っているかもしれないか
+        while self.sock is not None:
+            try:
+                data, _ = self.sock.recvfrom(1024)
+            except OSError: #もう届いていない
+                break
+            try:
+                until = float(json.loads(data.decode("utf-8"))["until"])
+            except (ValueError, KeyError, TypeError): #読めないデータは捨てる
+                continue
+            if until - now < CRYING_MAX:
+                self.until = max(self.until, until)
+        return now < self.until + CRYING_REST + CHUNK_SECONDS
 
 
 #音の大きさ（0〜1）
@@ -114,7 +151,7 @@ def recognize(client, chunks):
 
 
 #ずっと聞く
-def listen(stream, client):
+def listen(stream, client, crying):
     before = []      #話し始める前の音（少しだけ取っておく）
     sentence = []    #話している間の音
     speaking = False #今だれかが話しているか
@@ -124,6 +161,15 @@ def listen(stream, client):
     print("聞いています（Ctrl+C で終了）")
     while True:
         chunk, overflowed = stream.read(CHUNK) #0.3秒分たまるまで待つ
+
+        if crying.now(time.time()): #コトハが鳴いている。この音は捨てる
+            if speaking: #だれかが話している途中だった。鳴く前までの声を文字にする
+                recognize(client, sentence)
+            speaking = False
+            before = []
+            voice_count = 0
+            continue
+
         voice = is_voice(chunk)
 
         if not speaking:
@@ -157,10 +203,11 @@ def main():
     except OpenAIError:
         raise SystemExit("OPENAI_API_KEY がありません。setx で入れて、PowerShell を開き直してください")
 
+    crying = Crying()
     while True:
         try:
             with sd.InputStream(samplerate=RATE, channels=1, dtype="int16") as stream:
-                listen(stream, client)
+                listen(stream, client, crying)
         except KeyboardInterrupt:
             print("おわり")
             break

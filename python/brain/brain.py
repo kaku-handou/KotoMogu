@@ -2,6 +2,7 @@ from brain.variable import Variable, VIDEOS, EFFECTS
 from brain.memory import Memory
 from brain.meal import Meal
 from brain.life import Life, KIND, HARSH
+from brain.cry import Cry
 from monitor.server import start_monitor
 from brain.unity_link import UnityLink
 from brain.receiver import Receiver
@@ -14,6 +15,7 @@ life = Life(v)       #性格・記憶・経験（次の人にも、次の日に�
 receiver = Receiver()
 unity = UnityLink()
 meal = Meal(v, unity, memory, life) #おさらとごはんの係（話しかけたことば → おさら → 食べる → コトハのからだ）
+cry = Cry(v, unity, life) #鳴き声を選ぶ係
 start_monitor(v, meal, memory, life)
 unity.set_bool("sleeping", False) #brain は起きた状態で始まる。起動し直したとき、Unity のコトハが眠ったままにならないように
 
@@ -43,26 +45,33 @@ def find_word(text):
                 return word, action
     return text, None
 
-def judge_play(motion, now, command_bool):
+def judge_play(motion, now, command_bool): #動いたら True
     global video, video_start
 
     if video is not None: #動画は最後まで流す。その間は反応もランダム行動もしない
-        return
+        return False
 
     if meal.busy(): #食べている途中は、ほかの動きをしない
-        return
+        return False
 
     if v.state == "sleeping" or motion is None:
-        return
+        return False
 
     if not command_bool and now - unity.last_play <= 10: #ランダム行動は、最後の動きから10秒待つ
-        return
+        return False
 
     if motion in VIDEOS:
         video = motion
         video_start = now
 
     unity.play(motion)
+    return True
+
+def react(kind, what, now): #反応のくじを引いて動く。動いたら、それに合った鳴き声も出す
+    motion = v.random_command_motion(kind, what)
+    if judge_play(motion, now, True):
+        cry.react(v.route, motion, now)
+    return motion
 
 def end_video(): #動画が終わった。気分を変えて、ふだんの状態に戻る
     global video
@@ -82,7 +91,7 @@ def see_together(count, now): #近くにいる人の数から、「いっしょ�
         print(f'(brain) {count}人で いっしょに来てくれた')
         v.apply("together", "start")
         life.together(now)
-        judge_play(v.random_command_motion("etc", "JUMP"), now, True)
+        react("etc", "JUMP", now)
 
 while True:
     v.update(0.1)
@@ -106,9 +115,10 @@ while True:
     v.wary = 1.0 if life.wary(now) else 0.5
     life.update(0.1, now, meal.busy() or bool(meal.plate))
     if life.arrived(now):
-        judge_play(v.random_command_motion("etc", "WELCOME"), now, True)
+        react("etc", "WELCOME", now)
     elif video is None and not meal.busy() and life.recall(now):
-        judge_play(v.random_command_motion("etc", "RECALL"), now, True)
+        react("etc", "RECALL", now)
+    cry.update(now, video is None and not meal.busy()) #だれもいなくてさみしいとき、遠吠えする
 
     #random（10秒に1回くじ引き。食べている間は judge_play が止める）
     if now - was > 10:
@@ -122,8 +132,7 @@ while True:
         #Face
         if isinstance(event, Face): #1は2の設計図から作られたもの？
             v.apply("expression", event.expression)
-            motion = v.random_command_motion("expression", event.expression)
-            judge_play(motion, now, True)
+            react("expression", event.expression, now)
 
         #Face_pos
         if isinstance(event, FacePos):
@@ -155,13 +164,14 @@ while True:
                 if visitors > 0:
                     meal.eat(now, f"「{word}」") #おさらのことばを食べる
                 else: #近くに人がいない（通りがかりの人など）。食べずに、手をふるだけ
-                    judge_play(v.random_command_motion("etc", "SALUT"), now, True)
+                    judge_play(v.random_command_motion("etc", "SALUT"), now, True) #鳴かない
                 continue
-            if motion is not None and motion.isupper(): #大文字の名前は、くじで1つ選ぶ
-                motion = v.random_command_motion("etc", motion)
             if motion is not None:
                 if awake_bool:
-                    judge_play(motion, now, True)
+                    if motion.isupper(): #大文字の名前は、くじで1つ選ぶ
+                        motion = react("etc", motion, now)
+                    else:
+                        judge_play(motion, now, True)
                     print(f'WORD: {word}, MOTION: {motion}')
                 else:
                     print(f'KOTOHA sleeping')
@@ -182,9 +192,9 @@ while True:
                 #決まったことば（KEYWORDS）がなくても、やさしいことば・ひどいことばに反応する
                 if find_word(event.text)[1] is None:
                     if feel > KIND:
-                        judge_play(v.random_command_motion("etc", "PRAISED"), now, True)
+                        react("etc", "PRAISED", now)
                     elif feel < HARSH:
-                        judge_play(v.random_command_motion("etc", "HURT"), now, True)
+                        react("etc", "HURT", now)
 
         #Hand
         if isinstance(event, Hand):
@@ -193,10 +203,9 @@ while True:
             v.apply("hand", event.gesture)
             bored = life.gesture(event.gesture, EFFECTS["hand"][event.gesture]["affection"], now) #短期記憶に入れる
             if bored: #同じ手ばかりで、あきた
-                motion = v.random_command_motion("etc", "BORED")
+                react("etc", "BORED", now)
             else:
-                motion = v.random_command_motion("hand", event.gesture)
-            judge_play(motion, now, True)
+                react("hand", event.gesture, now)
 
     #when status == sleeping, コトハを眠らせる
     if video is None and not meal.busy() and state != v.state: #動画・食べている途中なら、終わってから眠る

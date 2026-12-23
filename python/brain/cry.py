@@ -1,0 +1,50 @@
+#鳴き声を選ぶ係。反応に合った鳴き声の種類を決めて、Unity に「鳴いて」と頼む
+#  音を流すのと、口を動かすのは Unity（VoicePlayer.cs）。口の形も、種類ごとに Unity が決めている
+#    happy うれしい・楽しい（Dの形）　sad かなしい・howl 遠吠え（Oの形）　cold そっけない（Vの形）
+#  鳴いている間は耳（voice.py）が休んで、来場者の声を聞けない。だから、鳴きすぎないように間をあける
+#  音の足し方：unity/Kotomogu/Assets/StreamingAssets/voices に happy_1.wav のように入れるだけ
+
+CRY_WAIT = 4        #一度鳴いたら、この秒数は鳴かない（手を次々変えられても、耳がふさがり続けないように）
+
+#遠吠え：だれもいなくて、さみしいときだけ（近くに人がいるときに長く鳴くと、その人の声を聞けない）
+HOWL_LONELY = 0.25  #さみしさがこれより上のとき（life.py の RECALL_LONELY より少し下。遠吠えしてから、もらったことばを思い出す）
+HOWL_ALONE = 20     #だれもいない時間が、この秒数より長いとき
+HOWL_WAIT = 180     #一度遠吠えしたら、この秒数はしない
+
+class Cry:
+    def __init__(self, v, unity, life):
+        self.v = v
+        self.unity = unity
+        self.life = life
+        self.last = 0.0      #最後に鳴いた時刻
+        self.last_howl = 0.0
+
+    def kind(self, route, motion): #反応のくじの道すじ（例：("Victory", "JUMP")）から、鳴き声の種類を決める。鳴かないときは None
+        if "HURT" in route: #ひどいことばを言われた
+            return "sad"
+        if "SHY" in route: #はずかしがっているだけ。鳴かない（V の口だと、冷たく見える）
+            return None
+        if "REJECT" in route or "BORED" in route or motion == "non": #いやがる・あきた
+            return "cold"
+        if "JUMP" in route or "PRAISED" in route or "FLYING" in route: #喜ぶ・ほめられた
+            return "happy"
+        if "SALUT" in route and self.life.stage() == 2: #あいさつ。なついている人にだけ鳴く
+            return "happy"
+        return None
+
+    def react(self, route, motion, now): #反応の動きをした
+        kind = self.kind(route, motion)
+        if kind is not None and now - self.last >= CRY_WAIT:
+            self.go(kind, now)
+
+    def update(self, now, free): #0.1秒ごと。free は、動画の途中でも食べている途中でもないとき
+        v = self.v
+        if (free and v.state == "awake" and not v.near and v.alone_time >= HOWL_ALONE and v.loneliness >= HOWL_LONELY
+                and now - self.last_howl >= HOWL_WAIT and now - self.last >= CRY_WAIT):
+            self.last_howl = now
+            self.go("howl", now)
+
+    def go(self, kind, now):
+        self.last = now
+        self.unity.cry(kind)
+        print(f"(cry) 鳴く：{kind}")

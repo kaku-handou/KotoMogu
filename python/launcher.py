@@ -70,6 +70,7 @@ PORTS = [
     ("udp", 5006, "brain"),
     ("udp", 5007, "brain"),
     ("udp", 5008, "llm"),
+    ("udp", 5009, "耳"),
     ("tcp", 8000, "brain のサーバー"),
     ("tcp", 8001, "Leap"),
 ]

@@ -203,6 +203,7 @@ class Variable: #KOTOHAのステータスの設計図
         self.alone_time = 0.0  #だれもいない時間が何秒続いているか
         self.loneliness = 0.0
         self.nature = {"trust": 0.5, "sociability": 0.5, "curiosity": 0.5, "caution": 0.5} #性格。life.py が本物に入れかえる
+        self.route = ()        #最後の反応のくじの道すじ（例：("Victory", "JUMP")）。鳴き声を選ぶのに使う（cry.py）
         self.wary = 0.5        #ひどいことばを聞いたばかりのとき 1.0（brain が決める）
 
     def wave(self): #中心に波を足して、本当の値を決める
@@ -306,7 +307,8 @@ class Variable: #KOTOHAのステータスの設計図
             return motion
 
 
-    def random_command_motion(self, kind, what):
+    def random_command_motion(self, kind, what, route=()):
+        self.route = route + (what,)
         if kind in COMMAND_MOTIONS and what in COMMAND_MOTIONS[kind]:
             tmp_dict = {}
             now = self.now()
@@ -329,7 +331,7 @@ class Variable: #KOTOHAのステータスの設計図
             motion = random.choices(keys, values)[0]
 
             if motion.isupper():
-                motion = self.random_command_motion("etc", motion)
+                motion = self.random_command_motion("etc", motion, self.route)
 
             print(f'(variable) COMMAND: {motion}, {tmp_dict.get(motion, 0)}')
             return motion
