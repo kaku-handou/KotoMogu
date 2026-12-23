@@ -268,7 +268,7 @@
     -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 85%, transparent);
             mask-image: linear-gradient(transparent, #000 30%, #000 85%, transparent);
   }
-  .alone #heard { opacity: 0; }
+  .alone #heard .w { visibility: hidden; }              /* 通りがかりの話し声は出さない。コトハのようすは出す */
   #heard .w {
     display: flex;
     align-items: baseline;
@@ -292,7 +292,7 @@
     box-shadow: 0 0 1cqh var(--c);
     transform: translateY(-0.25em);
   }
-  #heard .none { font-size: 2cqh; font-weight: 300; letter-spacing: 0.2em; color: var(--ink-3); animation: breathe 3.2s ease-in-out infinite; }
+  #heard .none { font-size: 2cqh; font-weight: 300; letter-spacing: 0.08em; color: var(--ink-2); animation: breathe 3.2s ease-in-out infinite; }
 
   /* おさら：コトハに向けた、まだ食べていないことば（席は 8つ。後ろの列の文字は玉の上、前の列は玉の下） */
   #plate { position: relative; flex: none; height: 20cqh; }
@@ -355,20 +355,20 @@
   #mood {
     flex: none;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 2.6cqh;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 1.8cqh;
     padding-top: 1.2cqh;
     border-top: 1px solid #ffffff0f;
   }
-  #mood .m-name { font-size: 1.3cqh; letter-spacing: 0.24em; color: var(--ink-2); display: flex; justify-content: space-between; align-items: baseline; }
-  #mood .m-name small { font-size: 1.15cqh; color: var(--ink-3); letter-spacing: 0.12em; }
+  #mood .m-name { font-size: 1.3cqh; letter-spacing: 0.24em; color: var(--ink-2); white-space: nowrap; }
+  #mood .m-name small { display: block; margin-top: 0.3cqh; font-size: 1.3cqh; color: var(--ink-2); letter-spacing: 0.04em; }
   #mood .bar { margin-top: 0.8cqh; height: 0.35cqh; border-radius: 0.2cqh; background: #ffffff12; overflow: hidden; }
   #mood .bar i { display: block; height: 100%; width: 50%; background: var(--c); box-shadow: 0 0 1cqh var(--c); transition: width 1s, background 1s; }
 
-  .n-actions { flex: none; display: grid; grid-template-columns: 1fr 1.25fr; gap: 1.6cqh; align-items: center; }
+  .n-actions { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 1.6cqh; align-items: center; }
   .btn {
-    min-height: 6.6cqh;
-    padding: 1.1cqh 1.6cqh;
+    min-height: 6cqh;
+    padding: 0.8cqh 1.6cqh;
     border-radius: 1.2cqh;
     border: 1px solid rgba(255,255,255,0.14);
     background: linear-gradient(rgba(255,255,255,0.05), rgba(255,255,255,0.015));
@@ -380,7 +380,7 @@
   .btn small { display: block; font-family: var(--label); font-size: 1cqh; letter-spacing: 0.32em; color: var(--ink-3); margin-top: 0.5cqh; }
   .btn:hover, .btn.leap-hover { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.4); }
   .btn:active { transform: scale(0.97); }
-  .n-guide { font-size: 1.5cqh; line-height: 1.7; letter-spacing: 0.1em; color: var(--ink-3); }
+  .n-guide { position: absolute; right: 0; top: 0; font-size: 1.45cqh; letter-spacing: 0.06em; color: var(--ink-2); white-space: nowrap; }
   .n-guide b { font-weight: normal; color: #ffd9a8; }
 
   /* Leap の案内（しばらく手がかざされないときだけ） */
@@ -400,7 +400,7 @@
   /* ===================================================================
      コトハの心（3D グラフ）。「コトハの心を見る」で開く
      =================================================================== */
-  #mind {
+  #mind, #growth {
     position: absolute;
     inset: 2cqh 1.6cqh;
     z-index: 6;
@@ -572,6 +572,38 @@
   #axis-card .row b { flex: none; color: var(--c); font-weight: normal; }
   #axis-card .time { position: absolute; left: 0; bottom: 0; height: 0.3cqh; background: var(--c); opacity: 0.6; }
 
+  /* ===================================================================
+     コトハの そだち（性格・記憶・経験）。「コトハの そだちを見る」で開く。窓の形は #mind と同じ
+     =================================================================== */
+  #growth { overflow: hidden; }
+  .growth-open #growth { opacity: 1; visibility: visible; transform: none; }
+  .g-main { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 2cqh 2.6cqh 2.6cqh; }
+  .g-now { display: flex; align-items: baseline; gap: 1.6cqh; }
+  #g-stage { white-space: nowrap; font-size: 3.6cqh; font-weight: 300; letter-spacing: 0.08em; }
+  .g-now span { white-space: nowrap; font-size: 1.45cqh; color: var(--ink-2); }
+  .g-h { font-size: 1.9cqh; letter-spacing: 0.1em; margin-bottom: 0.8cqh; color: var(--ink); }
+  .g-h small { font-size: 1.5cqh; color: var(--ink-2); margin-left: 1.2cqh; letter-spacing: 0.04em; }
+  #g-chart { display: block; width: 100%; height: 14cqh; }
+  .g-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7cqh 3cqh; }
+  .g-bar { display: grid; grid-template-columns: 9.5cqh 1fr; align-items: center; font-size: 1.65cqh; }
+  .g-bar div { position: relative; height: 0.7cqh; border-radius: 0.35cqh; background: #ffffff16; }
+  .g-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0.35cqh; background: var(--accent); transition: width 1s; }
+  .g-bar.nature i { background: var(--warm); }
+  .g-bar u { position: absolute; top: -0.5cqh; bottom: -0.5cqh; width: 0.25cqh; background: var(--ink); }   /* 生まれたときの値 */
+  .g-mem { display: grid; grid-template-columns: 1fr 1fr; gap: 3cqh; font-size: 1.6cqh; line-height: 1.65; color: var(--ink-2); }
+  .g-mem p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .g-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1cqh; font-size: 1.4cqh; color: var(--ink-2); }
+  .g-nums b { display: block; font-family: var(--num); font-size: 3.6cqh; font-weight: 300; color: var(--ink); line-height: 1.2; }
+  #g-firsts { margin-top: 0.8cqh; font-size: 1.55cqh; line-height: 1.7; color: var(--ink-2); }
+  #g-firsts span { color: var(--ink-3); margin-right: 1.2cqh; }
+
+  /* 上の左：人への信頼（いつも出しておく） */
+  #trust { margin-top: 1.5cqh; width: 25cqh; }
+  #trust div { font-size: 1.55cqh; color: var(--ink-2); letter-spacing: 0.06em; }
+  #trust b { font-weight: normal; color: var(--ink); margin-left: 0.8cqh; }
+  #trust p { margin-top: 0.7cqh; height: 0.5cqh; border-radius: 0.25cqh; background: #ffffff16; }
+  #trust i { display: block; height: 100%; width: 0; border-radius: 0.25cqh; background: var(--warm); transition: width 2s; }
+
   /* 右下の小さな接続ランプ（brain が止まると赤くなる） */
   #link {
     position: absolute;
@@ -606,6 +638,7 @@
         <div class="b-title">コトハのからだ</div>
         <div class="b-sub">みんなが話しかけた ことばで できている</div>
         <div class="en">KOTOHA IS MADE OF EVERYONE'S WORDS</div>
+        <div id="trust"><div>ひとへの 信頼<b id="trust-name"></b></div><p><i id="trust-bar"></i></p></div>
       </div>
       <div class="b-count">
         <div class="label">今日 たべた ことば</div>
@@ -627,6 +660,7 @@
     <div id="heard"></div>
     <div id="plate">
       <div class="p-label"><b>おさら</b>まだ たべていない ことば</div>
+      <div class="n-guide">「<b>ばいばい</b>」と言うと、コトハが たべるよ</div>
       <div id="dish"></div>
       <div id="p-items"></div>
       <div id="p-empty">コトハに話しかけると、ことばが ここに のるよ</div>
@@ -634,12 +668,14 @@
     </div>
     <div id="mood">
       <div><div class="m-name">きもち<small id="m-aff">--</small></div><div class="bar"><i id="bar-aff" style="--c: var(--affection)"></i></div></div>
+      <div><div class="m-name">ストレス<small id="m-ten">--</small></div><div class="bar"><i id="bar-ten" style="--c: var(--tension)"></i></div></div>
       <div><div class="m-name">おなか<small id="m-full">--</small></div><div class="bar"><i id="bar-full" style="--c: var(--accent)"></i></div></div>
       <div><div class="m-name">ねむけ<small id="m-sleep">--</small></div><div class="bar"><i id="bar-sleep" style="--c: var(--sleep)"></i></div></div>
+      <div><div class="m-name">さみしさ<small id="m-lone">--</small></div><div class="bar"><i id="bar-lone" style="--c: #5aa8ff"></i></div></div>
     </div>
     <div class="n-actions">
       <button class="btn" id="btn-mind">コトハの心を見る<small>KOTOHA'S MIND</small></button>
-      <div class="n-guide">帰るときに「<b>ばいばい</b>」と言うと、<br>コトハが おさらの ことばを たべるよ</div>
+      <button class="btn" id="btn-growth">コトハの そだちを見る<small>KOTOHA'S GROWTH</small></button>
     </div>
   </section>
 
@@ -685,6 +721,26 @@
     </div>
   </section>
 
+  <!-- コトハの そだち（性格・記憶・経験） -->
+  <section id="growth" class="window">
+    <div class="m-head">
+      <span class="title">コトハの そだち</span>
+      <button class="btn" id="btn-growth-close">とじる</button>
+    </div>
+    <div class="m-time"><i id="g-time"></i></div>
+    <div class="g-main">
+      <div class="g-now"><div id="g-stage">-</div><span>来てくれた人 みんなの 接し方で、すこしずつ 育つ</span></div>
+      <div><div class="g-h">ひとへの 信頼<small>うまれた日から いままで</small></div><svg id="g-chart" role="img" aria-label="ひとへの信頼の移り変わり"></svg></div>
+      <div><div class="g-h">いまの ようす<small>すぐに かわる</small></div><div class="g-bars" id="g-state"></div></div>
+      <div><div class="g-h">せいかく<small>すこしずつ かわる（白い線は うまれたとき）</small></div><div class="g-bars" id="g-nature"></div></div>
+      <div class="g-mem">
+        <div><div class="g-h">みじかい 記憶</div><div id="g-short"></div></div>
+        <div><div class="g-h">ながい 記憶</div><div id="g-long"></div></div>
+      </div>
+      <div><div class="g-h">これまでの けいけん</div><div class="g-nums" id="g-nums"></div><div id="g-firsts"></div></div>
+    </div>
+  </section>
+
   <div id="link">LIVE</div>
 </div>
 
@@ -708,6 +764,7 @@ const HEARD_SECONDS = 10;    // 聞こえたことばを出す秒数（brain の
 const FLY_SECONDS = 1.6;     // 食べる：おさらの玉が、コトハのからだへのぼる秒数
 const FLY_GAP = 0.25;        // 食べる：玉が 1つずつ、この秒数ずつずれてのぼる
 const ATE_EACH = 3.5;        // 食べ終わったあと、食べたことばを 1つずつ「いま たべた ことば」として読ませる秒数
+const NOTICE_SECONDS = 8;    // 「コトハが すこし そだった」「思い出している ことば」を読ませる秒数
 const ATE_MAX = 6;           // 食べたことばを、新しいものからいくつまで読ませるか
 
 // おさらの席（8つ）：左から x（横はばの %）、y（おさらの高さの %）、後ろの列（文字を玉の上に出す）か。
@@ -764,7 +821,7 @@ async function update() {
 function receive(data) {
   const now = performance.now();
   const next = data.scene || "normal";
-  if (next !== scene && next === "eat") closeMind();   // 食べ始めたら、コトハの心を閉じる（食べるところを見てもらう）
+  if (next !== scene && next === "eat") { closeMind(); closeGrowth(); }   // 食べ始めたら、コトハの心を閉じる（食べるところを見てもらう）
   scene = next;
   if (data.near) nearAt = now;
 
@@ -773,6 +830,8 @@ function receive(data) {
   syncHeard(data.heard || []);
   showMood(data);
   showCounts(data);
+  showGrowth(data);
+  syncNotice(data.notice);
   kotohaGraph.update(data);
 }
 
@@ -929,7 +988,7 @@ const recent = [];           // 最近読ませた玉（すぐに同じ玉をく
 function openOrb(no, seconds) {
   readNo = no;
   readUntil = performance.now() + seconds * 1000;
-  ateNo = null; ateUntil = 0; ateQueue.length = 0;   // 押した玉を優先する（「いま たべた」の順番は終わりにする）
+  notice = null; ateNo = null; ateUntil = 0; ateQueue.length = 0;   // 押した玉を優先する（「いま たべた」の順番は終わりにする）
   recent.push(no);
   if (recent.length > 6) recent.shift();
 }
@@ -954,14 +1013,23 @@ function readSize(text, big) {
 }
 
 // 下のカードに、開いた玉のことばを出す（変わったときだけ、ふわっと入れかえる）
-function showCard(no, ate) {
+function showCard(no, ate, note) {               // note：玉のことばの代わりに出す、おしらせ
+  if (note) no = "note" + note.id;
   if (no === cardNo && ate === cardAte) return;
   const first = cardNo === undefined;
   cardNo = no; cardAte = ate;
   const card = $("reading");
   const fill = () => {
     const o = no != null ? orbs.get(no) : null;
-    if (!o) {
+    if (note) {
+      card.classList.remove("empty");
+      card.style.setProperty("--c", note.kind === "recall" ? langOf(note.lang).color : "var(--warm)");
+      $("r-label").textContent = note.label;
+      $("r-text").textContent = note.kind === "recall" ? `「${note.text}」` : note.text;
+      $("r-text").className = [...note.text].length <= 60 ? "short" : "";
+      $("r-text").style.setProperty("--rs", note.kind === "recall" ? readSize(note.text, true) : "2.8cqh");
+      $("r-meta").textContent = note.when ? note.when + " に もらった ことば" : "";
+    } else if (!o) {
       card.classList.add("empty");
       card.style.setProperty("--c", "var(--warm)");
       $("r-label").textContent = "";
@@ -1107,15 +1175,23 @@ function moveHeard(now) {
   if (heardItems.length === 0 && !none) {
     none = document.createElement("div");
     none.className = "none";
-    none.textContent = "コトハに 話しかけてみて";
     heardBox.appendChild(none);
   } else if (heardItems.length > 0 && none) none.remove();
+  if (none) {                                           // コトハのようす（「おなかが すいてきたみたい」など。life.py が決める）
+    const need = latest?.need || "コトハに 話しかけてみて";
+    if (none.textContent !== need) none.textContent = need;
+  }
 }
 
 function showMood(d) {
   const aff = d.affection ?? 0.5, full = d.fullness ?? 0.5, energy = d.energy ?? 0.5;
   $("bar-aff").style.width = (aff * 100) + "%";
   $("m-aff").textContent = aff >= 0.65 ? "ごきげん" : aff <= 0.35 ? "ふきげん" : "ふつう";
+  const ten = d.tension ?? 0.5, lone = d.loneliness ?? 0;
+  $("bar-ten").style.width = (ten * 100) + "%";
+  $("m-ten").textContent = ten >= 0.65 ? "どきどき" : ten <= 0.4 ? "ゆったり" : "ふつう";
+  $("bar-lone").style.width = (lone * 100) + "%";
+  $("m-lone").textContent = lone >= 0.5 ? "さみしい" : lone >= 0.2 ? "すこし" : "ない";
   $("bar-full").style.width = (full * 100) + "%";
   $("bar-full").style.setProperty("--c", kotohaGraph.fullnessColor(full));
   $("m-full").textContent = full >= 0.75 ? "いっぱい" : full < 0.15 ? "ぺこぺこ" : full < 0.4 ? "すいた" : "ふつう";
@@ -1130,6 +1206,7 @@ function showMood(d) {
 // =====================================================================
 let mindUntil = 0;
 function openMind() {
+  closeGrowth();
   stage.classList.add("mind-open");
   mindUntil = performance.now() + GRAPH_SECONDS * 1000;
   kotohaGraph.open();
@@ -1141,6 +1218,79 @@ function closeMind() {
 }
 $("btn-mind").addEventListener("click", openMind);
 $("btn-mind-close").addEventListener("click", closeMind);
+
+
+// =====================================================================
+//  5b. コトハの そだち（性格・記憶・経験。brain の life.py から）
+// =====================================================================
+const NATURE = [["trust", "信頼"], ["sociability", "人なつっこさ"], ["curiosity", "好奇心"], ["caution", "慎重さ"]];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));   // 来場者のことばを、そのまま HTML に入れない
+let growthUntil = 0;
+
+function barsHtml(list, cls) {
+  return list.map(([name, v, born]) => `<div class="g-bar ${cls}">${name}<div><i style="width:${(v * 100).toFixed(1)}%"></i>` +
+    (born != null ? `<u style="left:${born * 100}%"></u>` : "") + "</div></div>").join("");
+}
+
+function showGrowth(d) {
+  if (!d.nature) return;                                    // 古い brain のとき
+  $("trust-name").textContent = d.stage_name;
+  $("trust-bar").style.width = (d.nature.trust * 100) + "%";
+  if (!stage.classList.contains("growth-open")) return;     // 開いている間だけ描く
+  $("g-stage").textContent = d.stage_name;
+  const energy = d.energy ?? 0.5;
+  $("g-state").innerHTML = barsHtml([["機嫌", d.affection], ["ストレス", d.tension], ["元気", energy],
+    ["眠気", d.state === "sleeping" ? 1 : 1 - energy], ["空腹", 1 - d.fullness], ["さみしさ", d.loneliness]], "");
+  $("g-nature").innerHTML = barsHtml(NATURE.map(([k, name]) => [name, d.nature[k], d.born_nature[k]]), "nature");
+  const s = d.short, r = d.record;
+  $("g-short").innerHTML = `<p>いま 話した ことば ${s.words}こ・手 ${s.gestures}回</p><p>` +
+    (s.wary ? "すこし びっくりしている" : s.last_text ? `「${esc(s.last_text)}」` : "まだ なにも ない") + "</p>";
+  $("g-long").innerHTML = `<p>やさしい ことばの 思い出 ${r.keepsakes}こ</p>` +
+    (d.keepsakes.length ? d.keepsakes.slice(-1).map(k => `<p>「${esc(k.text)}」</p>`).join("") : "<p>まだ なにも ない</p>");
+  $("g-nums").innerHTML = [[r.people, "会った ひと"], [r.words, "たべた ことば"], [r.langs, "知っている 言語"], [r.together, "いっしょに 来た"]]
+    .map(([n, t]) => `<div><b>${n}</b>${t}</div>`).join("");
+  $("g-firsts").innerHTML = d.firsts.slice(-2).reverse().map(f => `<div><span>${esc(f.at)}</span>${esc(f.text)}</div>`).join("");
+  drawTrust(d);
+}
+
+// 信頼の折れ線。横は「食べた・会った」の順番（夜の間をあけない）、点線は段階の境目
+function drawTrust(d) {
+  const svg = $("g-chart"), W = svg.clientWidth, H = svg.clientHeight, u = stage.clientHeight / 100;
+  if (!W) return;
+  const L = 0.4 * u, R = W - 7 * u, T = 1 * u, B = H - 1 * u;
+  const v = d.history.map(p => p[1]);
+  v.push(d.nature.trust);
+  const x = i => L + (R - L) * (v.length > 1 ? i / (v.length - 1) : 1), y = n => B - (B - T) * n;
+  const label = (tx, ty, size, color, text, extra = "") => `<text x="${tx}" y="${ty}" font-size="${size * u}" fill="${color}" ${extra}>${text}</text>`;
+  const names = ["けいかい中", "なれてきた", "なついている"];
+  let h = `<line x1="${L}" x2="${R}" y1="${B}" y2="${B}" stroke="#ffffff30"/>`;
+  d.stage_from.forEach((from, i) => {
+    if (i) h += `<line x1="${L}" x2="${R}" y1="${y(from)}" y2="${y(from)}" stroke="#ffffff30"/>`;
+    h += label(L, y(from) - 0.7 * u, 1.3, "#9fb0bb", names[i]);
+  });
+  h += `<polyline points="${v.map((n, i) => `${x(i).toFixed(1)},${y(n).toFixed(1)}`).join(" ")}" fill="none" stroke="#ffb454" stroke-width="${0.25 * u}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  h += `<circle cx="${R}" cy="${y(d.nature.trust)}" r="${0.7 * u}" fill="#ffb454" stroke="#00060a" stroke-width="2"/>`;
+  h += label(R + 1.4 * u, y(d.nature.trust) + 0.8 * u, 2.4, "#eef6fa", Math.round(d.nature.trust * 100));
+  svg.innerHTML = h;
+}
+
+function openGrowth() {
+  closeMind();
+  stage.classList.add("growth-open");
+  growthUntil = performance.now() + GRAPH_SECONDS * 1000;
+  if (latest) showGrowth(latest);
+}
+function closeGrowth() { stage.classList.remove("growth-open"); }
+$("btn-growth").addEventListener("click", openGrowth);
+$("btn-growth-close").addEventListener("click", closeGrowth);
+
+// おしらせ（「コトハが すこし そだった」「思い出している ことば」）：上のことばのカードに出す
+let noticeSeen = null, notice = null, noticeUntil = 0;
+function syncNotice(n) {
+  if (!n || n.id === noticeSeen) return;
+  noticeSeen = n.id;
+  if (n.ago < 10) { notice = n; noticeUntil = 0; }          // 開き直したときに、古いものは出さない
+}
 
 
 // =====================================================================
@@ -1165,7 +1315,8 @@ function drawFrame(now) {
   // 舞台のようす（CSS がこれを見て、上下の大きさや出すものを変える）
   const alone = scene === "normal" && now - nearAt > ALONE_AFTER * 1000 && plateItems.size === 0;
   const cls = "stage" + (alone ? " alone" : "") + (scene === "eat" ? " eating" : "") +
-              (plateItems.size > 0 ? " has-plate" : "") + (stage.classList.contains("mind-open") ? " mind-open" : "");
+              (plateItems.size > 0 ? " has-plate" : "") + (stage.classList.contains("mind-open") ? " mind-open" : "") +
+              (stage.classList.contains("growth-open") ? " growth-open" : "");
   if (stage.className !== cls) stage.className = cls;
 
   // 食べたばかりのことばを、1つずつ「いま たべた ことば」として読ませる（食べている間は待つ）
@@ -1183,7 +1334,12 @@ function drawFrame(now) {
     pickNext();
   }
   moveOrbs(dt, t, readNo, ateOne);
-  showCard(readNo, ateOne != null);
+  // おしらせは、「いま たべた ことば」を読ませ終わってから
+  if (notice && scene !== "eat" && ateOne == null && ateQueue.length === 0) {
+    if (!noticeUntil) noticeUntil = now + NOTICE_SECONDS * 1000;
+    if (now > noticeUntil) notice = null;
+  }
+  showCard(readNo, ateOne != null, notice && noticeUntil ? notice : null);
 
   moveHeard(now);
 
@@ -1192,6 +1348,11 @@ function drawFrame(now) {
     const left = (mindUntil - now) / (GRAPH_SECONDS * 1000);
     $("m-time").style.width = Math.max(0, left * 100) + "%";
     if (left <= 0) closeMind();
+  }
+  if (stage.classList.contains("growth-open")) {
+    const left = (growthUntil - now) / (GRAPH_SECONDS * 1000);
+    $("g-time").style.width = Math.max(0, left * 100) + "%";
+    if (left <= 0) closeGrowth();
   }
 
   // Leap の案内：Leap がつながっていて、しばらく手がかざされていないときだけ
@@ -1276,6 +1437,25 @@ const demo = (() => {
     near = k < 26;
   }
 
+  // 性格・記憶のにせの値（信頼が 朝から少しずつ育ったつもり）
+  const HISTORY = Array.from({ length: 40 }, (_, i) => [i, fixed === "empty" ? 0.3 : 0.3 + 0.28 * (1 - Math.exp(-i / 18)) + 0.012 * Math.sin(i * 1.7)]);
+  function life() {
+    const trust = HISTORY[39][1], empty = fixed === "empty", alone = fixed === "alone";
+    const notice = empty ? null : alone
+      ? { id: 1, kind: "recall", label: "コトハが 思い出している ことば", text: "おばあちゃんと いっしょに 来たよ", lang: "ja", when: "01/10 11:02", ago: 0 }
+      : messages.length > SEED.length ? { id: messages.length, kind: "grew", label: "コトハが すこし そだった", text: "やさしい ことばを もらって、ひとを すこし 信じるようになった", ago: 0 } : null;
+    return {
+      loneliness: alone ? 0.6 : 0.1, need: alone ? "コトハが さみしそう。話しかけてみて" : "コトハに 話しかけてみて",
+      nature: empty ? { trust: 0.3, sociability: 0.3, curiosity: 0.4, caution: 0.5 } : { trust, sociability: 0.52, curiosity: 0.66, caution: 0.41 },
+      born_nature: { trust: 0.3, sociability: 0.3, curiosity: 0.4, caution: 0.5 },
+      stage: trust >= 0.38 ? 1 : 0, stage_name: trust >= 0.38 ? "なれてきた" : "けいかい中", stage_from: [0, 0.38, 0.65],
+      record: { people, words: messages.length, langs: empty ? 0 : 5, together: empty ? 0 : 6, keepsakes: empty ? 0 : 9 },
+      firsts: empty ? [] : [{ at: "01/10 11:02", text: "はじめて いっしょに 来てくれた ひとたちに あった" }, { at: "01/10 11:20", text: "はじめて 中国語の ことばを たべた" }, { at: "01/10 11:35", text: "はじめて トルコ語の ことばを たべた" }],
+      keepsakes: empty ? [] : [{ text: "コトハ、かわいいね" }, { text: "おなか すいてない？ いっぱい たべてね" }],
+      history: HISTORY, short: { words: plate.length, gestures: 2, last_text: plate.length ? plate[plate.length - 1].text : "", wary: false }, notice,
+    };
+  }
+
   function state() {
     tick();
     const t = now();
@@ -1287,7 +1467,7 @@ const demo = (() => {
       state: "awake", sleep_time: 0, time: t,
       today: messages.length, people, messages,
       scene, scene_time: Math.round((t - start) * 10) / 10, scene_limit: scene === "eat" ? 30 : null,
-      near, plate, eating, plate_max: 8,
+      near, plate, eating, plate_max: 8, ...life(),
       heard: heard.filter(h => t - h.at < 10).map(h => ({ text: h.text, lang: h.lang, ago: Math.round((t - h.at) * 10) / 10 })),
     };
   }

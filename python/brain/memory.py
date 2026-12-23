@@ -2,7 +2,7 @@
 #コトハが食べたことばを、1つ1行でファイルに書いておく
 #brain が起動し直しても、今日の数とことばが消えないように、起動したときに読みこみ直す
 #  python/messages/2027-01-10.jsonl（日付ごと。Git には入れない。展示が終わったら消す）
-#  1行の中身：{"no": 12, "time": "14:02", "text": "...", "lang": "ja"}
+#  1行の中身：{"no": 12, "time": "14:02", "text": "...", "lang": "ja", "feel": 0.3}（feel は、やさしさの点数）
 #  python/messages/2027-01-10_people.txt（今日来てくれた人の数。数字が 1つだけ）
 #文字だけを残す。声・顔・手は残さない
 import json
@@ -47,8 +47,8 @@ class Memory:
                     messages.append(message)
         return messages
 
-    def add(self, text, lang): #食べたことばを覚えて、ファイルに書く。何こ目かを付けて返す
-        message = {"no": len(self.messages) + 1, "time": time.strftime("%H:%M"), "text": text, "lang": lang}
+    def add(self, text, lang, feel=0.0): #食べたことばを覚えて、ファイルに書く。何こ目かを付けて返す
+        message = {"no": len(self.messages) + 1, "time": time.strftime("%H:%M"), "text": text, "lang": lang, "feel": round(feel, 2)}
         self.messages = self.messages + [message] #作り直して入れかえる（サーバーが読んでいる途中でもこわれない）
         try:
             FOLDER.mkdir(exist_ok=True)
@@ -66,9 +66,9 @@ class Memory:
         except (OSError, ValueError): #まだない・読めないときは 0 から
             return 0
 
-    def see(self, visitors, now): #顔の位置が届いた（0.1秒ごと）。visitors は近くにいる人の数
+    def see(self, visitors, now): #顔の位置が届いた（0.1秒ごと）。visitors は近くにいる人の数。新しく来た人の数を返す
         if visitors <= 0:
-            return
+            return 0
         if now - self.last_near > VISIT_GAP: #しばらくだれもいなかった。新しく来た人たち
             self.counted = 0
         self.last_near = now
@@ -76,10 +76,13 @@ class Memory:
             self.seen = visitors
             self.seen_at = now
         if self.seen > self.counted and now - self.seen_at >= PEOPLE_HOLD:
-            self.people += self.seen - self.counted #ふえた分だけ数える（同じ人を 2回数えない）
+            added = self.seen - self.counted #ふえた分だけ数える（同じ人を 2回数えない）
+            self.people += added
             self.counted = self.seen
             print(f"(memory) 来てくれた人：今日 {self.people}人")
             self.save_people()
+            return added
+        return 0
 
     def save_people(self):
         try:

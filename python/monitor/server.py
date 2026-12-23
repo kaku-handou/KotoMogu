@@ -25,6 +25,7 @@ class Handler(SimpleHTTPRequestHandler):
                 "people": memory.people,
                 "messages": messages}
             data.update(self.server.meal.state(time.time())) #scene・scene_time・near・plate・eating・heard
+            data.update(self.server.life.snapshot) #性格・記憶・経験（life.py の refresh）
             self.reply(200, data)
 
         else:
@@ -41,13 +42,14 @@ class Handler(SimpleHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
-def start_monitor(kotoha, meal, memory):
+def start_monitor(kotoha, meal, memory, life):
     #受付を何人でも出せる版。1人だけの版だと、Chrome が先にあけておく空の接続で /state が止まる
     server = ThreadingHTTPServer(("localhost", 8000), Handler)
     server.daemon_threads = True #brain を止めたら、受付もいっしょに終わる
     server.kotoha = kotoha
     server.meal = meal
     server.memory = memory
+    server.life = life
     t = threading.Thread(target=server.serve_forever, daemon=True)
     t.start()
     print("サーバー起動：http://localhost:8000")

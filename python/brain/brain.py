@@ -1,6 +1,7 @@
-from brain.variable import Variable, VIDEOS
+from brain.variable import Variable, VIDEOS, EFFECTS
 from brain.memory import Memory
 from brain.meal import Meal
+from brain.life import Life, KIND, HARSH
 from monitor.server import start_monitor
 from brain.unity_link import UnityLink
 from brain.receiver import Receiver
@@ -9,10 +10,11 @@ import time
 
 v = Variable()
 memory = Memory()   #コトハのからだ（今日食べたことば）と、今日来てくれた人の数（起動し直しても残る）
+life = Life(v)       #性格・記憶・経験（次の人にも、次の日にも引き継ぐ）
 receiver = Receiver()
 unity = UnityLink()
-meal = Meal(v, unity, memory) #おさらとごはんの係（話しかけたことば → おさら → 食べる → コトハのからだ）
-start_monitor(v, meal, memory)
+meal = Meal(v, unity, memory, life) #おさらとごはんの係（話しかけたことば → おさら → 食べる → コトハのからだ）
+start_monitor(v, meal, memory, life)
 unity.set_bool("sleeping", False) #brain は起きた状態で始まる。起動し直したとき、Unity のコトハが眠ったままにならないように
 
 #基準値
@@ -79,6 +81,7 @@ def see_together(count, now): #近くにいる人の数から、「いっしょ�
         together_at = now
         print(f'(brain) {count}人で いっしょに来てくれた')
         v.apply("together", "start")
+        life.together(now)
         judge_play(v.random_command_motion("etc", "JUMP"), now, True)
 
 while True:
@@ -98,6 +101,14 @@ while True:
 
     #おさらとごはんの係：食べる時間切れ・だれもいなくなったら、おさらのことばを食べる
     meal.update(now)
+
+    #性格・記憶の係：短期記憶 → 長期記憶、保存。人が来たら気づき、さみしいときは思い出す
+    v.wary = 1.0 if life.wary(now) else 0.5
+    life.update(0.1, now, meal.busy() or bool(meal.plate))
+    if life.arrived(now):
+        judge_play(v.random_command_motion("etc", "WELCOME"), now, True)
+    elif video is None and not meal.busy() and life.recall(now):
+        judge_play(v.random_command_motion("etc", "RECALL"), now, True)
 
     #random（10秒に1回くじ引き。食べている間は judge_play が止める）
     if now - was > 10:
@@ -126,13 +137,15 @@ while True:
 
             v.near = visitors > 0 #近くに人がいる間は眠らない。眠っていたら起きる
             meal.see(visitors, now)
-            memory.see(visitors, now) #今日来てくれた人を数える
+            life.see(visitors, now)
+            life.met(memory.see(visitors, now), now) #来てくれた人を数える
             see_together(visitors, now)
 
             #近くの人の顔のほうへ頭を向ける（どの動きの間に向けるかは Unity の HeadLook が決める）
             #眠っている・動画の途中・食べている間は見ない
             looking = (visitors > 0 and v.state != "sleeping" and video is None and not meal.busy())
-            unity.look(event.x, event.y, looking)
+            x, y, dare = life.look(event.x, event.y, now) #人になれていないと、ちらちら見る
+            unity.look(x, y, looking and dare)
 
         #Speech
         if isinstance(event, Speech):
@@ -160,13 +173,28 @@ while True:
             confidence = event.llm_confidence
             v.apply("llm", "llm_affection", event.llm_affection*confidence)
             v.apply("llm", "llm_tension", event.llm_tension*confidence)
-            if event.text and event.kotoha and event.show:
-                meal.offer(event.text, event.lang, now)
+            if event.text and event.kotoha:
+                feel = event.llm_affection * confidence
+                life.word(feel, event.llm_tension * confidence, event.show, event.text, now) #短期記憶に入れる
+                if event.show:
+                    meal.offer(event.text, event.lang, feel, now)
+                #決まったことば（KEYWORDS）がなくても、やさしいことば・ひどいことばに反応する
+                if find_word(event.text)[1] is None:
+                    if feel > KIND:
+                        judge_play(v.random_command_motion("etc", "PRAISED"), now, True)
+                    elif feel < HARSH:
+                        judge_play(v.random_command_motion("etc", "HURT"), now, True)
 
         #Hand
         if isinstance(event, Hand):
+            if event.gesture not in EFFECTS["hand"]:
+                continue
             v.apply("hand", event.gesture)
-            motion = v.random_command_motion("hand", event.gesture)
+            bored = life.gesture(event.gesture, EFFECTS["hand"][event.gesture]["affection"], now) #短期記憶に入れる
+            if bored: #同じ手ばかりで、あきた
+                motion = v.random_command_motion("etc", "BORED")
+            else:
+                motion = v.random_command_motion("hand", event.gesture)
             judge_play(motion, now, True)
 
     #when status == sleeping, コトハを眠らせる

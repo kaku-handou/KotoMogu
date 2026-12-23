@@ -18,10 +18,11 @@ HEARD_MAX = 5       #聞こえたことばを、いくつまで覚えるか
 
 
 class Meal:
-    def __init__(self, v, unity, memory):
+    def __init__(self, v, unity, memory, life):
         self.v = v              #コトハの気分（variable.py）
         self.unity = unity      #Unity に動きを送る係
         self.memory = memory    #コトハのからだ（今日のことば）を覚える係
+        self.life = life        #性格・記憶・経験の係（life.py）
         self.scene = "normal"
         self.scene_start = time.time()
         self.plate = []         #おさらのことば（古い順）{"id", "text", "lang"}
@@ -51,8 +52,8 @@ class Meal:
     def note(self, text, lang, now): #聞こえたことばを覚える（モニターの「聞こえたよ」）
         self.heard = ([{"text": text, "lang": lang, "at": now}] + self.heard)[:HEARD_MAX]
 
-    def offer(self, text, lang, now): #コトハに向けたことば（AI が選んだもの）が届いた。おさらにのせる
-        word = {"id": self.next_id, "text": text, "lang": lang}
+    def offer(self, text, lang, feel, now): #コトハに向けたことば（AI が選んだもの）が届いた。おさらにのせる
+        word = {"id": self.next_id, "text": text, "lang": lang, "feel": feel}
         self.next_id += 1
         if self.busy() and now - self.scene_start < LATE_JOIN:
             self.eating.append(word) #食べ始めたばかりなら、いっしょに食べる
@@ -83,7 +84,8 @@ class Meal:
     def ate(self, now): #食べ終わった。おなかと元気が戻り、ことばはコトハのからだに加わる
         self.v.finish_video(self.motion)
         for word in self.eating:
-            self.memory.add(word["text"], word["lang"])
+            self.memory.add(word["text"], word["lang"], word["feel"])
+        self.life.ate(self.eating, now) #短期記憶が、長期記憶（性格・思い出）に変わる
         print(f"(meal) 食べ終わった：{len(self.eating)}こ（からだは今日 {len(self.memory.messages)}こ）")
         self.eating = []
         self.go("normal", now)

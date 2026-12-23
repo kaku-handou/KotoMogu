@@ -40,51 +40,53 @@ EFFECTS = {
     },
 }
 
-COMMAND_MOTIONS = {
-    "llm": {
-        "llm_affection": {"affection": +0.01},
-        "llm_tension": {"tension": +0.01}
-    },
+#反応のくじ。重み = base + Σ 係数 ×（今の値 − 0.5）。マイナスになったら 0
+#  今の状態（affection など）だけでなく、性格（trust 信頼・sociability 人なつっこさ・curiosity 好奇心・caution 慎重さ）でも変わる
+#  wary は、ひどいことばを聞いたばかりのとき 1.0（ふだんは 0.5）
+SHY = {"base": 0.6, "trust": -5, "caution": +1, "wary": +4}                 #人になれていないほど、ひかえめ
+JOY = {"base": 0.8, "affection": +1, "tension": -0.2, "energy": +1, "fullness": +0.5, "trust": +3, "wary": -2} #なつくほど、跳んで喜ぶ
+HELLO = {"base": 1, "affection": +0.5, "tension": -0.2, "energy": +0.5, "sociability": +1}
+NO = {"base": 0, "affection": -2, "tension": +0.5, "energy": -0.5, "fullness": -0.5, "trust": -1}
 
+COMMAND_MOTIONS = {
     "hand": {
         "Closed_Fist": {
             "REJECT": {}
         },
-
-        "Open_Palm": {
-            "REJECT": {"base": 0, "affection": -1, "tension": +0.2, "energy": -1, "fullness": -1},
-            "SALUT": {"base": 1, "affection": +1, "tension": -0.2, "energy": +1, "fullness": +1},
-            "JUMP": {"base": 1, "affection": +1, "tension": -0.2, "energy": +1, "fullness": +1},
-        },
-
-        "Pointing_Up": {
-            "REJECT": {"base": 0.1, "affection": -1, "tension": +0.2, "energy": -1, "fullness": -1},
-            "JUMP": {"base": 1, "affection": +1, "tension": -0.2, "energy": +1, "fullness": +1}
-        },
-
         "Thumb_Down": {
             "REJECT": {}
         },
-
-        "Thumb_Up": {
-            "REJECT": {"base": 0, "affection": -1, "tension": +0.2, "energy": -1, "fullness": -1},
-            "JUMP": {"base": 1, "affection": +1, "tension": -0.2, "energy": +1, "fullness": +1},
-            "SALUT": {"base": 1, "affection": +1, "tension": -0.2, "energy": +1, "fullness": +1}
-        },
-
-        "Victory": {
-            "REJECT": {"base": 0, "affection": -1, "tension": +0.2, "energy": -1, "fullness": -1},
-            "JUMP": {"base": 1, "affection": +1, "tension": -0.2, "energy": +1, "fullness": +1},
-            "SALUT": {"base": 1, "affection": +1, "tension": -0.2, "energy": +1, "fullness": +1}
-        },
-
-        "ILoveYou": {
-            "JUMP": {"base": 1, "affection": +1, "tension": -0.2, "energy": +1, "fullness": +1},
-            "SALUT": {"base": 1, "affection": +1, "tension": -0.2, "energy": +1, "fullness": +1}
-        },
+        "Open_Palm": {"SALUT": HELLO, "JUMP": JOY, "SHY": SHY, "REJECT": NO},
+        "Thumb_Up": {"SALUT": HELLO, "JUMP": JOY, "SHY": SHY, "REJECT": NO},
+        "Victory": {"SALUT": HELLO, "JUMP": JOY, "SHY": SHY, "REJECT": NO},
+        "ILoveYou": {"SALUT": HELLO, "JUMP": JOY, "SHY": SHY},
+        "Pointing_Up": {"CURIOUS": {"base": 1, "curiosity": +3, "energy": +0.5}, "JUMP": JOY, "SHY": SHY, "REJECT": NO},
     },
 
     "etc": {
+
+        #--- ことば（events.py の KEYWORDS と、AI の採点）---
+        "PRAISED": {"oui": {"base": 1, "trust": +1}, "JUMP": JOY, "SHY": SHY},      #かわいい・やさしいことば
+        "GREETED": {"SALUT": HELLO, "JUMP": JOY, "SHY": SHY},                       #こんにちは
+        "FLYING": {                                                                 #飛んで
+            "fly": {"base": 1.2, "trust": +2, "energy": +1, "curiosity": +1},
+            "jumpV3": {"base": 0.5},
+            "non": {"base": 0, "trust": -2, "energy": -1, "wary": +2},
+        },
+        "HURT": {"non": {}, "SHY": {}, "lieDownStart": {}},                         #ひどいことば
+
+        #--- できごと ---
+        "WELCOME": {                                                                #人が来た
+            "SALUT": HELLO,
+            "JUMP": {"base": 0.3, "trust": +3, "loneliness": +1.5, "energy": +0.5},
+            "SHY": SHY,
+        },
+        "BORED": {"scratchV1": {}, "scratchV2": {}, "sitV2": {}, "non": {}},        #同じ手ばかりで、あきた
+        "RECALL": {"oui": {}, "greet": {}, "sitV1": {}},                            #もらったことばを思い出した
+
+        #--- 気持ち ---
+        "SHY": {"scratchV1": {}, "sitV3": {}, "bow": {}},
+        "CURIOUS": {"oui": {}, "jumpV3": {}},
 
         "REJECT": {
             "non": {},
@@ -97,12 +99,12 @@ COMMAND_MOTIONS = {
             "jumpV1": {},
             "jumpV2": {},
             "jumpV3": {},
-            "fly": {"energy": +0.5}
+            "fly": {"energy": +0.5, "trust": +1}
         },
 
         "SALUT": {
             "greet": {},
-            "bow": {"energy": -0.5}
+            "bow": {"energy": -0.5, "trust": -0.5}
         },
 
         "MEURS": {
@@ -129,25 +131,32 @@ VIDEOS = {
 }
 
 IDLE_MOTIONS = {
-    "scratchV1": {"base": 0.5, "affection": 0, "tension": +1.5, "energy": -1.5, "fullness": 0},
-    "scratchV2": {"base": 0.5, "affection": 0, "tension": +1.5, "energy": -1.5, "fullness": 0},
-    "greet": {"base": 0.5, "affection": +1.5, "tension": -1.2, "energy": 0, "fullness": 0},
-    "jumpV1": {"base": 0.5, "affection": 0, "tension": 0, "energy": +1.5, "fullness": +1.5},
-    "jumpV2": {"base": 0.5, "affection": 0, "tension": 0, "energy": +1.5, "fullness": +1.5},
-    "jumpV3": {"base": 0.5, "affection": 0, "tension": 0, "energy": +1.5, "fullness": +1.5},
-    "sitV1": {"base": 0.5, "affection": 0, "tension": 0, "energy": -1.5, "fullness": -1.5},
-    "sitV2": {"base": 0.5, "affection": 0, "tension": 0, "energy": -1.5, "fullness": -1.5},
-    "sitV3": {"base": 0.5, "affection": 0, "tension": 0, "energy": -1.5, "fullness": -1.5},
-    "lieDownStart": {"base": 0.5, "affection": 0, "tension": 0, "energy": -1.5, "fullness": -3},
-    "fly": {"base": 0.5, "affection": 0, "tension": 0, "energy": +2, "fullness": +2},
+    "scratchV1": {"base": 0.5, "tension": +1.5, "energy": -1.5, "caution": +1},
+    "scratchV2": {"base": 0.5, "tension": +1.5, "energy": -1.5, "caution": +1},
+    "greet": {"base": 0.5, "affection": +1.5, "tension": -1.2, "sociability": +2},
+    "jumpV1": {"base": 0.5, "energy": +1.5, "fullness": +1.5, "loneliness": -1},
+    "jumpV2": {"base": 0.5, "energy": +1.5, "fullness": +1.5, "loneliness": -1},
+    "jumpV3": {"base": 0.5, "energy": +1.5, "fullness": +1.5, "curiosity": +2},
+    "sitV1": {"base": 0.5, "energy": -1.5, "fullness": -1.5, "loneliness": +1},
+    "sitV2": {"base": 0.5, "energy": -1.5, "fullness": -1.5, "loneliness": +1},
+    "sitV3": {"base": 0.5, "energy": -1.5, "fullness": -1.5, "loneliness": +1},
+    "lieDownStart": {"base": 0.5, "energy": -1.5, "fullness": -3, "loneliness": +2},
+    "fly": {"base": 0.5, "energy": +2, "fullness": +2, "curiosity": +2},
 }
 
+#くじの重みに使う値（今の状態 5つ・性格 4つ・wary）
 variables_list = [
-    "affection",
-    "tension",
-    "energy",
-    "fullness"
+    "affection", "tension", "energy", "fullness", "loneliness",
+    "trust", "sociability", "curiosity", "caution",
+    "wary",
 ]
+
+#さみしさ：だれもいないと上がり、人が来ると下がる。人なつっこいほど、早くさみしくなる
+LONELY_UP = 1 / 400   #1秒に上がる量（× 0.5〜1.5）。ふつうは 7〜8分でいっぱい
+LONELY_DOWN = 1 / 20  #人がいるとき、1秒に下がる量
+
+#性格が「ふだんの気分」を決める：気分の戻り先が、0.5 から最大 ±0.15 ずれる
+HOME = {"affection": ("trust", 0.3), "tension": ("caution", 0.3)}
 
 fullness_times = 0.001
 energy_times = 0.001
@@ -192,20 +201,50 @@ class Variable: #KOTOHAのステータスの設計図
         self.time = 0.0
         self.near = False      #近くに人がいるか（brain が顔の位置から決める）
         self.alone_time = 0.0  #だれもいない時間が何秒続いているか
+        self.loneliness = 0.0
+        self.nature = {"trust": 0.5, "sociability": 0.5, "curiosity": 0.5, "caution": 0.5} #性格。life.py が本物に入れかえる
+        self.wary = 0.5        #ひどいことばを聞いたばかりのとき 1.0（brain が決める）
 
     def wave(self): #中心に波を足して、本当の値を決める
         for key, w in MOOD_WAVE.items():
             value = add(self.center[key], w["size"] * math.sin(2 * math.pi * self.time / w["period"]))
             setattr(self, key, value)
 
+    def now(self): #くじに使う、今の値の全部
+        return {"affection": self.affection, "tension": self.tension, "energy": self.energy, "fullness": self.fullness,
+                "loneliness": self.loneliness, "wary": self.wary, **self.nature}
+
+    def feel(self, affection=0.0, tension=0.0, loneliness=0.0): #気分を直接動かす（思い出したとき）
+        self.center["affection"] = add(self.center["affection"], affection)
+        self.center["tension"] = add(self.center["tension"], tension)
+        self.loneliness = add(self.loneliness, loneliness)
+        self.wave()
+
+    def to_save(self): #life.py が保存する、今の状態
+        return {"affection": self.center["affection"], "tension": self.center["tension"], "energy": self.energy,
+                "fullness": self.fullness, "loneliness": self.loneliness}
+
+    def restore(self, state): #brain が止まって起動し直したとき、元の状態に戻す
+        value = lambda key, x: add(float(state.get(key, x)), 0)
+        self.center = {"affection": value("affection", 0.5), "tension": value("tension", 0.5)}
+        self.energy, self.fullness = value("energy", 1), value("fullness", 1)
+        self.loneliness = value("loneliness", 0)
+        self.wave()
+
     def update(self, dt):
         self.time += dt
         back = 1 - 0.5 ** (dt / MOOD_RETURN) #この dt の間に、0.5 までの残りの何割を戻すか
         for key in self.center:
-            self.center[key] += (0.5 - self.center[key]) * back
+            nature, size = HOME[key]
+            home = 0.5 + (self.nature[nature] - 0.5) * size #性格で決まる「ふだんの気分」
+            self.center[key] += (home - self.center[key]) * back
         self.wave()
         self.fullness = add(self.fullness, -fullness_times * dt)
         self.alone_time = 0.0 if self.near else self.alone_time + dt
+        if self.near:
+            self.loneliness = add(self.loneliness, -LONELY_DOWN * dt)
+        elif self.state == "awake":
+            self.loneliness = add(self.loneliness, LONELY_UP * (0.5 + self.nature["sociability"]) * dt)
 
         if self.state == "awake":
             self.energy = add(self.energy, -energy_times * dt) #add while waking
@@ -227,7 +266,12 @@ class Variable: #KOTOHAのステータスの設計図
     def apply(self, kind, what, times=1):
         if kind in EFFECTS and what in EFFECTS[kind]:
             for key in MOOD_WAVE: #動かすのは中心。波はそのまま続く
-                self.center[key] = add(self.center[key], EFFECTS[kind][what].get(key, 0)*times)
+                amount = EFFECTS[kind][what].get(key, 0) * times
+                if key == "affection" and amount > 0: #人を信じているほど、やさしさがよく届く
+                    amount *= 0.7 + 0.6 * self.nature["trust"]
+                if key == "tension" and amount > 0:   #慎重なほど、こわがる
+                    amount *= 0.7 + 0.6 * self.nature["caution"]
+                self.center[key] = add(self.center[key], amount)
             self.wave()
 
         else:
@@ -243,11 +287,11 @@ class Variable: #KOTOHAのステータスの設計図
 
     def random_idle_motion(self):
         tmp_dict = {}
-        now = {"affection": self.affection, "tension": self.tension, "energy": self.energy, "fullness": self.fullness}
+        now = self.now()
         for mot, pro in IDLE_MOTIONS.items():
             tmp = 0
             for v in variables_list:
-                tmp += pro.get(v, 0) * (now.get(v, 0) - 0.5)
+                tmp += pro.get(v, 0) * (now[v] - 0.5)
             tmp_dict[mot] = max(0.3, pro.get("base", 0.5) + tmp)
 
         keys = list(tmp_dict.keys())
@@ -265,11 +309,11 @@ class Variable: #KOTOHAのステータスの設計図
     def random_command_motion(self, kind, what):
         if kind in COMMAND_MOTIONS and what in COMMAND_MOTIONS[kind]:
             tmp_dict = {}
-            now = {"affection": self.affection, "tension": self.tension, "energy": self.energy, "fullness": self.fullness}
+            now = self.now()
             for mot, pro in COMMAND_MOTIONS[kind][what].items():
                 tmp = 0
                 for v in variables_list:
-                    tmp += pro.get(v, 0) * (now.get(v, 0) - 0.5)
+                    tmp += pro.get(v, 0) * (now[v] - 0.5)
 
                 tmp_dict[mot] = max(0, pro.get("base", 0.5) + tmp)
 
