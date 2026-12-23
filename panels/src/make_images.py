@@ -1,4 +1,4 @@
-# パネルの飾りの漢字（距・育・技）と、画像の切り抜きを作る。
+# パネルの右上の漢字（問・答）と、前の漢字（距・育・技。距と育はスライドで使っている）と、画像の切り抜きを作る。
 # python フォルダで： .venv\Scripts\python.exe ..\panels\src\make_images.py
 # 3枚目の kotoha_side.png（横向きのコトハ、背景は透明）と kotoha_four.jpg（画面に映す 4面の映像）は、
 # 12/15 のパネル（KOTOHA_panels_A3_draft.pdf の 1枚目）から取り出したもの。
@@ -72,8 +72,29 @@ for y in range(10, N, S):
 save("k_tech", f'<path d="{lines}" stroke="{C}" stroke-width="6" stroke-linecap="round" fill="none"/>'
                f'<path d="{dots}" fill="{C}"/>')
 
+# 問・答：パネルの右上（2026-12-24、koki）。デザインは「距」「育」とまったく同じで、字だけちがう
+for ch, name in (("問", "k_toi"), ("问", "k_toi_zh")):      # 问 は中国語版（translate.py）で使う
+    m = mask(ch, 800)
+    d = ""
+    for j, y in enumerate(range(8, N, 24)):
+        for x in range(8 + (j % 2) * 12, N, 24):
+            if m[y, x] and random.random() < 0.95 - 0.7 * x / N:
+                d += circle(x, y, 7)
+    save(name, f'<path d="{d}" fill="{C}"/>')
+
+m = mask("答", 800)
+d, w = "", ""
+for j, y in enumerate(range(8, N, 26)):
+    for x in range(8 + (j % 2) * 13, N, 26):
+        if m[y, x]:
+            if random.random() < 0.09:
+                w += circle(x, y, 13)
+            else:
+                d += circle(x, y, random.choice([4.5, 5.5, 6.5, 8]))
+save("k_kotae", f'<path d="{d}" fill="{C}"/><path d="{w}" fill="{WARM}"/>')
+
 # 研究所の絵：上の文字（「2127年、コトバから…」）を切り落とす
 im = Image.open(os.path.join(IMG, "lab_orb.jpg"))
 im.crop((0, 250, im.width, im.height)).save(os.path.join(IMG, "lab_orb_crop.jpg"), quality=92)
 
-print("できた：k_far.svg k_grow.svg k_tech.svg lab_orb_crop.jpg")
+print("できた：k_far.svg k_grow.svg k_tech.svg k_toi.svg k_kotae.svg lab_orb_crop.jpg")
