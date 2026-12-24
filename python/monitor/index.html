@@ -74,6 +74,8 @@
     background: radial-gradient(85% 42% at 50% 74%, #ffc06a99 0, #e88a5a55 45%, transparent 100%), linear-gradient(#25506a88, #6d587255 60%, transparent); }
   #trip { top: 60cqh; height: 25cqh; display: flex; flex-direction: column; align-items: center; text-align: center; opacity: 0; transition: opacity 0.5s; }
   .trip #trip { opacity: 1; }
+  #title { transition: opacity 0.8s 0.4s; }
+  .trip #title { opacity: 0; transition: opacity 0.3s; }     /* ひらく途中のつばさと重なるので、年が進む間は隠す */
   .trip #reading, .trip #talk, .trip #bye { opacity: 0 !important; transition: opacity 0.3s; }
   #trip-year { font-size: 8.4cqh; line-height: 1.1; font-variant-numeric: tabular-nums; }
   #trip-year small { font-size: 3cqh; margin-left: 0.6cqh; color: var(--ink-2); }
@@ -131,6 +133,7 @@ const SHINE_DARK = 0.68;      // そのとき、ほかの羽をどれだけ暗�
 const SHINE_NEXT = 3;        // 次の人の羽が付いたら、前の人の羽の光は、この秒数で消える
 const TRIP_FROM = 3.2;       // 食べ始めて（玉が外へ出て）から、年が進み始めるまでの秒数
 const TRIP_SECONDS = 7;      // 2027 → 2127 と、年が進む秒数。残り（食べる動画は約15秒）で、2127年のことばを読ませる
+const SCATTER = 40;           // 2127年に着いたとき、舞い散る金色の羽の数（重いときは減らす）
 const NOTICE_SECONDS = 8;    // 「ひとを すこし 信じるようになった」「思い出している ことば」を読ませる秒数
 const REPLY_KEEP = 3;        // 返事が出てからこの秒数は、次のことばが聞こえても、返事を残す
 const CHANGED = 0.003;       // 性格がこれより変わったら、その羽を光らせる
@@ -147,7 +150,8 @@ const COLORS = ["#4fd6bb", "#ffc766", "#fb9fcb", "#fdeedd"];   // 信頼＝水�
 const params = new URLSearchParams(location.search);
 const DEMO = params.has("demo");
 const $ = id => document.getElementById(id);
-const stage = $("stage"), canvas = $("wing"), g = canvas.getContext("2d");
+const stage = $("stage"), canvas = $("wing");
+let g = canvas.getContext("2d");
 let scene = "normal", talking = false;
 
 async function update() {
@@ -240,7 +244,7 @@ function sprite(L, W, color) {      // color が null のときは、線だけ�
 }
 
 let U = 1, W0 = 1, H0 = 1, dpr = 1;    // U＝画面の高さの 1%
-let art = [], artEmpty = [], artNature = [], artNatureEmpty = null, artGold = [], artMoteGold = null;
+let art = [], artEmpty = [], artNature = [], artNatureEmpty = null, artGold = [], artMoteGold = null, small = null;   // small は、2枚ならんだとき用の小さい羽の絵
 const FRESH = "#ffcb2e";                // 付いたばかりの羽の色。光が消えるにつれて、性格の色に戻る
 function resize() {
   dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -249,6 +253,8 @@ function resize() {
   const k = U * dpr;
   const sizes = [0, 1, 2, 3].map(kind => { const all = feathers.filter(f => f.kind === kind); return [Math.max(...all.map(f => f.len)) * SCALE * k, Math.max(...all.map(f => f.w)) * SCALE * k]; });
   art = sizes.map(([l, w]) => COLORS.map(c => sprite(l, w, c)));
+  const z = PAIR * 1.25;
+  small = { art: sizes.map(([l, w]) => COLORS.map(c => sprite(l * z, w * z, c))), empty: sizes.map(([l, w]) => sprite(l * z, w * z, null)), gold: sizes.map(([l, w]) => sprite(l * z, w * z, FRESH)) };
   artGold = sizes.map(([l, w]) => sprite(l, w, FRESH));
   artMoteGold = sprite(6.4 * k, 1.35 * k, FRESH);
   artEmpty = sizes.map(([l, w]) => sprite(l, w, null));
@@ -530,6 +536,7 @@ function drawGold(m, alpha, time) {
 }
 function drawMotes(time) {
   for (const m of motes) {
+    if (m.state === "land") view(false); else plain();       // 帰ってきた羽は、つばさの座標で描く
     if (m.state === "away" || (m.state === "land" && (time < m.at || !m.from))) continue;
     if (m.state !== "land") { drawGold(m, m.state === "gone" ? Math.max(0, 1 - (time - m.at)) : m.state === "wait" ? 1 - Math.min(1, shade * 2.4) : 1, time); continue; }
     const b = m.blend || 0;
@@ -540,7 +547,104 @@ function drawMotes(time) {
 
 
 // ---- これからの 100年（食べている間）----
-// タイムスリップではなく、コトハがこれから生きる 100年。年が進むと、まだもらっていない羽がふえていき、2127年に、あずかったことばを伝える
+// タイムスリップではなく、コトハがこれから生きる 100年。年が進むと画面が少し引いて、もう片方のつばさが生える
+// 今のつばさ＝今までに もらったことば、もう片方＝これからの 100年で もらうことば。羽が全部うまっていても、同じように育って見える
+const PAIR = 0.52, PAIR_Y = 37;        // 2枚ならんだときの、つばさの大きさ（今の何倍か）と、玉の高さ（画面の高さの何%か）
+let back = 0;                          // 画面の引きぐあい（0＝今のつばさだけ、1＝両方のつばさ）
+function view(mirror) {                // つばさを描くときの座標。mirror は、もう片方（左右が逆。体のほうから、ひらいて出てくる）
+  const s = 1 - (1 - PAIR) * back, x = AT[0] * U + (W0 / 2 + 1.7 * U - AT[0] * U) * back, y = (AT[1] + (PAIR_Y - AT[1]) * back) * U;
+  const sx = mirror ? -s * back : s, bx = mirror ? x - 3.4 * U * back : x;   // もう片方の玉は、今の玉のすぐ左
+  g.setTransform(dpr * sx, 0, 0, dpr * s, dpr * (bx - AT[0] * U * sx), dpr * (y - AT[1] * U * s));
+}
+const plain = () => g.setTransform(dpr, 0, 0, dpr, 0, 0);
+function drawBody(time) {              // 骨・とげ・玉
+  for (const b of BONES) drawBone(b, time);
+  drawElbow(time);
+  for (const q of SPIKES) drawSpike(q, time);
+  drawBall(BALL, 13.5, time);
+}
+let bodyLayer = null;                   // 2枚ならぶ間は、骨を 1回だけ別の紙に描いて、左右で使う（軽くするため）
+function drawBodyLayer(time) {
+  const s = PAIR * 1.25;                // 紙の細かさ
+  const w = Math.ceil(W0 * 1.1 * dpr * s), h = Math.ceil(68 * U * dpr * s);
+  if (!bodyLayer) bodyLayer = document.createElement("canvas");
+  if (bodyLayer.width !== w || bodyLayer.height !== h) { bodyLayer.width = w; bodyLayer.height = h; }
+  const main = g;
+  g = bodyLayer.getContext("2d");
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
+  g.setTransform(dpr * s, 0, 0, dpr * s, 0, 0);
+  drawBody(time);
+  g = main;
+}
+function putBody() { g.drawImage(bodyLayer, 0, 0, W0 * 1.1, 68 * U); }
+// まん中の玉から羽先へ、つばさが金色に染まる（2077年ごろから）
+let wave = 0, gilt = 0;                // 金色がどこまで広がったか（0〜1.3）と、金色の濃さ（食べ終わると消える）
+const FAR = Math.max(...feathers.map(f => Math.hypot(f.t[0] - BALL[0], f.t[1] - BALL[1])));
+function goldOf(f) {
+  if (gilt < 0.01 || wave <= 0) return 0;
+  const d = Math.hypot((f.b[0] + f.t[0]) / 2 - BALL[0], (f.b[1] + f.t[1]) / 2 - BALL[1]) / FAR, v = Math.max(0, Math.min(1, (wave - d) / 0.28));
+  return v * v * (3 - 2 * v) * gilt;
+}
+function drawGilded(s, q, v, c) {      // 金色の羽。もう一度重ねて、まぶしくする（着いた瞬間は、もっと明るい）
+  const L = q.L * (0.35 + 0.65 * v), W = q.W * (0.35 + 0.65 * v), t = trip && trip.burst ? performance.now() / 1000 - trip.burst - 0.3 : -1;
+  drawSprite(s, q.x, q.y, q.a, L, W, c, 0);
+  g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = c * (0.16 + (t > 0 ? 0.5 * Math.exp(-1.6 * t) : 0));
+  g.translate(q.x, q.y); g.rotate(q.a); g.scale(W / s.W, L / s.L);
+  g.drawImage(s, -s.ox, -s.oy);
+  g.restore();
+}
+// 羽ばたいたときに舞い散る、金色の羽。つばさの羽は減らない（光の羽を、別に足している）
+const flying = [];                     // { x, y, vx, vy, a, spin, L, born, life }
+function scatter(time) {
+  const s = 1 - (1 - PAIR) * back, cx = W0 / 2, cy = PAIR_Y * U;
+  for (let i = 0; i < SCATTER; i++) {
+    const q = pose(feathers[Math.floor(Math.random() * feathers.length)], time), side = i % 2 ? 1 : -1, r = Math.random();
+    const x = cx + side * (1.7 * U + (q.x + Math.sin(q.a) * q.L * r - AT[0] * U) * s), y = cy + (q.y - Math.cos(q.a) * q.L * r - AT[1] * U) * s;
+    const a = Math.atan2(y - cy, x - cx) + (Math.random() - 0.5) * 0.9, v = (16 + 34 * Math.random()) * U;
+    flying.push({ x, y, vx: Math.cos(a) * v * 0.55, vy: Math.sin(a) * v - (8 + 40 * Math.random()) * U, a: a + Math.PI / 2, spin: (Math.random() - 0.5) * 5, L: (3.6 + 3.4 * Math.random()) * U, born: time, life: 3.6 + 1.6 * Math.random(), seed: Math.random() * 9 });
+  }
+}
+function drawFlying(dt, time) {
+  if (!flying.length) return;
+  if (!artGlow) artGlow = glowSprite();
+  for (let i = flying.length - 1; i >= 0; i--) {
+    const f = flying[i], age = time - f.born, drag = Math.exp(-2.1 * dt);
+    if (!tripOn) f.life = Math.min(f.life, age + 0.7);          // 2027年に戻ったら、早めに消す（帰ってくる羽とまぎれないように）
+    if (age > f.life) { flying.splice(i, 1); continue; }
+    f.vx *= drag; f.vy = f.vy * drag + 11 * U * dt;              // はじめは勢いよく、そのあとはひらひら落ちる
+    f.x += (f.vx + Math.sin(age * 2.6 + f.seed) * 4 * U * Math.min(1, age)) * dt; f.y += f.vy * dt;
+    f.spin *= Math.exp(-0.9 * dt);
+    f.a += (f.spin + Math.cos(age * 2.6 + f.seed) * 0.9) * dt;
+    const words = Math.max(0, Math.min(1, (f.y / U - 57) / 4));   // 文字のあたりでは、薄くする
+    const v = Math.min(1, age * 6, (f.life - age) / 0.9) * (1 - 0.72 * words);
+    g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = 0.5 * v;
+    const r = f.L * 0.75; g.drawImage(artGlow, f.x + Math.sin(f.a) * f.L / 2 - r, f.y - Math.cos(f.a) * f.L / 2 - r, r * 2, r * 2);
+    g.restore();
+    drawSprite(artMoteGold, f.x, f.y, f.a, f.L, f.L * 0.21 * (0.55 + 0.45 * Math.abs(Math.cos(age * 2.1 + f.seed))), v, 0.01);
+  }
+}
+function drawFlash(time) {             // 2127年に着いた瞬間の、つばさの後ろの光
+  if (gilt < 0.01) return;
+  if (!artGlow) artGlow = glowSprite();
+  const t = trip && trip.burst ? time - trip.burst - 0.45 : -1, a = (0.22 * Math.min(1, wave) + (t > 0 ? 0.75 * Math.exp(-1.5 * t) : 0)) * gilt, r = (30 + (t > 0 ? 14 * (1 - Math.exp(-2 * t)) : 0)) * U;
+  g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = Math.min(1, a);
+  g.drawImage(artGlow, W0 / 2 - r, PAIR_Y * U - r, r * 2, r * 2);
+  g.restore();
+}
+function drawOther(time) {             // もう片方のつばさ
+  if (back < 0.02) return;
+  drawBodyLayer(time);
+  view(true);
+  drawMembrane(time);
+  for (const i of drawOrder) {
+    const f = feathers[i], q = pose(f, time), v = f.other || 0;
+    if (v < 0.98) drawSprite(small.empty[f.kind], q.x, q.y, q.a, q.L, q.W, 1, 0);
+    const c = goldOf(f) * Math.min(1, v * 2);
+    if (v > 0.01 && c < 0.98) drawSprite(small.art[f.kind][Math.floor(hash(f.seed + 9) * 4)], q.x, q.y, q.a, q.L * (0.35 + 0.65 * v), q.W * (0.35 + 0.65 * v), Math.min(1, v * 2), 0);
+    if (c > 0.01) drawGilded(small.gold[f.kind], q, v, c);
+  }
+  putBody();
+}
 let trip = null;                       // { at（食べ始めた時刻）, words, over（食べ終わった時刻） }
 let tripOn = false, dawn = 0;
 function syncTrip(d) {
@@ -558,11 +662,20 @@ function moveTrip(dt, time) {
   const p = tripOn ? Math.min(1, age / TRIP_SECONDS) : 0, k = p * p * (3 - 2 * p);
   dawn += ((tripOn ? k : 0) - dawn) * (1 - Math.exp(-3 * dt));
   $("dawn").style.opacity = dawn.toFixed(3);
-  const empty = slots.map(i => feathers[i]).filter(f => !f.word);
-  empty.forEach((f, i) => {            // 付け根から順に、これからもらう羽が生える。食べ終わると、また線だけに戻る
-    const want = tripOn && k * empty.length > i ? 1 : 0;
-    f.ghost = (f.ghost || 0) + (want - (f.ghost || 0)) * (1 - Math.exp(-(want ? 5 : 3) * dt));
-  });
+  const q = Math.min(1, p / 0.4);
+  back += ((tripOn ? q * q * (3 - 2 * q) : 0) - back) * (1 - Math.exp(-(tripOn ? 6 : 3.5) * dt));
+  if (!tripOn && back < 0.002) back = 0;
+  gilt += ((tripOn ? 1 : 0) - gilt) * (1 - Math.exp(-(tripOn ? 20 : 3) * dt));
+  if (tripOn) wave = Math.max(0, (k - 0.5) / 0.5) * 1.28;
+  if (tripOn && p >= 1) {              // 2127年に着いた：バサッと羽ばたいて、金色の羽が舞い散る
+    if (!trip.burst) { trip.burst = time; flap(1, 0.6); }
+    if (!trip.thrown && time > trip.burst + 0.45) { trip.thrown = true; scatter(time); }
+  }
+  const all = slots.map(i => feathers[i]), empty = all.filter(f => !f.word);
+  const grow = (f, key, want) => { f[key] = (f[key] || 0) + (want - (f[key] || 0)) * (1 - Math.exp(-(want ? 5 : 3) * dt)); };
+  // 付け根から順に、これからもらう羽が生える（今のつばさの空いた所と、もう片方）。食べ終わると、元に戻る
+  empty.forEach((f, i) => grow(f, "ghost", tripOn && k * empty.length > i ? 1 : 0));
+  all.forEach((f, i) => grow(f, "other", tripOn && (k - 0.12) / 0.86 * all.length > i ? 1 : 0));
   if (!tripOn) return;
   setText($("trip-year").firstElementChild, String(2027 + Math.round(100 * k)));
   const word = trip.words.filter(w => w.future).pop() || trip.words[trip.words.length - 1], there = p >= 1;   // 100年後へのことばがなければ、ふだんのことばを思い出す
@@ -570,7 +683,7 @@ function moveTrip(dt, time) {
     : word.future ? "2127年の ひとに つたえる ことば" : "2127年も おぼえている ことば");
   const el = $("trip-word"), n = [...word.text].length;
   el.style.setProperty("--ws", (n <= 13 ? 4 : n <= 30 ? 3.1 : 2.4) + "cqh");
-  if (setText(el, there ? `「${word.text}」` : "")) { el.className = ""; if (there) { void el.offsetWidth; el.className = "in"; flap(2, 0.2); } }
+  if (setText(el, there ? `「${word.text}」` : "")) { el.className = ""; if (there) { void el.offsetWidth; el.className = "in"; } }
 }
 
 
@@ -850,6 +963,9 @@ function drawFrame(now) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, W0, H0);
   const lit = reading && !tripOn ? reading.f : null;
+  drawFlash(time);
+  drawOther(time);
+  view(false);
   drawMembrane(time);
   for (const i of drawOrder) {
     const f = feathers[i], on = f === lit;
@@ -862,27 +978,29 @@ function drawFrame(now) {
   const want = tripOn ? 0 : Math.max(!lit ? 0 : reading.why === "touch" ? 0.42 : 0.16, SHINE_DARK * fresh);
   shade += (want - shade) * (1 - Math.exp(-5 * dt));
   if (shade > 0.01) {                  // 読ませている羽が目立つように、ほかの羽を少し暗くする
-    g.globalCompositeOperation = "source-atop"; g.fillStyle = `rgba(8, 36, 43, ${shade})`; g.fillRect(0, 0, W0, H0);
+    g.globalCompositeOperation = "source-atop"; g.fillStyle = `rgba(8, 36, 43, ${shade})`; plain(); g.fillRect(0, 0, W0, H0); view(false);
     g.globalCompositeOperation = "source-over";
   }
   drawShine(time);
-  for (const b of BONES) drawBone(b, time);   // 骨ととげは体の一部なので、暗くしない
-  drawElbow(time);
-  for (const q of SPIKES) drawSpike(q, time);
-  drawBall(BALL, 13.5, time);
+  if (back > 0.97) putBody(); else drawBody(time);   // 骨ととげは体の一部なので、暗くしない
   if (lit) {                           // 読ませている羽は、いちばん手前に出す
     drawFeather(lit, time);
     const v = lit.word ? shineOf(lit, time) : 0;
     if (v) goldFeather(lit, pose(lit, time), v, v);
   }
   drawMotes(time);
+  plain();
+  drawFlying(dt, time);
   drawNature(dt, now, time);
 }
 function drawFeather(f, time) {
   const q = pose(f, time);
-  if (f.grow < 0.98) drawSprite(artEmpty[f.kind], q.x, q.y, q.a, q.L, q.W, 1, f.word ? 0 : f.glow * 0.6);
-  if (!f.word && f.ghost > 0.01) drawSprite(art[f.kind][Math.floor(hash(f.seed + 5) * 4)], q.x, q.y, q.a, q.L * (0.35 + 0.65 * f.ghost), q.W * (0.35 + 0.65 * f.ghost), f.ghost * 0.85, 0);
-  if (f.word && f.grow > 0.01) drawSprite(art[f.kind][colorOf(f.word)], q.x, q.y, q.a, q.L * (0.35 + 0.65 * f.grow), q.W * (0.35 + 0.65 * f.grow), Math.min(1, f.grow * 2), f.glow, "#fff0c8");
+  const A = back > 0.97 ? small.art : art, E = back > 0.97 ? small.empty : artEmpty;
+  if (f.grow < 0.98) drawSprite(E[f.kind], q.x, q.y, q.a, q.L, q.W, 1, f.word ? 0 : f.glow * 0.6);
+  if (!f.word && f.ghost > 0.01) drawSprite(A[f.kind][Math.floor(hash(f.seed + 5) * 4)], q.x, q.y, q.a, q.L * (0.35 + 0.65 * f.ghost), q.W * (0.35 + 0.65 * f.ghost), f.ghost * 0.85, 0);
+  if (f.word && f.grow > 0.01) drawSprite(A[f.kind][colorOf(f.word)], q.x, q.y, q.a, q.L * (0.35 + 0.65 * f.grow), q.W * (0.35 + 0.65 * f.grow), Math.min(1, f.grow * 2), f.glow, "#fff0c8");
+  const c = goldOf(f), v = f.word ? f.grow : f.ghost || 0;
+  if (c * v > 0.01) drawGilded((back > 0.97 ? small.gold : artGold)[f.kind], q, v, c * v);
 }
 
 
