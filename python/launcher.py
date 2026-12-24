@@ -208,7 +208,8 @@ def open_monitor():
         return
     profile = Path(os.environ.get("TEMP", str(PYTHON_DIR))) / "kotoha-monitor"   # 分けないと、開いている Chrome に吸いこまれる
     subprocess.Popen([CHROME, f"--user-data-dir={profile}", f"--window-position={CHROME_POSITION}",
-                      "--kiosk", "--no-first-run", f"{MONITOR_URL}?v={int(time.time())}"],   # 毎回ちがう住所にして、Chrome が覚えている古いページを使わせない
+                      "--kiosk", "--no-first-run", "--autoplay-policy=no-user-gesture-required",   # だれもさわっていなくても、音を鳴らせるようにする
+                      f"{MONITOR_URL}?v={int(time.time())}"],   # 毎回ちがう住所にして、Chrome が覚えている古いページを使わせない
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     say("サブモニターを開きました（終わりは Alt+F4、またはこの窓を閉じる）")
 

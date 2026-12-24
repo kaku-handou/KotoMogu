@@ -11,6 +11,8 @@
 #    ふだんのことばは、コトハへのことば（おぼえている）。これは 2127年の人へのことば（あずかって、伝える）
 #    100年後へのことばかどうかは AI が決める（llm.py の future）。答えなくても、聞かれる前に自分から言ってもよい
 #  場面は normal（ふだん）→ eat（食べる）→ normal。brain.py は、届いたものをこの係に渡すだけ
+import json
+import socket
 import time
 
 from brain.events import only_bye
@@ -34,6 +36,10 @@ ASKS = {            #聞くことば。最後に話した人の言語で出す�
     "zh": "100年后见到那时的人，我该替你说什么？",
     "tr": "100 yıl sonraki insanlarla tanışınca onlara ne söyleyeyim?",
 }
+SOUND = 0.8         #モニターで 2027→2127年と進むときの音の大きさ（0 で鳴らさない。耳も休まない）
+SOUND_FROM = 3.2    #食べ始めてから、音が鳴り始めるまでの秒数（index.html の TRIP_FROM とそろえる）
+SOUND_SECONDS = 10  #鳴っている間、耳を休ませる秒数（この音は「人の声」とまちがえられるため。voice.py の CRYING_MAX 15 より短く）
+EARS = ("127.0.0.1", 5009) #耳（voice.py）に「今は聞かないで」と知らせる口。コトハの鳴き声と同じ
 HEARD_MAX = 5       #聞こえたことばを、いくつまで覚えるか
 
 
@@ -56,6 +62,8 @@ class Meal:
         self.said = 0           #今の人たちが、おさらにのせたことばの数
         self.asked = False      #今の人たちに、もう聞いたか（自分から 100年後へのことばを言ったときも True）
         self.ask = None         #今聞いていること {"text", "at", "after"}（after は、聞いたときの会話の番号）
+        self.hushed = True      #この回の音の間、耳を休ませるように、もう知らせたか
+        self.ears = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.next_id = 1        #おさらのことばの番号（モニターが玉を見分けるため。brain を起動し直すと 1 から）
 
     def go(self, scene, now):
@@ -154,6 +162,7 @@ class Meal:
         self.plate = []
         self.motion = self.v.random_command_motion("etc", "EAT") or "eat1" #食べる動画（何本かあればくじ）
         self.unity.play(self.motion)
+        self.hushed = False
         self.go("eat", now)
         return True
 
@@ -184,6 +193,8 @@ class Meal:
         if not self.busy():
             self.update_ask(now)
         if self.scene == "eat":
+            if SOUND and not self.hushed and t >= SOUND_FROM:
+                self.hush(now)
             if t >= EAT_MAX:
                 print(f"(meal) Unity から返事がない：{self.motion}")
                 self.ate(now)
@@ -197,12 +208,21 @@ class Meal:
             self.eat(now, "だれもいなくなった")
         return False
 
+    def hush(self, now): #年が進む音の間、耳を休ませる
+        self.hushed = True
+        message = {"type": "crying", "until": now + SOUND_SECONDS}
+        try:
+            self.ears.sendto(json.dumps(message).encode("utf-8"), EARS)
+        except OSError: #耳がいなくても、食べるのは止めない
+            pass
+
     #----- モニターへ -----
 
     def state(self, now): #/state に入れるもの
         return {
             "scene": self.scene,
             "scene_time": round(now - self.scene_start, 1), #その場面になってからの秒数
+            "sound": SOUND, #年が進むときの音の大きさ
             "scene_limit": EAT_MAX if self.busy() else None,
             "near": self.is_near(now),
             "plate": list(self.plate),    #おさらのことば（古い順）

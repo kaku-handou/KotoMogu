@@ -81,9 +81,7 @@
   #title { transition: opacity 0.8s 0.4s; }
   .trip #title { opacity: 0; transition: opacity 0.3s; }     /* ひらく途中のつばさと重なるので、年が進む間は隠す */
   .trip #reading, .trip #talk, .trip #bye { opacity: 0 !important; transition: opacity 0.3s; }
-  #trip-year { font-size: 8.4cqh; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .there #trip-year { animation: there 0.9s cubic-bezier(0.2, 0.8, 0.3, 1); }
-  @keyframes there { 0% { transform: scale(1); } 18% { transform: scale(1.16); color: #ffe9a8; text-shadow: 0 0 3cqh #ffc24acc; } }
+  #trip-year { visibility: hidden; font-size: 8.4cqh; line-height: 1.1; font-variant-numeric: tabular-nums; }
   #trip-year small { font-size: 3cqh; margin-left: 0.6cqh; color: var(--ink-2); }
   #trip-say { white-space: nowrap; font-size: 2.5cqh; margin-top: 1.2cqh; color: var(--warm); }
   #trip-word { font-size: var(--ws, 3.6cqh); line-height: 1.35; margin-top: 0.8cqh; word-break: auto-phrase; overflow-wrap: anywhere;
@@ -114,7 +112,7 @@
     <div id="t-box"><div id="t-you"></div><div id="t-reply"></div></div>
     <div id="idle"></div>
   </div>
-  <div id="trip"><div id="trip-year"><span></span><small>年</small></div><div id="trip-say"></div><div id="trip-word"></div><div id="trip-vow"></div></div>
+  <div id="trip"><div id="trip-year"><span>2127</span><small>年</small></div><div id="trip-say"></div><div id="trip-word"></div><div id="trip-vow"></div></div>
   <div id="nature"></div>
   <div id="link"></div>
 </div>
@@ -333,6 +331,7 @@ function resize() {
   artNature = COLORS.map(c => sprite(9.5 * k, 1.95 * k, c, TRAIT));
   artRise = sprite(9.5 * k, 1.95 * k, FRESH, TRAIT, 0, "#cf8a1e", "#94590f");
   artNatureEmpty = sprite(9.5 * k, 1.95 * k, null, TRAIT);
+  digits = ["#fff6e4", "#ffd75e"].map(digitSprites);
 }
 
 function drawSprite(s, x, y, a, L, W, alpha, glow, color) {   // 根もと (x, y)・向き a（0＝上、右まわり）・長さ L・はば W で描く
@@ -714,7 +713,7 @@ function drawBodyLayer(time) {
   g = main;
 }
 function putBody() { g.drawImage(bodyLayer, -5 * U, -18 * U, W0 * 1.1 + 5 * U, 90 * U); }
-// まん中の玉から羽先へ、つばさが金色に染まる（羽がそろってから。およそ2090年ごろ）
+// まん中の玉から羽先へ、つばさが金色に染まる（色の羽がそろってから）
 let wave = 0, gilt = 0;                // 金色がどこまで広がったか（0〜1.3）と、金色の濃さ（食べ終わると消える）
 const FAR = Math.max(...feathers.map(f => Math.hypot(f.t[0] - BALL[0], f.t[1] - BALL[1])));
 function goldOf(f) {
@@ -825,6 +824,102 @@ function ringSprite() {                // バサッとした瞬間に広がる�
   h.fillStyle = f; h.fillRect(0, 0, 256, 256);
   return c;
 }
+// ---- 年の数字：メーターのように回る。はじめは 1年ずつ、だんだん速く、2127年でぴたっと止まる ----
+let loud = 0.8;                        // 年が進むときの音の大きさ。brain とつながると、meal.py の SOUND になる
+const YEAR_SPEED = [[0, 1.2], [2, 1.8], [3.6, 14], [4.7, 38], [6.45, 38], [7, 5]];   // [秒, 速さ]。音（tools/make_sound.py の KEYS）と、同じ数字にそろえる
+const YEARS = (() => {                 // 速さの表を、進んだ年の表にする
+  const at = [0], n = 700;
+  for (let i = 1; i <= n; i++) {
+    const t = (i - 0.5) / n * 7, j = Math.max(1, YEAR_SPEED.findIndex(q => q[0] >= t)), a = YEAR_SPEED[j - 1], b = YEAR_SPEED[j];
+    at.push(at[i - 1] + a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]));
+  }
+  return at.map(v => v / at[n] * 100);
+})();
+const yearAt = p => { const x = Math.min(1, Math.max(0, p)) * 700, i = Math.min(699, Math.floor(x)); return YEARS[i] + (YEARS[i + 1] - YEARS[i]) * (x - i); };
+let digits = null, year = 0, rush = 0, yearIn = 0, eras = [];   // year＝2027年から進んだ年、rush＝速さ（0〜1）
+const YEAR_Y = 61.7, YEAR_H = 8.4;     // 数字のまん中の高さと、大きさ（画面の高さの %）
+function digitSprites(color) {       // willReadFrequently：画面の部品（GPU）で字を描くと、小さなゴミが出ることがあるため
+  const h = YEAR_H * U * dpr * 1.4;    // 大きくなる瞬間も、ぼやけないように少し大きく作る
+  return [..."0123456789"].map(n => {
+    const s = document.createElement("canvas"); s.width = Math.ceil(h * 0.72); s.height = Math.ceil(h * 1.2);
+    const c = s.getContext("2d", { willReadFrequently: true }), big = 4; c.scale(1 / big, 1 / big); c.font = `${h * big}px ${getComputedStyle(stage).fontFamily}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = color;
+    c.fillText(n, s.width / 2 * big, s.height / 2 * big); return s;
+  });
+}
+function moveYear(dt, time, p) {
+  const was = year;
+  yearIn += ((tripOn ? 1 : 0) - yearIn) * (1 - Math.exp(-(tripOn ? 9 : 6) * dt));
+  if (tripOn) year = yearAt(p); else if (yearIn < 0.01) { year = 0; eras = []; }
+  rush = tripOn && p < 1 ? Math.min(1, (yearAt(p + 0.004) - yearAt(p - 0.004)) / 0.056 / 30) : rush * Math.exp(-7 * dt);
+  const ten = Math.floor((2027 + year) / 10);
+  if (tripOn && was && ten > Math.floor((2027 + was) / 10) && p < 0.985) eras.push({ text: String(ten * 10), at: time, side: eras.length % 2 ? 1 : -1 });   // 10年ごとに、時代が後ろへ飛んでいく
+  eras = eras.filter(e => time - e.at < 0.9);
+}
+function drawRush(time) {              // 数字の後ろ：流れる光の線と、通りすぎる年
+  if (yearIn < 0.01) return;
+  g.save(); g.globalCompositeOperation = "lighter"; g.lineCap = "round";
+  const cx = W0 / 2, cy = 50 * U;
+  if (rush > 0.05) for (let i = 0; i < 110; i++) {
+    const a = hash(i + 3) * Math.PI * 2, z = (hash(i + 40) + year * (0.018 + 0.03 * hash(i + 77))) % 1, r = (13 + 62 * z * z) * U, l = (1 + 20 * z) * rush * U;
+    g.globalAlpha = Math.min(1, 1.5 * rush) * Math.min(1, z * 5) * (1 - z) * yearIn; g.strokeStyle = i % 3 ? "#ffe2a0" : "#9fe6dc"; g.lineWidth = (0.12 + 0.42 * z) * U;
+    g.beginPath(); g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); g.lineTo(cx + Math.cos(a) * (r + l), cy + Math.sin(a) * (r + l)); g.stroke();
+  }
+  for (const e of eras) {
+    const q = (time - e.at) / 0.9, z = 1.25 + 3.2 * q * q, w = YEAR_H * U * z;
+    g.globalAlpha = 0.5 * Math.min(1, Math.max(0, q - 0.12) * 5) * Math.pow(1 - q, 1.3) * yearIn;
+    [...e.text].forEach((n, i) => g.drawImage(digits[1][+n], cx + e.side * (4 + 24 * q) * q * U + (i - 1.5) * w * 0.6 - w * 0.36, (YEAR_Y - 6 * q - 32 * q * q) * U - w * 0.6, w * 0.72, w * 1.2));
+  }
+  g.restore();
+}
+function drawYear(time) {
+  if (yearIn < 0.01) return;
+  const t = trip && trip.burst ? time - trip.burst : -1, pop = t >= 0 ? 0.34 * Math.exp(-4.5 * t) : 0;       // 着いた瞬間に、ぐっと大きくなって、おさまる
+  const z = 1 + 0.12 * rush + pop, h = YEAR_H * U * z, step = h * 0.6, x0 = W0 / 2 - 1.8 * U - step * 1.5, y0 = YEAR_Y * U + (rush > 0.3 ? Math.sin(time * 71) * 0.12 * rush * U : 0);
+  const gold = Math.min(1, Math.max(rush * 0.55, t >= 0 ? Math.exp(-1.1 * t) : 0));
+  if (!artGlow) artGlow = glowSprite();
+  g.save();
+  g.globalCompositeOperation = "lighter"; g.globalAlpha = Math.min(1, 0.3 * rush + (t >= 0 ? 0.75 * Math.exp(-2.2 * t) : 0)) * yearIn;
+  const r = 17 * U * z; g.drawImage(artGlow, W0 / 2 - r, y0 - r * 0.62, r * 2, r * 1.24);
+  g.globalCompositeOperation = "source-over";
+  const frac = year % 1, snap = frac < 0.72 ? 0 : (frac - 0.72) / 0.28, slow = Math.max(0, 1 - rush * 5);
+  const ease = snap * snap * (3 - 2 * snap), ones = 2027 + Math.floor(year) + frac + (ease - frac) * slow;       // ゆっくりのときは、カチッ、カチッと回る
+  for (let d = 0; d < 4; d++) {        // 右から、1・10・100・1000 の位
+    const unit = Math.pow(10, d), whole = Math.floor(ones / unit), low = ones % unit, turn = d ? Math.max(0, low - (unit - 1)) : ones - whole;
+    const x = x0 + (3 - d) * step, v = d === 0 ? rush * 30 / 60 : d === 1 ? rush * 0.25 * (turn > 0 ? 1 : 0) : 0, n = v > 0.06 ? 5 + Math.ceil(v * 18) : 1;
+    for (let k = 0; k < n; k++) {      // 速いときは、少しずつずらして重ね、流れて見せる
+      const pos = turn + (n > 1 ? (k / (n - 1) - 0.5) * v * 2.2 : 0);
+      for (let j = -1; j <= 2; j++) {
+        const off = j - pos, a = 1 - Math.pow(Math.min(1, Math.abs(off) / 0.95), 2);
+        if (a <= 0) continue;
+        const m = ((whole + j) % 10 + 10) % 10, y = y0 + off * h * 0.98, squash = 1 - 0.25 * Math.min(1, Math.abs(off));
+        for (const [set, w] of [[0, 1], [1, gold]]) { if (w < 0.02) continue; g.globalAlpha = yearIn * a * w * (n > 1 ? Math.min(1, 2.2 / n) : 1); g.drawImage(digits[set][m], x - h * 0.36, y - h * 0.6 * squash, h * 0.72, h * 1.2 * squash); }
+      }
+    }
+  }
+  g.globalAlpha = yearIn; g.fillStyle = "#b9d3d2"; g.font = `${3 * U}px ${getComputedStyle(stage).fontFamily}`; g.textBaseline = "alphabetic"; g.textAlign = "left";
+  g.fillText("年", W0 / 2 + step * 2 - 1.2 * U, YEAR_Y * U + 2.9 * U);
+  g.restore();
+}
+// ---- 年が進むときの音。鳴らせないときも、画面はふつうに動く ----
+let ears = null, tune = null, playing = null;
+(async () => {
+  try { ears = new AudioContext(); tune = await ears.decodeAudioData(await (await fetch("sounds/toki.wav")).arrayBuffer()); }
+  catch (e) { console.warn("[monitor] 音を用意できない：", e); }
+})();
+function playTrip(mine) {
+  if (!tune || !loud) return;
+  ears.resume().then(() => {
+    const from = performance.now() / 1000 - mine.at - TRIP_FROM;     // 画面と同じところから鳴らす
+    if (mine !== trip || mine.over || from > tune.duration) return;
+    const s = ears.createBufferSource(), v = ears.createGain(); s.buffer = tune; v.gain.value = loud; s.connect(v).connect(ears.destination);
+    s.start(0, Math.max(0, from)); playing = { s, v }; s.onended = () => { if (playing && playing.s === s) playing = null; };
+  }).catch(() => {});
+}
+function stopTrip() {                  // 途中で終わったら、すっと消す
+  if (!playing) return;
+  playing.v.gain.setTargetAtTime(0, ears.currentTime, 0.15); playing.s.stop(ears.currentTime + 0.8); playing = null;
+}
+
 function drawFlash(time) {             // つばさの後ろの光。2127年に着いた瞬間に、いちばん明るい
   if (gilt < 0.01) return;
   if (!artGlow) artGlow = glowSprite();
@@ -858,6 +953,7 @@ let ghosts = 0;                        // 今のつばさの空いた所に生�
 let trip = null;                       // { at（食べ始めた時刻）, words, over（食べ終わった時刻） }
 let tripOn = false, dawn = 0;
 function syncTrip(d) {
+  if (typeof d.sound === "number") loud = d.sound;
   const time = performance.now() / 1000;
   if (d.scene === "eat") {
     if (!trip || trip.over) trip = { at: time - (d.scene_time || 0), words: [], over: 0 };
@@ -875,6 +971,9 @@ function moveTrip(dt, time) {
   const q = Math.min(1, p / 0.4);
   back += ((tripOn ? q * q * (3 - 2 * q) : trip && time - trip.over < 0.45 ? back : 0) - back) * (1 - Math.exp(-(tripOn ? 6 : 3.5) * dt));
   if (!tripOn && back < 0.002) back = 0;
+  if (tripOn && !trip.sounded) { trip.sounded = true; playTrip(trip); }
+  if (!tripOn) stopTrip();
+  moveYear(dt, time, p);
   if (tripOn && !trip.opened) { trip.opened = true; shutAt = time + 1.15; }   // もう片方がひらくのに合わせて、今のつばさも、いっしょに羽ばたく
   if (tripOn && !trip.waved && time > shutAt - 0.25) { trip.waved = true; flap(1, 0.34); }
   twins = back > 0.97 && tripOn && time > shutAt && Math.abs(shut) < 0.004 && Math.abs(past[past.length - 1].shut) < 0.02;
@@ -902,7 +1001,6 @@ function moveTrip(dt, time) {
     });
   }
   if (!tripOn) return;
-  setText($("trip-year").firstElementChild, String(2027 + Math.round(100 * k)));
   const word = trip.words.filter(w => w.future).pop() || trip.words[trip.words.length - 1], there = p >= 1;   // 100年後へのことばがなければ、ふだんのことばを思い出す
   setText($("trip-say"), !there ? (p < 0.5 ? "コトハは これから 100年 いきるよ" : "みんなの ことばと いっしょに")
     : word.future ? "2127年の ひとに つたえる ことば" : "2127年も おぼえている ことば");
@@ -1325,6 +1423,7 @@ function drawFrame(now) {
   g.clearRect(0, 0, W0, H0);
   const lit = reading && !tripOn ? reading.f : null;
   drawFlash(time);
+  drawRush(time);
   drawFlying(time, false);
   drawOther(time);
   view(false);
@@ -1354,6 +1453,7 @@ function drawFrame(now) {
   drawMotes(time);
   plain();
   drawFlying(time, true);
+  drawYear(time);
   drawNature(dt, now, time);
 }
 function drawFeather(f, time) {
