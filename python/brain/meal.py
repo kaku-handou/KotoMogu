@@ -3,6 +3,7 @@
 #  次のときに、コトハがおさらのことばを食べる（eat1 の動画）
 #    ・近くに人がいるときの「ばいばい」など（events.py の KEYWORDS["EAT"]）。さよならだけのことばは、おさらにのせない
 #      食べるものが 1つもなければ、食べずにあいさつする
+#    ・モニターで金の玉をつかんで、コトハにわたしたとき（Leap。server.py の POST /command）
 #    ・近くにだれもいなくなって ALONE_EAT 秒たったとき（「ばいばい」を言わずに帰る人もいるため）
 #    ・おさらが PLATE_MAX こでいっぱいになったとき
 #  食べ終わると、ことばは「コトハのからだ」（memory.py の今日のことば）に加わって、ずっと残る
@@ -51,6 +52,7 @@ class Meal:
         self.heard_id = 0
         self.last_near = time.time() #最後に近くに人が見えた時刻
         self.bye_at = None      #「ばいばい」と言われて、採点を待ち始めた時刻
+        self.given = False      #モニターで、玉を手でわたされた（server.py が True にする）
         self.said = 0           #今の人たちが、おさらにのせたことばの数
         self.asked = False      #今の人たちに、もう聞いたか（自分から 100年後へのことばを言ったときも True）
         self.ask = None         #今聞いていること {"text", "at", "after"}（after は、聞いたときの会話の番号）
@@ -174,7 +176,11 @@ class Meal:
     #----- 時間で進む -----
 
     def update(self, now): #0.1秒ごと。「ばいばい」のあと、食べるものがないと分かったら True（あいさつする）
-        t = now - self.scene_start
+        if self.given: #玉を手でわたされた
+            self.given = False
+            if self.plate:
+                self.eat(now, "手で わたしてくれた")
+        t = now - self.scene_start #食べ始めたあとで数える（前の場面の秒数で数えると、すぐ「食べ終わった」になる）
         if not self.busy():
             self.update_ask(now)
         if self.scene == "eat":
@@ -203,6 +209,7 @@ class Meal:
             "eating": list(self.eating),  #今食べていることば
             "plate_max": PLATE_MAX,
             "ask": {"text": self.ask["text"], "after": self.ask["after"]} if self.ask else None, #コトハが今聞いていること
+            "asked": self.asked and self.ask is None, #100年後へのひとことを聞き終わった（玉をわたしてほしいとき）
             "heard": [{"id": h["id"], "text": h["text"] if h["show"] else "", "lang": h["lang"], "reply": h["reply"],
                        "reply_ago": round(now - h["reply_at"], 1)}
                       for h in self.heard

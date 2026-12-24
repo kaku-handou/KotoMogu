@@ -1,5 +1,6 @@
 #サブモニターの受付（brain の中で起動する。http://localhost:8000）
 #  GET /state … コトハの気分と性格・会話・まだ食べていないことば・食べている場面・つばさのことば（いろいろな日のことば）など（0.5秒ごとに読まれる）
+#  POST /command … 金の玉を手でわたした（Leap）
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 import threading
 import json
@@ -27,6 +28,19 @@ class Handler(SimpleHTTPRequestHandler):
 
         else:
             super().do_GET() #継承元の能力
+
+    def do_POST(self): #POST /command … モニターで金の玉をつかんで、コトハにわたした {"do": "give"}
+        try:
+            size = int(self.headers.get("Content-Length", 0))
+            data = json.loads(self.rfile.read(size)) if 0 < size < 1000 else {}
+        except ValueError:
+            data = {}
+        ours = self.headers.get("Content-Type", "").startswith("application/json") #ほかのサイトのページからは、この形で送れない
+        if self.path == "/command" and ours and isinstance(data, dict) and data.get("do") == "give":
+            self.server.meal.given = True #食べ始めるのは brain のループ（meal.py の update）
+            self.reply(200, {"ok": True})
+        else:
+            self.reply(400, {"ok": False})
 
     def end_headers(self): #「覚えずに、毎回取りに来て」と伝える。言わないと、Chrome がしばらく古いページを出し続ける
         self.send_header("Cache-Control", "no-store")

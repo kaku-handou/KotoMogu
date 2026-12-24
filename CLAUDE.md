@@ -285,7 +285,7 @@ perception/leap_sensor.py（Leap 1台 → 人差し指の先の位置）─ http
 | 5007 | センサー → brain | `face` / `face_pos` / `hearing` / `speech` / `llm` / `hand`（下の表） |
 | 5008 | → llm.py | STT のテキストを LLM で採点 |
 | 5009 | Unity → 耳（voice.py） | `{"type":"crying","until":鳴き終わる時刻}`（コトハが鳴いている間、耳を休ませる） |
-| 8000 | ブラウザ ← server.py | `GET /state`（3軸・満腹度・状態・場面・会話と返事・おさら・つばさのことば・性格。中身は「新しい企画のしくみ」の章） |
+| 8000 | ブラウザ ← server.py | `GET /state`（3軸・満腹度・状態・場面・会話と返事・おさら・つばさのことば・性格。中身は「新しい企画のしくみ」の章）。`POST /command` は、金の玉を手でわたしたとき |
 | 8001 | leap_sensor.py → ブラウザ | `/leap`（送り続ける。`{"hand":true,"x":0.43,"y":0.6,"grab":false,"near":0.2,"press":false}`、x・y は画面の 0〜1、near は板への近さ 0〜1、press は板にさわっている） |
 
 5007 のメッセージ（キー名は receiver.py と一字一句そろえる）：
@@ -344,7 +344,7 @@ perception/leap_sensor.py（Leap 1台 → 人差し指の先の位置）─ http
 - うっかり **Unity Cloud Build パッケージ（`com.unity.services.cloud-build`）が入って、コミットされている**。使わないので Package Manager から Remove してよい。
 
 ## Leap Motion
-- **Leap はサブモニター操作専用で、使うのは 1台だけ**（koki が決めた、2026-12-18）。製造番号で見分けるしくみはなくした。持っている Leap 1 は 2台（`LP39804972556` と `LP64807083098`）で、どちらをつないでも動く。
+- **Leap はサブモニター操作専用で、使うのは 1台だけ**（koki が決めた、2026-12-18）。製造番号で見分けるしくみはなくした。**USB ハブを使わず、PC に直接さす**（ハブだと映像が止まり、羽にも玉にもさわれなくなった。2026-12-25）。持っている Leap 1 は 2台（`LP39804972556` と `LP64807083098`）で、どちらをつないでも動く。
 - ソフトは **Ultraleap Gemini 5.20**。Steam でダウンロードしたあと、Steam のフォルダの `Ultraleap_Tracking_Installer_Gemini_5.20.0-…exe` を実行して入れる（MSI PC は 2026-12-18 に入れた。SDK は標準の `C:\Program Files\Ultraleap\LeapSDK`）。サービス `UltraleapTracking` は自動で動く。
 - Python からは Ultraleap 公式の leapc-python-bindings を使う。2026-12-18 に MSI PC で Python 3.11 用にビルドし、できた部品を **`python/wheels/` に入れて Git で持ち運ぶ**（requirements.txt から入る）。ビルドし直す手順は requirements.txt の下。日本語の Windows では `PYTHONUTF8=1` がないと文字コードのエラーでビルドが止まる。
 - ファイル名を `leap.py` にしない（部品名 `leap` とぶつかる）。
@@ -422,6 +422,10 @@ koki：「全体的に何かが違う。全く違うものを」→ 原因は、
   - 確かめたこと：写した brain を、にせの目・AI・Unity で動かして 11項目すべて OK。
   - コトハの画面が左にあるときは、index.html の上の `KOTOHA_SIDE` を -1 にする。
   - 変えたのは index.html だけ（brain・Unity はそのまま）。確かめたのは `?demo`。**まだ**：本物の brain・exe と並べたときの、玉と動画のタイミング。
+- **金の玉を手でつかんで、コトハにわたす**（2026-12-25、koki の案。Leap）：玉の近くでグーをすると全部が手に集まり、コトハのほう（右）へ投げるか、右はしまで運んで手をひらくと、食べ始める。途中ではなすと、玉は元に戻る。**「ばいばい」も残してあり、合図は 2つ**。試してから、どちらを消すか決める。
+  - 100年後の問いのあとに、案内の字が光り、光の粒がコトハのほうへ流れる（`asked`）。問いの前でも、つかめばわたせる。Leap がつながっていないときは、「ばいばい」だけを案内する。
+  - つかみやすさ・投げる速さは index.html の上の `GIVE_…`。モニターは `POST /command` `{"do":"give"}` を送るだけで、食べ始めるのは meal.py（`given`）。4秒たっても食べ始めなければ、玉が戻ってくる。
+  - 次に作るもの：羽を押して、前の人のことばに「ぬくもり」をおくる（koki が決めた。まだ書いていない）。
 - **会話**：話したことばがすぐ右上に出て、「…」のあと、コトハの返事が大きく出る（meal.py の `REPLY_SECONDS` 12秒）。だれも話していないときは、ようすをひとこと（life.py の `need`）。
 - **性格**：下の 4枚の羽の大きさ（信頼・人なつっこさ・好奇心・慎重さ）。「ばいばい」のあと、変わった羽が 5秒光る（koki が「いい」と言った）。
 - 右上に「〇人と 出会って できた つばさ」（生まれてからの数）。Leap がつながっていて `HINT_AFTER`（30秒）手がかざされないと「手をかざして、羽に さわってみて」。brain とつながらないときだけ右下に「SIGNAL LOST」。

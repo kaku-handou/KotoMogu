@@ -53,6 +53,9 @@
   }
   #bye { top: 69cqh; text-align: center; font-size: 2cqh; color: var(--ink-2); opacity: 0; transition: opacity 0.6s; }
   .has-wait #bye { opacity: 1; }
+  #bye small { display: block; font-size: 1.6cqh; }
+  #bye.now { color: var(--warm); font-size: 2.3cqh; animation: bye-now 1.6s ease-in-out infinite; }   /* 今、わたしてほしいとき */
+  @keyframes bye-now { 50% { opacity: 0.55; } }
   .has-wait.is-read #bye { opacity: 0; }
 
   /* 会話 */
@@ -123,6 +126,10 @@ const TOUCH_STEADY = 0.12;   // となりの羽に移るまで、指がそこに
 const HINT_AFTER = 30;       // 手をかざさない時間がこの秒数続いたら、Leap の案内を出す
 const KOTOHA_SIDE = 1;       // コトハの画面があるほう（1＝モニターの右、-1＝左）。金の玉はこちらへ飛び、羽はこちらから帰ってくる
 const FLY_SECONDS = 1.3;     // 金の玉が、画面の外へ飛んでいく秒数
+const GIVE_NEAR = 9;         // 金の玉から、どれだけ離れてグーをしても、つかめるか（画面の高さの何%か）
+const GIVE_THROW = 45;       // コトハのほうへ、この速さ（1秒に画面の高さの何%か）より速く動かしながら手をひらくと、投げたことになる
+const GIVE_PLACE = 0.72;     // 画面の横のここ（0〜1）より コトハ側で手をひらいたら、わたしたことになる
+const GIVE_WAIT = 4;         // わたしたのに、この秒数たってもコトハが食べ始めなければ、玉が戻ってくる
 const FLY_GAP = 0.2;         // 玉が 1つずつ、この秒数ずつずれて飛ぶ（8つでも、動画で玉を食べる前に出ていく）
 const LAND_SECONDS = 2.4;    // 食べ終わって、羽が帰ってきてつばさにおさまるまでの秒数
 const LAND_GAP = 0.45;       // 羽が 1枚ずつ、この秒数ずつずれておさまる
@@ -170,7 +177,7 @@ async function update() {
     const data = DEMO ? demo.state() : await (await fetch("/state", { cache: "no-store" })).json();
     scene = data.scene || "normal";
     syncTrip(data);
-    syncMotes(data.plate || [], data.eating || []);
+    syncMotes(data.plate || [], data.eating || [], !!data.asked);
     syncWing(data.wing || []);
     showTitle(data.met ?? 0);
     showNature(data.nature);
@@ -482,9 +489,14 @@ function newMote(w) {                  // 来場者のことばが出ている�
   motes.push(m);
   return m;
 }
-function syncMotes(plate, eating) {
+let guide = false, byeSay = "";        // guide：今、わたしてほしい（100年後の問いのあと）
+function syncMotes(plate, eating, asked) {
   const time = performance.now() / 1000;
-  for (const w of plate) if (!motes.some(m => m.id === w.id && m.state === "wait")) newMote(w);
+  for (const w of plate) {
+    const m = motes.find(m => m.id === w.id && (m.state === "wait" || m.given));
+    if (!m) newMote(w);
+    else if (m.given && time - m.given > GIVE_WAIT) { m.state = "wait"; m.given = 0; m.from = null; m.trail = []; }   // brain に届かなかった・眠っていたとき
+  }
   let order = 0;
   for (const w of eating) {
     if (motes.some(m => m.id === w.id && (m.state === "fly" || m.state === "away"))) continue;
@@ -498,8 +510,13 @@ function syncMotes(plate, eating) {
     if (m.state === "wait") { m.state = "gone"; m.at = time; }
     if (m.state === "fly" || m.state === "away") { if (!m.free) m.free = time; if (time - m.free > 3) m.state = "end"; }   // つばさに場所がないとき
   }
-  const say = plate.length ? "「ばいばい」で コトハが たべるよ" : eating.length ? "もうすぐ 羽になって かえってくるよ" : "";
-  if (say && $("bye").textContent !== say) $("bye").textContent = say;
+  const leap = window.leapState, hands = DEMO || (leap && performance.now() - leap.at < 3000), given = motes.some(m => m.given);   // Leap がないときは、「ばいばい」だけを案内する
+  guide = hands && asked && plate.length > 0 && !hold && !given;
+  const say = eating.length || given ? "もうすぐ 羽になって かえってくるよ"
+    : !plate.length ? "" : hold ? "コトハの ほうへ なげてみて" + (KOTOHA_SIDE > 0 ? " →" : "")
+    : hands ? "金の玉を つかんで、コトハに わたしてね<small>「ばいばい」でも いいよ</small>" : "「ばいばい」で コトハが たべるよ";
+  if (say && byeSay !== say) { byeSay = say; $("bye").innerHTML = say; }
+  $("bye").classList.toggle("now", guide || !!hold);
   stage.classList.toggle("has-wait", !!say);
 }
 function land(word, f, order) {
@@ -514,12 +531,16 @@ function moveMotes(dt, time) {
     if (m.state === "wait" || (m.state === "fly" && time < m.at)) {              // つばさの下に、ならんで浮かぶ
       const i = waiting.indexOf(m), gap = Math.min(5.6 * U, W0 * 0.8 / Math.max(1, waiting.length)), e = 1 - Math.exp(-3.5 * dt);
       const x = i < 0 ? (m.state === "fly" ? m.x : W0 / 2) : W0 / 2 + (i - (waiting.length - 1) / 2) * gap;
-      m.x += (x - m.x) * e; m.y += ((65.4 + 0.5 * Math.sin(time * 1.3 + m.born * 7)) * U - m.y) * e;
+      if (hold && m.state === "wait") {                                              // 手の中に集まって、まわる
+        const n = waiting.length, turn = time * 2.6 + i / n * 6.283, wide = (n > 1 ? 1.5 + n * 0.28 : 0) * U, c = 1 - Math.exp(-13 * dt);
+        m.x += (hold.x + Math.cos(turn) * wide - m.x) * c; m.y += (hold.y + Math.sin(turn) * wide * 0.8 - m.y) * c;
+        m.trail.push({ x: m.x, y: m.y, t: time });
+      } else m.x += (x - m.x) * e, m.y += ((65.4 + 0.5 * Math.sin(time * 1.3 + m.born * 7)) * U - m.y) * e;
       const age = time - m.born;
-      m.r = BALL_R * m.size * U * (1 - Math.exp(-6 * age) * Math.cos(9 * age));          // ぽんと、はずんで生まれる
+      m.r = BALL_R * m.size * U * (1 - Math.exp(-6 * age) * Math.cos(9 * age)) * (reach && !hold ? 1.22 : 1);          // ぽんと、はずんで生まれる。手が近づくと、ふくらむ
     } else if (m.state === "fly") {    // 少し後ろにためてから、コトハのほうへ
       if (!m.from) m.from = { x: m.x, y: m.y };
-      const k = Math.min(1, (time - m.at) / FLY_SECONDS), e = k * k * (2.1 * k - 1.1);
+      const k = Math.min(1, (time - m.at) / (m.given ? 0.55 : FLY_SECONDS)), e = m.given ? k : k * k * (2.1 * k - 1.1);   // 投げたときは、ためずにまっすぐ
       m.x = m.from.x + (outside() - m.from.x) * e;
       m.y = m.from.y + (44 * U - m.from.y) * k * k;
       m.trail.push({ x: m.x, y: m.y, t: time });
@@ -577,6 +598,16 @@ function drawGold(m, alpha, time) {
   g.restore();
 }
 function drawMotes(time) {
+  if (guide && !tripOn) {              // 玉からコトハのほうへ、光の粒が流れて「こっちへ」と教える
+    plain();
+    if (!artGlow) artGlow = glowSprite();
+    g.save(); g.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 5; i++) {
+      const p = (time * 0.45 + i * 0.045) % 1, r = (1.5 - i * 0.2) * U, x = W0 / 2 + KOTOHA_SIDE * W0 * 0.52 * p, y = (65.4 - 5 * Math.sin(Math.PI * p * 0.9)) * U;
+      g.globalAlpha = Math.sin(Math.PI * p) * 0.8 * (1 - Math.min(1, shade * 2.4)); g.drawImage(artGlow, x - r, y - r, r * 2, r * 2);
+    }
+    g.restore();
+  }
   for (const m of motes) {
     if (m.state === "land") view(false); else plain();       // 帰ってきた羽は、つばさの座標で描く
     if (m.state === "away" || (m.state === "land" && (time < m.at || !m.from))) continue;
@@ -757,16 +788,49 @@ function featherAt(p, time) {          // その場所の、いちばん手前�
   return null;
 }
 
+// 金の玉の近くでグーをすると、浮かんでいる玉が全部、手に集まる。コトハのほうへ投げる（または運ぶ）と、コトハが食べる
+let hold = null, reach = false;        // hold：つかんでいる手 { x, y, path }、reach：手が玉の近くにある
+function nearMotes(p) {
+  return !!p && !tripOn && motes.some(m => m.state === "wait" && performance.now() / 1000 - m.born > 0.3 && Math.hypot(p.x - m.x, p.y - m.y) < GIVE_NEAR * U);
+}
+function onStage(e) { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+function moveHold(e) {
+  const p = onStage(e), now = performance.now();
+  hold.x = p.x; hold.y = p.y;
+  hold.path.push({ ...p, t: now });
+  while (hold.path.length > 2 && now - hold.path[0].t > 160) hold.path.shift();
+}
+function dropHold() {                  // 手をひらいた（または、手が見えなくなった）
+  const a = hold.path[0], b = hold.path[hold.path.length - 1], now = performance.now();
+  const speed = now - b.t < 200 && b.t > a.t ? (b.x - a.x) / (b.t - a.t) * 1000 * KOTOHA_SIDE / U : 0;   // コトハのほうへの速さ
+  const place = KOTOHA_SIDE > 0 ? hold.x / W0 : 1 - hold.x / W0;
+  hold = null;
+  if (speed > GIVE_THROW || place > GIVE_PLACE) give();
+}
+function give() {                      // コトハにわたす。食べ始めるのを決めるのは brain（meal.py）
+  const time = performance.now() / 1000;
+  let order = 0;
+  for (const m of motes) if (m.state === "wait") { m.state = "fly"; m.given = time; m.from = null; m.at = time + order++ * 0.08; }
+  if (!order) return;
+  if (DEMO) { demo.give(); return; }
+  fetch("/command", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ do: "give" }) }).catch(() => {});   // 届かなければ、玉が戻ってくる
+}
+
 // グー（Leap）・マウスでつかんで動かすと、つばさが閉じたり開いたりする。はなすと羽ばたいて戻る
 let drag = null, dragMoved = false;
-canvas.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY }; dragMoved = false; });
+canvas.addEventListener("pointerdown", e => {
+  if (nearMotes(onStage(e))) { hold = { x: 0, y: 0, path: [] }; dragMoved = true; moveHold(e); return; }
+  drag = { x: e.clientX, y: e.clientY }; dragMoved = false;
+});
 window.addEventListener("pointermove", e => {
+  if (hold) { moveHold(e); return; }
   if (!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (Math.hypot(dx, dy) > 10) dragMoved = true;
   pull = Math.max(-0.12, Math.min(0.75, (dy - dx * 0.4) / (H0 * 0.32)));
 });
 function letGo() {
+  if (hold) dropHold();
   if (drag && dragMoved && pull > 0.15) flap(2, 0.22);
   drag = null; pull = 0;
   setTimeout(() => { dragMoved = false; }, 50);              // click は pointerup のすぐあとに来る
@@ -813,7 +877,8 @@ function pickNext() {                  // ひとりでに読ませる羽。前�
 
 let pointed = null, maybe = null, maybeAt = 0;
 function chooseReading(now, time) {
-  const p = drag || tripOn ? null : finger();
+  reach = nearMotes(finger());
+  const p = drag || hold || reach || tripOn ? null : finger();
   const hit = p ? featherAt(p, time) : null;
   if (hit !== maybe) { maybe = hit; maybeAt = time; }
   if (!p || time - maybeAt > TOUCH_STEADY) pointed = maybe;  // さかい目で、手のふるえや羽のゆれのために、ちらちら入れかわらないように
@@ -1104,17 +1169,18 @@ const demo = (() => {
       if (text.includes("ばいばい")) { eating = plate; plate = []; sc = "eat"; start = t; }
     });
   }
+  function give() { if (sc === "normal" && plate.length) { eating = plate; plate = []; sc = "eat"; start = now(); } }   // 玉をわたした
   function state() {
     tick();
     const t = now();
     return {
-      met: people, wing, scene: sc, scene_time: t - start, ask: asking, plate, eating, nature: { ...nat }, notice,
+      met: people, wing, scene: sc, scene_time: t - start, ask: asking, asked: !!fixed || (!!said.ask && !asking), plate, eating, nature: { ...nat }, notice,
       need: fixed === "alone" ? "コトハが さみしそう。話しかけてみて" : "コトハに 話しかけてみて",
       heard: heard.filter(h => h.reply ? t - h.rat < 12 : t - h.at < 10)
         .map(h => ({ id: h.id, text: h.text, lang: h.lang, reply: h.reply, reply_ago: t - h.rat })),
     };
   }
-  return { state };
+  return { state, give };
 })();
 
 // ここから動き始める（全部の用意ができてから）
