@@ -6,7 +6,7 @@ from brain.cry import Cry
 from monitor.server import start_monitor
 from brain.unity_link import UnityLink
 from brain.receiver import Receiver
-from brain.events import Face, FacePos, Speech, Llm, Hand, KEYWORDS
+from brain.events import Face, FacePos, Speech, Llm, Hand, KEYWORDS, only_bye, short
 import time
 
 v = Variable()
@@ -38,7 +38,7 @@ together_at = -TOGETHER_WAIT
 
 
 def find_word(text):
-    text = text.lower()
+    text = short(text)
     for action, words in KEYWORDS.items():
         for word in words:
             if word in text:
@@ -109,7 +109,8 @@ while True:
         end_video()
 
     #おさらとごはんの係：食べる時間切れ・だれもいなくなったら、おさらのことばを食べる
-    meal.update(now)
+    if meal.update(now): #「ばいばい」と言われたけれど、食べるものがなかった
+        react("etc", "SALUT", now)
 
     #性格・記憶の係：短期記憶 → 長期記憶、保存。人が来たら気づき、さみしいときは思い出す
     v.wary = 1.0 if life.wary(now) else 0.5
@@ -162,7 +163,8 @@ while True:
             word, motion = find_word(event.text)
             if motion == "EAT": #帰るときのことば（ばいばい など）
                 if visitors > 0:
-                    meal.eat(now, f"「{word}」") #おさらのことばを食べる
+                    if not meal.bye(now): #おさらのことばを食べる。何もなければ、あいさつだけ
+                        react("etc", "SALUT", now)
                 else: #近くに人がいない（通りがかりの人など）。食べずに、手をふるだけ
                     judge_play(v.random_command_motion("etc", "SALUT"), now, True) #鳴かない
                 continue
@@ -184,7 +186,7 @@ while True:
             v.apply("llm", "llm_affection", event.llm_affection*confidence)
             v.apply("llm", "llm_tension", event.llm_tension*confidence)
             meal.answer(event.text, event.kotoha, event.show, event.reply, now) #モニターの会話に、返事を出す
-            if event.text and event.kotoha:
+            if event.text and event.kotoha and not only_bye(event.text): #さよならだけのことばは、食べる合図。玉にも羽にもせず、性格も育てない
                 feel = event.llm_affection * confidence
                 grow = life.word(feel, event.llm_tension * confidence, event.show, event.text, event.lang, event.grow, now) #短期記憶に入れる。育つ性格が返る
                 if event.show:

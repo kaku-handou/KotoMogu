@@ -1,17 +1,21 @@
 #おさらとごはんの係（2026-12-19、新しい企画「みんなで育てるペット」）
 #  コトハに話しかけたことばは、まず「おさら」にのる（まだ食べていないごはん）
 #  次のときに、コトハがおさらのことばを食べる（eat1 の動画）
-#    ・近くに人がいるときの「ばいばい」など（events.py の KEYWORDS["EAT"]）
+#    ・近くに人がいるときの「ばいばい」など（events.py の KEYWORDS["EAT"]）。さよならだけのことばは、おさらにのせない
+#      食べるものが 1つもなければ、食べずにあいさつする
 #    ・近くにだれもいなくなって ALONE_EAT 秒たったとき（「ばいばい」を言わずに帰る人もいるため）
 #    ・おさらが PLATE_MAX こでいっぱいになったとき
 #  食べ終わると、ことばは「コトハのからだ」（memory.py の今日のことば）に加わって、ずっと残る
 #  場面は normal（ふだん）→ eat（食べる）→ normal。brain.py は、届いたものをこの係に渡すだけ
 import time
 
+from brain.events import only_bye
+
 #秒数・数（会場で変えてよい）
 EAT_MAX = 30        #食べる：Unity から「終わったよ」が来なくても、この秒数で食べ終わったことにする
 LATE_JOIN = 6       #食べ始めてこの秒数の間に届いたことばも、いっしょに食べる（「かわいいね、ばいばい」の「かわいいね」は、AI の採点が少し遅れて届くため）
 ALONE_EAT = 15      #近くにだれもいなくなって、この秒数たったら、おさらに残ったことばを食べる
+BYE_WAIT = 6        #「ばいばい」のとき、ことばの採点がまだなら、この秒数まで待ってから食べる
 PLATE_MAX = 8       #おさらにのる数。いっぱいになったら食べる（モニターのおさらの席も 8つ）
 HEARD_SECONDS = 10  #聞こえたことばを、返事がまだのとき、モニターに何秒出すか（これより遅く届いた返事は出さない）
 REPLY_SECONDS = 12  #コトハの返事を、モニターに何秒出すか
@@ -32,6 +36,7 @@ class Meal:
         self.heard = []         #聞こえたことばと、コトハの返事（新しい順）{"id", "text", "lang", "at", "show", "reply", "reply_at"}
         self.heard_id = 0
         self.last_near = time.time() #最後に近くに人が見えた時刻
+        self.bye_at = None      #「ばいばい」と言われて、採点を待ち始めた時刻
         self.next_id = 1        #おさらのことばの番号（モニターが玉を見分けるため。brain を起動し直すと 1 から）
 
     def go(self, scene, now):
@@ -81,10 +86,25 @@ class Meal:
         if len(self.plate) >= PLATE_MAX:
             self.eat(now, "おさらが いっぱい")
 
+    def pending(self, now): #ごはんになるかもしれないことばの、採点を待っているか
+        return any(h["reply"] is None and now - h["at"] < BYE_WAIT and not only_bye(h["text"]) for h in self.heard)
+
+    def bye(self, now): #「ばいばい」と言われた。食べ始めるか、採点を少し待つ。食べるものがなければ False（あいさつだけする）
+        if self.busy() or self.bye_at is not None:
+            return True
+        if self.plate:
+            self.eat(now, "ばいばい")
+            return True
+        if self.pending(now):
+            self.bye_at = now
+            return True
+        return False
+
     def eat(self, now, reason): #おさらのことばを食べ始める。ふだんで、眠っていないときだけ
         if self.busy() or self.v.state == "sleeping":
             return False
         print(f"(meal) 食べる：{reason}（{len(self.plate)}こ）")
+        self.bye_at = None
         self.eating = self.plate
         self.plate = []
         self.motion = self.v.random_command_motion("etc", "EAT") or "eat1" #食べる動画（何本かあればくじ）
@@ -109,14 +129,21 @@ class Meal:
 
     #----- 時間で進む -----
 
-    def update(self, now): #0.1秒ごと
+    def update(self, now): #0.1秒ごと。「ばいばい」のあと、食べるものがないと分かったら True（あいさつする）
         t = now - self.scene_start
         if self.scene == "eat":
             if t >= EAT_MAX:
                 print(f"(meal) Unity から返事がない：{self.motion}")
                 self.ate(now)
+        elif self.bye_at is not None:
+            if self.plate:
+                self.eat(now, "ばいばい")
+            elif not self.pending(now) or now - self.bye_at >= BYE_WAIT:
+                self.bye_at = None
+                return True
         elif self.plate and now - self.last_near >= ALONE_EAT:
             self.eat(now, "だれもいなくなった")
+        return False
 
     #----- モニターへ -----
 

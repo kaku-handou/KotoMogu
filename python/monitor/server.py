@@ -28,6 +28,10 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             super().do_GET() #継承元の能力
 
+    def end_headers(self): #「覚えずに、毎回取りに来て」と伝える。言わないと、Chrome がしばらく古いページを出し続ける
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
     def reply(self, code, data):
         body = json.dumps(data).encode("utf-8")
         self.send_response(code)

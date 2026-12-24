@@ -4,6 +4,7 @@
 #出力物 brain->unity      : ACTIONS（動きの名前）
 #pythonのdataclassで型を作る
 
+import re
 from dataclasses import dataclass
 
 
@@ -108,3 +109,16 @@ KEYWORDS = {
         "merhaba", "selam",                 #トルコ語
     ],
 }
+
+#さよならだけのことばか（「コトハ、バイバイ」など）。食べ始める合図なので、金の玉・羽・性格には数えない
+#「楽しかったよ、バイバイ」のように、ほかのことばも入っていれば False（ふつうのことばとして数える）
+WITH_BYE = ["コトハ", "ことは", "ことば", "kotoha", "ちゃん", "くん", "さん", "good", "see you", "じゃあ", "じゃ", "それでは", "では", "ね"] #さよならといっしょに言うことば（「ことば」は、コトハの聞きまちがい）
+BYE_WORDS = re.compile("|".join(re.escape(w) for w in sorted(KEYWORDS["EAT"], key=len, reverse=True)))
+BYE_REST = re.compile("|".join(re.escape(w) for w in sorted(WITH_BYE, key=len, reverse=True)))
+
+def short(text): #小文字にそろえて、のばす音を取る（「ばいばーい」も「ばいばい」と同じに見つける）
+    return re.sub("[ー〜~]", "", text.lower())
+
+def only_bye(text):
+    rest, found = BYE_WORDS.subn(" ", short(text))
+    return found > 0 and not re.search(r"[^\W_]", BYE_REST.sub(" ", rest))

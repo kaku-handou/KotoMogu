@@ -6,14 +6,14 @@
 #  python/messages/2027-01-10_people.txt（今日来てくれた人の数。数字が 1つだけ）
 #文字だけを残す。声・顔・手は残さない
 import json
-import re
 import time
 from pathlib import Path
+
+from brain.events import only_bye
 
 #つばさ（モニター）：全部の日のことばから、羽 1枚に 1つずつのせる。羽の数は index.html の PANELS の枚数の合計とそろえる
 WING_MAX = 88
 WING_NEW = 12     #新しいことばは、この数だけは必ず残す（来たばかりの人の羽が、すぐ消えないように）
-BYE = re.compile(r"(ばい|バイ|bye|good|さようなら|さよなら|またね|コトハ|ことは|ちゃん|くん|[\s、。！？!?,.・ー〜~])+", re.I)
 
 FOLDER = Path(__file__).resolve().parent.parent / "messages"
 
@@ -74,6 +74,8 @@ class Memory:
     #----- つばさ（いろいろな日のことば） -----
 
     def put(self, day, no, message): #ことばを羽にのせる。羽が足りなくなったら、時期がかたよらないように 1枚入れかえる
+        if only_bye(message["text"]): #さよならだけのことばは、羽にしない（昔の日のものも。ファイルには残っている）
+            return
         time_text = str(message.get("time", ""))
         try:
             at = time.mktime(time.strptime(f"{day} {time_text}", "%Y-%m-%d %H:%M"))
@@ -91,10 +93,10 @@ class Memory:
         wing[word["slot"]] = word
         self.wing = wing
 
-    def fade(self): #つばさから外すことばを選ぶ（ファイルには残る）。あいさつだけ・同じことばから先に、前後の時間が近いものを
+    def fade(self): #つばさから外すことばを選ぶ（ファイルには残る）。同じことばから先に、前後の時間が近いものを
         texts = [w["text"] for w in self.order]
         old = range(len(self.order) - WING_NEW)
-        weak = [i for i in old if BYE.fullmatch(texts[i]) or texts[i] in texts[i + 1:]]
+        weak = [i for i in old if texts[i] in texts[i + 1:]]
         def gap(i): #このことばがなくなると、どれだけ時間があくか。小さいほど、なくなっても困らない
             return self.order[i + 1]["at"] - (self.order[i - 1]["at"] if i else float("-inf"))
         return self.order[min(weak or old, key=gap)]
