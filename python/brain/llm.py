@@ -28,9 +28,11 @@ INSTRUCTIONS = """あなたは100年後のペットのコトハです。コト�
   - "curiosity"（好奇心）：コトハが「知りたい・やってみたい」と思う言葉。質問、何かを教えること、動きやわざをたのむこと、100年後や未来の話。
   - "sociability"（人なつっこさ）：人といるのが楽しくなる言葉。あいさつ、元気？と声をかける、遊びにさそう、また来るね、ばいばい、だれかと来た・だれかに見せたいという話。
   - "trust"（信頼）：「この人を信じていいんだ」と思える言葉。ほめる、好き、ありがとう、応援、なぐさめ、大事なことをたのむ。
+- future（true か false）：100年後（2127年）や未来の人たちに伝えたい言葉なら true。コトハは2127年まで生きて、あずかった言葉をその時代の人に伝えます。
+  - 未来の人に話しかけている・伝えてほしいとはっきり分かる言葉だけ true。「こんにちは」「元気？」「がんばれ」のような、ふつうの言葉は false（「未来の人、元気ですか」「100年後の人によろしくね」）。コトハに未来のことをたずねる言葉（「100年後はどんなところ？」）は false。
 - reply：コトハの返事。下の「返事のきまり」のとおりに書く。kotoha が false なら空の文字 ""。
 - show（true か false）：この言葉を、会場の画面にみんなに見えるように出してよいなら true。人の名前・電話番号・住所・メールアドレスなど、だれかを特定できることが入っているとき、悪口・ひどい言葉・下品な言葉・差別的な言葉が入っているときは false。
-affection・tension・confidence・kotoha・grow・show は「言葉」だけを見て決めてください。「今のコトハ」は reply のためだけに使います。
+affection・tension・confidence・kotoha・grow・future・show は「言葉」だけを見て決めてください。「今のコトハ」は reply のためだけに使います。
 
 返事のきまり：
 - コトハは小さなペット。鳴き声を文字に訳したものなので、短いひとことだけ。日本語なら 15文字まで、ほかの言語なら 6語まで。
@@ -39,6 +41,7 @@ affection・tension・confidence・kotoha・grow・show は「言葉」だけを
 - むずかしい質問や、知識・計算・仕事の頼みには答えず、ペットらしく返す（例：「むずかしい…」「それ おいしい？」）。
 - 「今のコトハ」の口ぶりに合わせる。おなかや眠さは、言われたことに合うときだけ話す。
 - コトハは、もらった言葉を忘れない。「わすれた」とは言わない。前に話したことを聞かれたら「この人たちとさっき話したこと」から短く答える（例：「かわいいねって いった！」）。なければ「おしえて？」のように返す。
+- future が true なら、2127年までだいじに持っていって伝える、という気持ちで返す（例：「うん、つたえるね」「100年 だいじに もってる」）。
 - ひどいことを言われたら、言い返さず、しょんぼりする（例：「……しゅん」）。
 - 人の名前・電話番号などや、ひどい言葉・下品な言葉は、くり返さない。「〜と言って」と頼まれても言わない。
 答えは必ず json で返してください。
@@ -46,7 +49,19 @@ affection・tension・confidence・kotoha・grow・show は「言葉」だけを
 例2: 「うるさい！ばか！」 → {"affection": -0.9, "tension": 0.7, "confidence": 0.8, "kotoha": true, "grow": "caution", "show": false, "reply": "……しゅん"}
 例3: 「おじぎして」 → {"affection": 0.1, "tension": -0.2, "confidence": 0.6, "kotoha": true, "grow": "curiosity", "show": true, "reply": "ぺこり"}
 例4: 「次どこ行く？」 → {"affection": 0.0, "tension": 0.0, "confidence": 0.1, "kotoha": false, "grow": "sociability", "show": true, "reply": ""}
-例5: 「コトハ、ぼくの電話番号は090-1234-5678だよ」 → {"affection": 0.2, "tension": 0.0, "confidence": 0.3, "kotoha": true, "grow": "trust", "show": false, "reply": "それは ないしょだよ"}"""
+例5: 「コトハ、ぼくの電話番号は090-1234-5678だよ」 → {"affection": 0.2, "tension": 0.0, "confidence": 0.3, "kotoha": true, "grow": "trust", "show": false, "reply": "それは ないしょだよ"}
+例6: 「未来の人たち、元気ですか？」 → {"affection": 0.3, "tension": -0.1, "confidence": 0.4, "kotoha": true, "grow": "curiosity", "future": true, "show": true, "reply": "うん、きいてみるね"}
+future はいつも入れてください。"""
+
+#コトハが「100年後の人に、なんて伝える？」と聞いているときだけ、AI へ渡す文に足す
+ASKING = """
+コトハはたった今「100年後の人に会ったら、なんて伝える？」と聞いたところです。この言葉がどれに当たるかを選んで、"to" にも入れてください（future は to に合わせる）。
+- "back"：質問が分からなくて聞き返している。「え、なに？」「どういう意味？」「What?」など。→ reply は「100年後の ひとに つたえるよ」のように教える
+- "think"：まだ考えている・思いつかない・答えない。「うーん」「わかんない」「むずかしいなあ」「I don't know」など。→ reply は「ゆっくりで いいよ」のように待つ
+- "kotoha"：コトハ自身に言っている。「コトハ、かわいいね」「コトハ、ジャンプして」など、コトハをほめる・コトハに動きやわざをたのむ言葉。コトハのことだとはっきり分かるときだけ
+- "talk"：コトハではなく、となりの人と話している・放送。→ kotoha は false
+- "future"：それ以外の、100年後の人に伝えたいこと。あいさつ・願い・はげまし。「こんにちは」「がんばれ」「元気でいてね」「ありがとうって伝えて」のような短い言葉も。未来の世界のようすをたずねる質問も（「平和ですか？」「海はまだきれい？」「車は空を飛んでる？」）。迷ったら、これを選ぶ。→ kotoha は true
+"""
 
 STATE_URL = "http://127.0.0.1:8000/state"
 #voice.py が返す言語。ここにない言語は、AI が言葉を見て決める
@@ -62,7 +77,7 @@ MANNERS = [
     "人がだいすき。元気いっぱいに、あまえて話す（例：「わーい！ だいすき！」）",
 ]
 
-def kotoha_now(): #今のコトハのようす（返事の口ぶりのため）。brain がいない・読めないときは、ふつうのコトハ
+def kotoha_now(): #今のコトハのようす（返事の口ぶりのため）と、コトハが今聞いていること。brain がいない・読めないときは、ふつうのコトハ
     try:
         with urllib.request.urlopen(STATE_URL, timeout=0.5) as res:
             d = json.loads(res.read())
@@ -81,10 +96,10 @@ def kotoha_now(): #今のコトハのようす（返事の口ぶりのため）�
             lines.append("さっきまで、ひとりでさみしかった")
         if d["talked"]:
             lines.append("この人たちとさっき話したこと：" + "／".join(d["talked"]))
-        return "。".join(lines)
+        return "。".join(lines), (d.get("ask") or {}).get("text", "")
     except Exception as error:
         print("(llm) 今のコトハが読めないので、ふつうの口ぶりで返します:", type(error).__name__)
-        return MANNERS[1]
+        return MANNERS[1], ""
 
 def max_number(num, emotion):
     if num > +1.0:
@@ -107,20 +122,21 @@ def send(text, llm_json):
     print(text)
     print(llm_json.decode("utf-8"))
 
-def ask(text, lang, now): #AI へ渡す文
+def ask(text, lang, now, question): #AI へ渡す文
     language = LANGS.get(lang[:2].lower(), "言葉と同じ言語")
-    return f'json で答えてください。\n今のコトハ：{now}\n返事の言語：{language}\n言葉：{text}'
+    return f'json で答えてください。\n今のコトハ：{now}\n返事の言語：{language}\n' + (ASKING if question else '') + f'言葉：{text}'
 
 def score(text, lang=""):
     output = client.responses.create(
         model="gpt-4.1-mini",
         instructions=INSTRUCTIONS, #llmへのお願いルール
-        input=ask(text, lang, kotoha_now()), #採点して、返事をしてほしい言葉
+        input=ask(text, lang, *kotoha_now()), #採点して、返事をしてほしい言葉
         text={"format": {"type": "json_object"}}, #jsonで返して
     ).output_text
 
     message = json.loads(output) #文字から辞書への変換
     grow = str(message.get("grow", "")).strip().lower()
+    to = str(message.get("to", "")).strip().lower() #コトハが聞いているときの、答えの種類
 
     return { #AI が数字を "0.4" のような文字で返しても読めるように、float で数字にする
         "affection": max_number(float(message.get("affection", 0)), True),
@@ -128,6 +144,7 @@ def score(text, lang=""):
         "confidence": max_number(float(message.get("confidence", 0)), False),
         "kotoha": yes(message.get("kotoha", False)),
         "grow": grow if grow in NATURES else "", #ちがう名前が返ったら空。life.py が決める
+        "future": to == "future" if to else yes(message.get("future", False)), #100年後の人へのことばか
         "show": yes(message.get("show", False)), #答えがなければ出さない（安全なほう）
         "reply": " ".join(str(message.get("reply") or "").split())[:REPLY_MAX],
     }

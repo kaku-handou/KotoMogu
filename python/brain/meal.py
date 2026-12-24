@@ -6,6 +6,9 @@
 #    ・近くにだれもいなくなって ALONE_EAT 秒たったとき（「ばいばい」を言わずに帰る人もいるため）
 #    ・おさらが PLATE_MAX こでいっぱいになったとき
 #  食べ終わると、ことばは「コトハのからだ」（memory.py の今日のことば）に加わって、ずっと残る
+#  100年後へのひとこと（2026-12-24）：ことばが ASK_AFTER こ のったら、コトハが 1回だけ「100年後の ひとに あったら、なんて つたえる？」と聞く
+#    ふだんのことばは、コトハへのことば（おぼえている）。これは 2127年の人へのことば（あずかって、伝える）
+#    100年後へのことばかどうかは AI が決める（llm.py の future）。答えなくても、聞かれる前に自分から言ってもよい
 #  場面は normal（ふだん）→ eat（食べる）→ normal。brain.py は、届いたものをこの係に渡すだけ
 import time
 
@@ -19,6 +22,17 @@ BYE_WAIT = 6        #「ばいばい」のとき、ことばの採点がまだ�
 PLATE_MAX = 8       #おさらにのる数。いっぱいになったら食べる（モニターのおさらの席も 8つ）
 HEARD_SECONDS = 10  #聞こえたことばを、返事がまだのとき、モニターに何秒出すか（これより遅く届いた返事は出さない）
 REPLY_SECONDS = 12  #コトハの返事を、モニターに何秒出すか
+ASK_AFTER = 2       #ことばがこの数だけおさらにのったら、コトハが 100年後へのひとことを聞く
+ASK_QUIET = 4       #最後の返事が出てからこの秒数、だれも話していないときに聞く（話のじゃまをしない）
+ASK_SECONDS = 25    #聞いてから、この秒数だけ答えを待つ
+ASK_GONE = 10       #近くにだれもいない時間がこの秒数続いたら、次の人にはまた聞く
+ASKS = {            #聞くことば。最後に話した人の言語で出す（ここにない言語は英語）
+    "ja": "ねえ、100年後の ひとに あったら、なんて つたえる？",
+    "en": "When I meet people 100 years from now, what should I tell them?",
+    "fr": "Quand je verrai les gens dans 100 ans, je leur dis quoi ?",
+    "zh": "100年后见到那时的人，我该替你说什么？",
+    "tr": "100 yıl sonraki insanlarla tanışınca onlara ne söyleyeyim?",
+}
 HEARD_MAX = 5       #聞こえたことばを、いくつまで覚えるか
 
 
@@ -37,6 +51,9 @@ class Meal:
         self.heard_id = 0
         self.last_near = time.time() #最後に近くに人が見えた時刻
         self.bye_at = None      #「ばいばい」と言われて、採点を待ち始めた時刻
+        self.said = 0           #今の人たちが、おさらにのせたことばの数
+        self.asked = False      #今の人たちに、もう聞いたか（自分から 100年後へのことばを言ったときも True）
+        self.ask = None         #今聞いていること {"text", "at", "after"}（after は、聞いたときの会話の番号）
         self.next_id = 1        #おさらのことばの番号（モニターが玉を見分けるため。brain を起動し直すと 1 から）
 
     def go(self, scene, now):
@@ -74,9 +91,14 @@ class Meal:
         h["reply"] = reply.strip() or "……"
         h["reply_at"] = now
 
-    def offer(self, text, lang, feel, grow, now): #コトハに向けたことば（AI が選んだもの）が届いた。おさらにのせる
-        word = {"id": self.next_id, "text": text, "lang": lang, "feel": feel, "grow": grow} #grow は、このことばで育つ性格（羽の色）
+    def offer(self, text, lang, feel, grow, now, future=False): #コトハに向けたことば（AI が選んだもの）が届いた。おさらにのせる
+        word = {"id": self.next_id, "text": text, "lang": lang, "feel": feel, "grow": grow, "future": future} #grow は、このことばで育つ性格（羽の色）
         self.next_id += 1
+        self.said += 1
+        if future: #100年後へのことばを、もうあずかった
+            self.asked = True
+            self.ask = None
+            print(f"(meal) 100年後へ あずかった：{text}")
         if self.busy() and now - self.scene_start < LATE_JOIN:
             self.eating.append(word) #食べ始めたばかりなら、いっしょに食べる
             print(f"(meal) いっしょに食べる：{text}")
@@ -85,6 +107,26 @@ class Meal:
         print(f"(meal) おさらに のった（{len(self.plate)}こ）：{text}")
         if len(self.plate) >= PLATE_MAX:
             self.eat(now, "おさらが いっぱい")
+
+    def next_people(self): #次の人たちには、また聞く
+        self.said = 0
+        self.asked = False
+        self.ask = None
+
+    def update_ask(self, now): #100年後へのひとことを聞く・聞くのをやめる
+        if now - self.last_near >= ASK_GONE:
+            self.next_people()
+        elif self.ask is not None:
+            if now - self.ask["at"] >= ASK_SECONDS or self.bye_at is not None:
+                self.ask = None
+        elif (not self.asked and self.said >= ASK_AFTER and self.bye_at is None and self.is_near(now)
+              and self.v.state != "sleeping" and self.heard
+              and all(now - (h["at"] if h["reply"] is None else h["reply_at"]) >= ASK_QUIET for h in self.heard)
+              and not self.pending(now)):
+            lang = self.heard[0]["lang"][:2].lower()
+            self.ask = {"text": ASKS.get(lang, ASKS["en"]), "at": now, "after": self.heard_id}
+            self.asked = True
+            print("(meal) 100年後へのひとことを聞く")
 
     def pending(self, now): #ごはんになるかもしれないことばの、採点を待っているか
         return any(h["reply"] is None and now - h["at"] < BYE_WAIT and not only_bye(h["text"]) for h in self.heard)
@@ -105,6 +147,7 @@ class Meal:
             return False
         print(f"(meal) 食べる：{reason}（{len(self.plate)}こ）")
         self.bye_at = None
+        self.ask = None
         self.eating = self.plate
         self.plate = []
         self.motion = self.v.random_command_motion("etc", "EAT") or "eat1" #食べる動画（何本かあればくじ）
@@ -121,16 +164,19 @@ class Meal:
     def ate(self, now): #食べ終わった。おなかと元気が戻り、ことばはコトハのからだに加わる
         self.v.finish_video(self.motion)
         for word in self.eating:
-            self.memory.add(word["text"], word["lang"], word["feel"], word["grow"])
+            self.memory.add(word["text"], word["lang"], word["feel"], word["grow"], word["future"])
         self.life.ate(self.eating, now) #短期記憶が、長期記憶（性格・思い出）に変わる
         print(f"(meal) 食べ終わった：{len(self.eating)}こ（からだは今日 {len(self.memory.messages)}こ）")
         self.eating = []
+        self.next_people()
         self.go("normal", now)
 
     #----- 時間で進む -----
 
     def update(self, now): #0.1秒ごと。「ばいばい」のあと、食べるものがないと分かったら True（あいさつする）
         t = now - self.scene_start
+        if not self.busy():
+            self.update_ask(now)
         if self.scene == "eat":
             if t >= EAT_MAX:
                 print(f"(meal) Unity から返事がない：{self.motion}")
@@ -156,6 +202,7 @@ class Meal:
             "plate": list(self.plate),    #おさらのことば（古い順）
             "eating": list(self.eating),  #今食べていることば
             "plate_max": PLATE_MAX,
+            "ask": {"text": self.ask["text"], "after": self.ask["after"]} if self.ask else None, #コトハが今聞いていること
             "heard": [{"id": h["id"], "text": h["text"] if h["show"] else "", "lang": h["lang"], "reply": h["reply"],
                        "reply_ago": round(now - h["reply_at"], 1)}
                       for h in self.heard

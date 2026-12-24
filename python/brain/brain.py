@@ -190,7 +190,7 @@ while True:
                 feel = event.llm_affection * confidence
                 grow = life.word(feel, event.llm_tension * confidence, event.show, event.text, event.lang, event.grow, now) #短期記憶に入れる。育つ性格が返る
                 if event.show:
-                    meal.offer(event.text, event.lang, feel, grow, now)
+                    meal.offer(event.text, event.lang, feel, grow, now, event.future)
                 #決まったことば（KEYWORDS）がなくても、やさしいことば・ひどいことばに反応する
                 if find_word(event.text)[1] is None:
                     if feel > KIND:

@@ -20,7 +20,7 @@ class Handler(SimpleHTTPRequestHandler):
                 "state": kotoha.state,
                 "sleep_time": kotoha.sleep_time,
                 "time": kotoha.time,
-                "wing": [{k: w[k] for k in ("slot", "id", "day", "text", "lang", "grow")} for w in memory.wing if w]} #つばさのことば
+                "wing": [{k: w[k] for k in ("slot", "id", "day", "text", "lang", "grow", "future")} for w in memory.wing if w]} #つばさのことば
             data.update(self.server.meal.state(time.time())) #scene・scene_time・near・plate・eating・heard
             data.update(self.server.life.snapshot) #性格・記憶・経験（life.py の refresh）
             self.reply(200, data)

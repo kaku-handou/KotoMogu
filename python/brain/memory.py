@@ -2,7 +2,7 @@
 #コトハが食べたことばを、1つ1行でファイルに書いておく
 #brain が起動し直しても、今日の数とことばが消えないように、起動したときに読みこみ直す
 #  python/messages/2027-01-10.jsonl（日付ごと。Git には入れない。展示が終わったら消す）
-#  1行の中身：{"no": 12, "time": "14:02", "text": "...", "lang": "ja", "feel": 0.3, "grow": "trust"}（feel は、やさしさの点数。grow は、このことばで育った性格＝羽の色）
+#  1行の中身：{"no": 12, "time": "14:02", "text": "...", "lang": "ja", "feel": 0.3, "grow": "trust"}（feel は、やさしさの点数。grow は、このことばで育った性格＝羽の色。100年後の人へのことばには "future": true も付く）
 #  python/messages/2027-01-10_people.txt（今日来てくれた人の数。数字が 1つだけ）
 #文字だけを残す。声・顔・手は残さない
 import json
@@ -59,8 +59,10 @@ class Memory:
                     messages.append(message)
         return messages
 
-    def add(self, text, lang, feel=0.0, grow=""): #食べたことばを覚えて、ファイルに書く。何こ目かを付けて返す
+    def add(self, text, lang, feel=0.0, grow="", future=False): #食べたことばを覚えて、ファイルに書く。何こ目かを付けて返す
         message = {"no": len(self.messages) + 1, "time": time.strftime("%H:%M"), "text": text, "lang": lang, "feel": round(feel, 2), "grow": grow}
+        if future: #100年後の人へのことば
+            message["future"] = True
         self.messages.append(message)
         self.put(self.day, message["no"], message)
         try:
@@ -81,7 +83,7 @@ class Memory:
             at = time.mktime(time.strptime(f"{day} {time_text}", "%Y-%m-%d %H:%M"))
         except ValueError:
             at = self.order[-1]["at"] if self.order else 0.0
-        word = {"id": f"{day}-{no}", "day": day, "time": time_text, "text": message["text"], "lang": message.get("lang", ""), "grow": message.get("grow", ""), "at": at}
+        word = {"id": f"{day}-{no}", "day": day, "time": time_text, "text": message["text"], "lang": message.get("lang", ""), "grow": message.get("grow", ""), "future": message.get("future") is True, "at": at}
         if None in self.wing:
             word["slot"] = self.wing.index(None)
         else:

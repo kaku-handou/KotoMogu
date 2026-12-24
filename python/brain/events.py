@@ -42,6 +42,7 @@ class Llm:
     kotoha: bool = False    #コトハに話しかけたことばか
     reply: str = ""         #コトハの短い返事（鳴き声を文字にしたもの。モニターに出す）
     grow: str = ""          #このことばで育つ性格（trust・sociability・curiosity・caution）。羽の色になる
+    future: bool = False    #100年後（2127年）の人へのことばか。コトハがあずかって、伝える
     show: bool = False      #みんなに見える画面に出してよいか（名前・電話番号・ひどいことばは False）
 
 @dataclass

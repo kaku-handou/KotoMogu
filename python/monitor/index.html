@@ -13,6 +13,7 @@
     下：性格   … 4枚の羽の大きさ（信頼・人なつっこさ・好奇心・慎重さ）
   話したことばは、まず金の玉（コトハのごはん）になって浮かぶ。「ばいばい」で、玉は画面の外のコトハのほうへ飛んでいき、
   食べ終わると、羽になって帰ってきて、つばさにおさまる
+  コトハは会話の途中で 1回だけ「100年後の ひとに、なんて つたえる？」と聞く。食べている間は、2027→2127 と年が進み、2127年のコトハがそのことばを伝える
   住所に ?demo を付けると、brain なしでにせの値で動く（下の 7）
 -->
 <style>
@@ -60,13 +61,26 @@
   #t-you { align-self: flex-end; max-width: 85%; font-size: 2.4cqh; line-height: 1.4; color: var(--ink-2); text-align: right;
            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.4em; }
   #t-reply { font-size: var(--ts, 4.6cqh); line-height: 1.35; white-space: nowrap; align-self: center; text-align: center; max-width: 100%; }
-  #t-reply.long { white-space: normal; overflow-wrap: anywhere; }
+  #t-reply.long { white-space: normal; overflow-wrap: anywhere; word-break: auto-phrase; }
   #t-reply.in { animation: in 0.5s ease-out; }
   @keyframes in { 0% { opacity: 0; transform: translateY(1cqh); } }
   #t-reply.dots { animation: breathe 1.2s ease-in-out infinite; }
   @keyframes breathe { 50% { opacity: 0.35; } }
   #idle { align-items: center; text-align: center; font-size: 2.9cqh; line-height: 1.5; word-break: auto-phrase; }
   #talk:not(.on) #t-box, #talk.on #idle { opacity: 0; }
+
+  /* これからの 100年（食べている間）：年が進み、2127年のコトハが、あずかったことばを伝える */
+  .stage > #dawn { left: 0; right: 0; top: 0; height: 100%; opacity: 0;
+    background: radial-gradient(85% 42% at 50% 74%, #ffc06a99 0, #e88a5a55 45%, transparent 100%), linear-gradient(#25506a88, #6d587255 60%, transparent); }
+  #trip { top: 60cqh; height: 25cqh; display: flex; flex-direction: column; align-items: center; text-align: center; opacity: 0; transition: opacity 0.5s; }
+  .trip #trip { opacity: 1; }
+  .trip #reading, .trip #talk, .trip #bye { opacity: 0 !important; transition: opacity 0.3s; }
+  #trip-year { font-size: 8.4cqh; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  #trip-year small { font-size: 3cqh; margin-left: 0.6cqh; color: var(--ink-2); }
+  #trip-say { white-space: nowrap; font-size: 2.5cqh; margin-top: 1.2cqh; color: var(--warm); }
+  #trip-word { font-size: var(--ws, 3.6cqh); line-height: 1.35; margin-top: 0.8cqh; word-break: auto-phrase; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #trip-word.in { animation: in 0.8s ease-out; }
 
   /* 性格の羽の名前（羽の絵は canvas） */
   #nature { bottom: 2.2cqh; display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-size: 1.9cqh; white-space: nowrap; }
@@ -80,6 +94,7 @@
 </head>
 <body>
 <div class="stage" id="stage">
+  <div id="dawn"></div>
   <canvas id="wing"></canvas>
   <div id="title"></div>
   <div id="reading"><div id="r-label"></div><div id="r-text"></div></div>
@@ -88,6 +103,7 @@
     <div id="t-box"><div id="t-you"></div><div id="t-reply"></div></div>
     <div id="idle"></div>
   </div>
+  <div id="trip"><div id="trip-year"><span></span><small>年</small></div><div id="trip-say"></div><div id="trip-word"></div></div>
   <div id="nature"></div>
   <div id="link"></div>
 </div>
@@ -113,6 +129,8 @@ const SHINE_FADE = 30;       // そのあと、この秒数をかけて少しず
 const SHINE_POWER = 1;       // 光の強さ（0〜1。大きいほど、まぶしい）
 const SHINE_DARK = 0.68;      // そのとき、ほかの羽をどれだけ暗くするか（0〜1）
 const SHINE_NEXT = 3;        // 次の人の羽が付いたら、前の人の羽の光は、この秒数で消える
+const TRIP_FROM = 3.2;       // 食べ始めて（玉が外へ出て）から、年が進み始めるまでの秒数
+const TRIP_SECONDS = 7;      // 2027 → 2127 と、年が進む秒数。残り（食べる動画は約15秒）で、2127年のことばを読ませる
 const NOTICE_SECONDS = 8;    // 「ひとを すこし 信じるようになった」「思い出している ことば」を読ませる秒数
 const REPLY_KEEP = 3;        // 返事が出てからこの秒数は、次のことばが聞こえても、返事を残す
 const CHANGED = 0.003;       // 性格がこれより変わったら、その羽を光らせる
@@ -137,6 +155,7 @@ async function update() {
   try {
     const data = DEMO ? demo.state() : await (await fetch("/state", { cache: "no-store" })).json();
     scene = data.scene || "normal";
+    syncTrip(data);
     syncMotes(data.plate || [], data.eating || []);
     syncWing(data.wing || []);
     showTitle(data.met ?? 0);
@@ -411,7 +430,7 @@ const motes = [];                      // { id, text, color, state: "wait"（浮
 const outside = () => KOTOHA_SIDE > 0 ? W0 + 9 * U : -9 * U;
 function newMote(w) {                  // 来場者のことばが出ているあたりから生まれる
   const time = performance.now() / 1000;
-  const m = { id: w.id, text: w.text, color: colorOf(w), state: "wait", born: time, at: time, x: W0 * 0.72, y: 74 * U, r: 0, trail: [], a: 0, L: 0, W: 0 };
+  const m = { id: w.id, text: w.text, color: colorOf(w), state: "wait", born: time, at: time, x: W0 * 0.72, y: 74 * U, r: 0, trail: [], a: 0, L: 0, W: 0, size: w.future ? 1.5 : 1 };   // 100年後へのことばは、少し大きな玉
   motes.push(m);
   return m;
 }
@@ -449,7 +468,7 @@ function moveMotes(dt, time) {
       const x = i < 0 ? (m.state === "fly" ? m.x : W0 / 2) : W0 / 2 + (i - (waiting.length - 1) / 2) * gap;
       m.x += (x - m.x) * e; m.y += ((65.4 + 0.5 * Math.sin(time * 1.3 + m.born * 7)) * U - m.y) * e;
       const age = time - m.born;
-      m.r = BALL_R * U * (1 - Math.exp(-6 * age) * Math.cos(9 * age));          // ぽんと、はずんで生まれる
+      m.r = BALL_R * m.size * U * (1 - Math.exp(-6 * age) * Math.cos(9 * age));          // ぽんと、はずんで生まれる
     } else if (m.state === "fly") {    // 少し後ろにためてから、コトハのほうへ
       if (!m.from) m.from = { x: m.x, y: m.y };
       const k = Math.min(1, (time - m.at) / FLY_SECONDS), e = k * k * (2.1 * k - 1.1);
@@ -520,6 +539,41 @@ function drawMotes(time) {
 }
 
 
+// ---- これからの 100年（食べている間）----
+// タイムスリップではなく、コトハがこれから生きる 100年。年が進むと、まだもらっていない羽がふえていき、2127年に、あずかったことばを伝える
+let trip = null;                       // { at（食べ始めた時刻）, words, over（食べ終わった時刻） }
+let tripOn = false, dawn = 0;
+function syncTrip(d) {
+  const time = performance.now() / 1000;
+  if (d.scene === "eat") {
+    if (!trip || trip.over) trip = { at: time - (d.scene_time || 0), words: [], over: 0 };
+    if ((d.eating || []).length) trip.words = d.eating;
+  } else if (trip && !trip.over) trip.over = time;
+}
+function setText(el, text) { if (el.textContent !== text) { el.textContent = text; return true; } return false; }
+function moveTrip(dt, time) {
+  const age = trip ? time - trip.at - TRIP_FROM : -1;
+  tripOn = !!trip && !trip.over && age > 0 && trip.words.length > 0;
+  stage.classList.toggle("trip", tripOn);
+  const p = tripOn ? Math.min(1, age / TRIP_SECONDS) : 0, k = p * p * (3 - 2 * p);
+  dawn += ((tripOn ? k : 0) - dawn) * (1 - Math.exp(-3 * dt));
+  $("dawn").style.opacity = dawn.toFixed(3);
+  const empty = slots.map(i => feathers[i]).filter(f => !f.word);
+  empty.forEach((f, i) => {            // 付け根から順に、これからもらう羽が生える。食べ終わると、また線だけに戻る
+    const want = tripOn && k * empty.length > i ? 1 : 0;
+    f.ghost = (f.ghost || 0) + (want - (f.ghost || 0)) * (1 - Math.exp(-(want ? 5 : 3) * dt));
+  });
+  if (!tripOn) return;
+  setText($("trip-year").firstElementChild, String(2027 + Math.round(100 * k)));
+  const word = trip.words.filter(w => w.future).pop() || trip.words[trip.words.length - 1], there = p >= 1;   // 100年後へのことばがなければ、ふだんのことばを思い出す
+  setText($("trip-say"), !there ? (p < 0.5 ? "コトハは これから 100年 いきるよ" : "もらった ことばは ずっと わすれない")
+    : word.future ? "2127年の ひとに つたえる ことば" : "2127年も おぼえている ことば");
+  const el = $("trip-word"), n = [...word.text].length;
+  el.style.setProperty("--ws", (n <= 13 ? 4 : n <= 30 ? 3.1 : 2.4) + "cqh");
+  if (setText(el, there ? `「${word.text}」` : "")) { el.className = ""; if (there) { void el.offsetWidth; el.className = "in"; flap(2, 0.2); } }
+}
+
+
 // =====================================================================
 //  5. さわる・つかむ・読む
 // =====================================================================
@@ -567,15 +621,16 @@ canvas.addEventListener("click", e => {
   if (f) { read(f, "touch", READ_HOLD); f.glow = 1.6; }
 });
 
-function dayName(day) {
+function dayName({ day, future }) {
   const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  if (day === today) return "きょう もらった ことば";
+  const what = future ? "あずかった、2127年への ことば" : "もらった ことば";
+  if (day === today) return `きょう ${what}`;
   const [y, m, n] = String(day).split("-").map(Number);
-  return `${y}年 ${m}月${n}日に もらった ことば`;
+  return `${y}年 ${m}月${n}日に ${what}`;
 }
 function read(f, why, seconds) {
   reading = { f, why, until: performance.now() + seconds * 1000,
-              label: f.word ? (why === "ate" || shineOf(f, performance.now() / 1000) > 0.3 ? "あなたの ことばが 羽になったよ" : dayName(f.word.day)) : "",
+              label: f.word ? (why === "ate" || shineOf(f, performance.now() / 1000) > 0.3 ? (f.word.future ? "あなたの ことばを、2127年まで あずかるよ" : "あなたの ことばが 羽になったよ") : dayName(f.word)) : "",
               text: f.word ? `「${f.word.text}」` : "これから もらう ことば" };
 }
 
@@ -598,7 +653,7 @@ function pickNext() {                  // ひとりでに読ませる羽。前�
 
 let pointed = null, maybe = null, maybeAt = 0;
 function chooseReading(now, time) {
-  const p = drag ? null : finger();
+  const p = drag || tripOn ? null : finger();
   const hit = p ? featherAt(p, time) : null;
   if (hit !== maybe) { maybe = hit; maybeAt = time; }
   if (!p || time - maybeAt > TOUCH_STEADY) pointed = maybe;  // さかい目で、手のふるえや羽のゆれのために、ちらちら入れかわらないように
@@ -657,9 +712,11 @@ function syncNotice(n) {
 
 let talkKey = null;
 function showTalk(d) {
-  const list = d.heard || [];          // 新しい順。reply が null のものは、まだ返事を待っている
+  const ask = d.ask || null;           // コトハが聞いていること。答えの返事が出たら（または、聞き返した返事を少し見せたら）、また問いを出す
+  const list = (d.heard || []).filter(h => !ask || (h.id > ask.after && (!h.reply || h.reply_ago < 5)));   // 新しい順。reply が null のものは、まだ返事を待っている
   const replied = list.find(h => h.reply), pending = list.find(h => !h.reply);
-  const next = pending && (!replied || (pending.id > replied.id && replied.reply_ago > REPLY_KEEP)) ? pending : replied;
+  const next = (pending && (!replied || (pending.id > replied.id && replied.reply_ago > REPLY_KEEP)) ? pending : replied)
+    || (ask && { id: "ask" + ask.after, text: "コトハは 2127年まで いきるよ", reply: ask.text });
   $("talk").classList.toggle("on", !!next);
   talking = !!next || (d.plate || []).length > 0;
   if (next) {
@@ -675,7 +732,7 @@ function showTalk(d) {
     const fit = $("talk").clientWidth / Math.max(1, el.scrollWidth);
     if (fit <= 1) {
       el.style.setProperty("--ts", "2.6cqh");
-      if (el.scrollWidth > el.clientWidth) el.classList.add("long");   // それでも入らないときは、2行にする
+      if (el.scrollWidth > el.clientWidth) { el.classList.add("long"); if (next.reply.length < 60) el.style.setProperty("--ts", "3.4cqh"); }   // それでも入らないときは、2行にする
       else for (let s = 4.6; s >= 2.6; s -= 0.2) { el.style.setProperty("--ts", s.toFixed(1) + "cqh"); if (el.scrollWidth <= el.clientWidth) break; }
     }
     return;
@@ -788,10 +845,11 @@ function drawFrame(now) {
   chooseReading(now, time);
   showCard();
   moveMotes(dt, time);
+  moveTrip(dt, time);
 
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, W0, H0);
-  const lit = reading ? reading.f : null;
+  const lit = reading && !tripOn ? reading.f : null;
   drawMembrane(time);
   for (const i of drawOrder) {
     const f = feathers[i], on = f === lit;
@@ -801,7 +859,7 @@ function drawFrame(now) {
     if (!on) drawFeather(f, time);
   }
   const fresh = talking ? 0 : Math.max(...feathers.map(f => shineOf(f, time)));   // 付いたばかりの羽が光っている間も、ほかの羽を暗くする（次の会話が始まったら戻す）
-  const want = Math.max(!lit ? 0 : reading.why === "touch" ? 0.42 : 0.16, SHINE_DARK * fresh);
+  const want = tripOn ? 0 : Math.max(!lit ? 0 : reading.why === "touch" ? 0.42 : 0.16, SHINE_DARK * fresh);
   shade += (want - shade) * (1 - Math.exp(-5 * dt));
   if (shade > 0.01) {                  // 読ませている羽が目立つように、ほかの羽を少し暗くする
     g.globalCompositeOperation = "source-atop"; g.fillStyle = `rgba(8, 36, 43, ${shade})`; g.fillRect(0, 0, W0, H0);
@@ -823,13 +881,14 @@ function drawFrame(now) {
 function drawFeather(f, time) {
   const q = pose(f, time);
   if (f.grow < 0.98) drawSprite(artEmpty[f.kind], q.x, q.y, q.a, q.L, q.W, 1, f.word ? 0 : f.glow * 0.6);
+  if (!f.word && f.ghost > 0.01) drawSprite(art[f.kind][Math.floor(hash(f.seed + 5) * 4)], q.x, q.y, q.a, q.L * (0.35 + 0.65 * f.ghost), q.W * (0.35 + 0.65 * f.ghost), f.ghost * 0.85, 0);
   if (f.word && f.grow > 0.01) drawSprite(art[f.kind][colorOf(f.word)], q.x, q.y, q.a, q.L * (0.35 + 0.65 * f.grow), q.W * (0.35 + 0.65 * f.grow), Math.min(1, f.grow * 2), f.glow, "#fff0c8");
 }
 
 
 // =====================================================================
 //  7. ?demo のときの、にせの brain（見た目を確かめるため。本番では使わない）
-//     ?demo         … 話しかける → 返事 → 「ばいばい」で玉が飛ぶ → 羽で帰ってくる、をくり返す（約50秒で一回り）
+//     ?demo         … 話しかける → 返事 → 「ばいばい」で玉が飛ぶ → 羽で帰ってくる、をくり返す（約70秒で一回り）
 //     ?demo=talk    … 会話の場面で止める　　?demo=eat   … 玉が飛んでいった、食べている場面で止める
 //     ?demo=alone   … だれもいない（思い出している）　?demo=empty … まだ 1枚もない　?demo=many … 全部うまった
 // =====================================================================
@@ -843,15 +902,16 @@ const demo = (() => {
   const DAYS = ["2026-12-19", "2026-12-22", "2026-12-23", "2026-12-26"];
   // 来場者が話すこと：[ことば, 言語, コトハの返事（"" は、コトハに向けていないことば）, 育つ性格]
   const TALK = [["こんにちは、コトハ", "ja", "こんにちは！", S], ["かわいいね", "ja", "えへへ、ありがと", T], ["ねえ、次どこ行く？", "ja", ""],
-    ["You are so fluffy!", "en", "Hehe, thank you!", T], ["いっしょに あそぼう", "ja", "わーい、あそぼ！", S], ["コトハ、ばいばい", "ja", "ばいばい、またね", S]];
+    ["You are so fluffy!", "en", "Hehe, thank you!", T], ["いっしょに あそぼう", "ja", "わーい、あそぼ！", S], ["みらいの ひと、げんきですか？", "ja", "うん、きいてみるね", C, true], ["コトハ、ばいばい", "ja", "ばいばい、またね", S]];
+  const AT = [3, 7, 11, 15, 19, 32, 38], ASK_AT = 25;   // 話す時刻と、コトハが聞く時刻
   const count = fixed === "empty" ? 0 : fixed === "many" ? 88 : Number(params.get("n")) || 48;
   const pick = i => { const [lang, text, grow] = SEED[Math.floor(hash(i + 3) * SEED.length)]; return { lang, text, grow }; };
   let wing = Array.from({ length: count }, (_, i) => ({ slot: i, id: "d" + i, day: DAYS[Math.floor(i / count * DAYS.length)], ...pick(i) }));
   let people = count, next = count, plate = [], eating = [], heard = [], later = [], said = {}, id = 1, noticeId = 0, notice = null;
-  let sc = "normal", start = now(), loop = now();
+  let asking = null, sc = "normal", start = now(), loop = now();
   const nat = fixed === "empty" ? { trust: 0.3, sociability: 0.3, curiosity: 0.4, caution: 0.5 } : { trust: 0.54, sociability: 0.52, curiosity: 0.66, caution: 0.41 };
-  const word = (text, lang, grow) => ({ id: id++, text, lang, grow });
-  if (fixed === "talk" || fixed === "eat") plate = TALK.filter(t => t[2]).map(t => word(t[0], t[1], t[3]));
+  const word = (text, lang, grow, future) => ({ id: id++, text, lang, grow, future: !!future });
+  if (fixed === "talk" || fixed === "eat") plate = TALK.filter(t => t[2]).map(t => word(t[0], t[1], t[3], t[4]));
   if (fixed === "eat") { eating = plate; plate = []; sc = "eat"; }
   if (fixed === "talk") heard = [{ id: 1, text: "かわいいね", lang: "ja", reply: "えへへ、ありがと", at: now(), rat: 1e9 }];
   if (fixed === "alone") notice = { id: 1, kind: "recall", text: "おばあちゃんと いっしょに 来たよ", ago: 0 };
@@ -860,20 +920,21 @@ const demo = (() => {
     const t = now();
     if (fixed) return;
     later = later.filter(f => t < f.at || f.run());
-    if (sc === "eat" && t - start > 10) {
-      for (const w of eating) { const slot = next++ % 88; wing = wing.filter(x => x.slot !== slot).concat([{ slot, id: "n" + id++, day: DAYS[3], text: w.text, lang: w.lang, grow: w.grow }]); }
+    if (sc === "eat" && t - start > 15.3) {
+      for (const w of eating) { const slot = next++ % 88; wing = wing.filter(x => x.slot !== slot).concat([{ slot, id: "n" + id++, day: DAYS[3], text: w.text, lang: w.lang, grow: w.grow, future: w.future }]); }
       eating = []; sc = "normal";
       nat.trust += 0.02; nat.sociability += 0.03;
       notice = { id: ++noticeId, kind: "grew", text: "たくさん 話しかけてもらって、すこし ひとなつっこく なった", ago: 0 };
     }
     const k = t - loop;
-    if (k > 52) { loop = t; said = {}; people += 2; return; }
-    TALK.forEach(([text, lang, reply, grow], i) => {
-      if (k < 3 + i * 4 || said[i]) return;
+    if (k > 72) { loop = t; said = {}; people += 2; return; }
+    if (k > ASK_AT && !said.ask) { said.ask = 1; asking = { text: "ねえ、100年後の ひとに あったら、なんて つたえる？", after: id }; }
+    TALK.forEach(([text, lang, reply, grow, future], i) => {
+      if (k < AT[i] || said[i]) return;
       said[i] = 1;
       const h = { id: id++, text, lang, reply: null, at: t, rat: 0 };
       heard = [h, ...heard].slice(0, 5);
-      if (reply) later.push({ at: t + 1.8, run() { h.reply = reply; h.rat = now(); if (!text.includes("ばいばい")) (sc === "eat" ? eating : plate).push(word(text, lang, grow)); } });
+      if (reply) later.push({ at: t + 1.8, run() { h.reply = reply; h.rat = now(); if (!text.includes("ばいばい")) (sc === "eat" ? eating : plate).push(word(text, lang, grow, future)); if (future) asking = null; } });
       else later.push({ at: t + 1.8, run() { heard = heard.filter(x => x !== h); } });
       if (text.includes("ばいばい")) { eating = plate; plate = []; sc = "eat"; start = t; }
     });
@@ -882,7 +943,7 @@ const demo = (() => {
     tick();
     const t = now();
     return {
-      met: people, wing, scene: sc, plate, eating, nature: { ...nat }, notice,
+      met: people, wing, scene: sc, scene_time: t - start, ask: asking, plate, eating, nature: { ...nat }, notice,
       need: fixed === "alone" ? "コトハが さみしそう。話しかけてみて" : "コトハに 話しかけてみて",
       heard: heard.filter(h => h.reply ? t - h.rat < 12 : t - h.at < 10)
         .map(h => ({ id: h.id, text: h.text, lang: h.lang, reply: h.reply, reply_ago: t - h.rat })),
