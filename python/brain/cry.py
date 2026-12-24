@@ -40,7 +40,7 @@ class Cry:
             return None
         if "REJECT" in route or "BORED" in route or motion == "non": #いやがる・あきた
             return "cold"
-        if "JUMP" in route or "PRAISED" in route or "FLYING" in route or any(r in HAPPY for r in route): #喜ぶ・ほめられた・楽しいことをたのまれた
+        if "JUMP" in route or "PRAISED" in route or "WARMED" in route or "FLYING" in route or any(r in HAPPY for r in route): #喜ぶ・ほめられた・楽しいことをたのまれた
             return "happy"
         if "SALUT" in route and self.life.stage() == 2: #あいさつ。なついている人にだけ鳴く
             return "happy"

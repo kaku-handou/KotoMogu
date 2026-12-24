@@ -1,6 +1,6 @@
 #サブモニターの受付（brain の中で起動する。http://localhost:8000）
 #  GET /state … コトハの気分と性格・会話・まだ食べていないことば・食べている場面・つばさのことば（いろいろな日のことば）など（0.5秒ごとに読まれる）
-#  POST /command … 金の玉を手でわたした（Leap）
+#  POST /command … コトバのごはんを手でわたした・羽を押して、ぬくもりをおくった（Leap）
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 import threading
 import json
@@ -21,7 +21,7 @@ class Handler(SimpleHTTPRequestHandler):
                 "state": kotoha.state,
                 "sleep_time": kotoha.sleep_time,
                 "time": kotoha.time,
-                "wing": [{k: w[k] for k in ("slot", "id", "day", "text", "lang", "grow", "future")} for w in memory.wing if w]} #つばさのことば
+                "wing": [{k: w[k] for k in ("slot", "id", "day", "text", "lang", "grow", "future", "warm")} for w in memory.wing if w]} #つばさのことば
             data.update(self.server.meal.state(time.time())) #scene・scene_time・near・plate・eating・heard
             data.update(self.server.life.snapshot) #性格・記憶・経験（life.py の refresh）
             self.reply(200, data)
@@ -29,7 +29,7 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             super().do_GET() #継承元の能力
 
-    def do_POST(self): #POST /command … モニターで金の玉をつかんで、コトハにわたした {"do": "give"}
+    def do_POST(self): #POST /command … モニターでコトバのごはんをつかんで、コトハにわたした {"do": "give"}、羽を押した {"do": "warm", "id": 羽のことばの id}
         try:
             size = int(self.headers.get("Content-Length", 0))
             data = json.loads(self.rfile.read(size)) if 0 < size < 1000 else {}
@@ -38,6 +38,10 @@ class Handler(SimpleHTTPRequestHandler):
         ours = self.headers.get("Content-Type", "").startswith("application/json") #ほかのサイトのページからは、この形で送れない
         if self.path == "/command" and ours and isinstance(data, dict) and data.get("do") == "give":
             self.server.meal.given = True #食べ始めるのは brain のループ（meal.py の update）
+            self.reply(200, {"ok": True})
+        elif self.path == "/command" and ours and isinstance(data, dict) and data.get("do") == "warm" and isinstance(data.get("id"), str):
+            if len(self.server.memory.pressed) < 20:
+                self.server.memory.pressed.append(data["id"]) #数えるのは brain のループ（memory.py の warm）
             self.reply(200, {"ok": True})
         else:
             self.reply(400, {"ok": False})

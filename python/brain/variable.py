@@ -69,6 +69,7 @@ COMMAND_MOTIONS = {
 
         #--- ことば（events.py の KEYWORDS と、AI の採点）---
         "PRAISED": {"oui": {"base": 1, "trust": +1}, "LISTEN": {"base": 0.8, "trust": +1}, "JUMP": JOY, "SHY": SHY},      #かわいい・やさしいことば
+        "WARMED": {"LISTEN": {"base": 1}, "JUMP": JOY},                             #羽を押して、ことばに ぬくもりをおくってくれた（モニター）
         "GREETED": {"SALUT": HELLO, "LISTEN": {"base": 0.5, "curiosity": +1}, "JUMP": JOY, "SHY": SHY},                       #こんにちは
         "FLYING": {                                                                 #飛んで
             "fly": {"base": 1.2, "trust": +2, "energy": +1, "curiosity": +1},

@@ -11,7 +11,7 @@
                 羽の色は、そのことばで育った性格の色。骨ととげは、コトハの体（絵から写し取った骨格）
     中：会話   … 来場者のことばと、コトハの返事
     下：性格   … 4枚の羽の大きさ（信頼・人なつっこさ・好奇心・慎重さ）
-  話したことばは、まず金の玉（コトハのごはん）になって浮かぶ。「ばいばい」で、玉は画面の外のコトハのほうへ飛んでいき、
+  話したことばは、まずコトバのごはん（金色に光る）になって浮かぶ。「ばいばい」で、玉は画面の外のコトハのほうへ飛んでいき、
   食べ終わると、羽になって帰ってきて、つばさにおさまる
   コトハは会話の途中で 1回だけ「100年後の ひとに、なんて つたえる？」と聞く。食べている間は、2027→2127 と年が進み、2127年のコトハがそのことばを伝える
   住所に ?demo を付けると、brain なしでにせの値で動く（下の 7）
@@ -53,8 +53,9 @@
   }
   #bye { top: 69cqh; text-align: center; font-size: 2cqh; color: var(--ink-2); opacity: 0; transition: opacity 0.6s; }
   .has-wait #bye { opacity: 1; }
+  #bye { left: 1cqh; right: 1cqh; white-space: nowrap; }
   #bye small { display: block; font-size: 1.6cqh; }
-  #bye.now { color: var(--warm); font-size: 2.3cqh; animation: bye-now 1.6s ease-in-out infinite; }   /* 今、わたしてほしいとき */
+  #bye.now { color: var(--warm); font-size: 2.2cqh; animation: bye-now 1.6s ease-in-out infinite; }   /* 今、わたしてほしいとき */
   @keyframes bye-now { 50% { opacity: 0.55; } }
   .has-wait.is-read #bye { opacity: 0; }
 
@@ -124,9 +125,10 @@ const READ_HOLD = 12;        // 羽を押したら、指をはなしてもこの
 const TOUCH_KEEP = 2;        // 羽から指がはなれても、この秒数はことばを残す
 const TOUCH_STEADY = 0.12;   // となりの羽に移るまで、指がそこにある秒数（ちらつきを止める）
 const HINT_AFTER = 30;       // 手をかざさない時間がこの秒数続いたら、Leap の案内を出す
-const KOTOHA_SIDE = 1;       // コトハの画面があるほう（1＝モニターの右、-1＝左）。金の玉はこちらへ飛び、羽はこちらから帰ってくる
-const FLY_SECONDS = 1.3;     // 金の玉が、画面の外へ飛んでいく秒数
-const GIVE_NEAR = 9;         // 金の玉から、どれだけ離れてグーをしても、つかめるか（画面の高さの何%か）
+const KOTOHA_SIDE = 1;       // コトハの画面があるほう（1＝モニターの右、-1＝左）。コトバのごはんはこちらへ飛び、羽はこちらから帰ってくる
+const FLY_SECONDS = 1.3;     // コトバのごはんが、画面の外へ飛んでいく秒数
+const WARM_SECONDS = 2;      // 羽を押したとき、ぬくもりの光が広がる秒数
+const GIVE_NEAR = 9;         // コトバのごはんから、どれだけ離れてグーをしても、つかめるか（画面の高さの何%か）
 const GIVE_THROW = 45;       // コトハのほうへ、この速さ（1秒に画面の高さの何%か）より速く動かしながら手をひらくと、投げたことになる
 const GIVE_PLACE = 0.72;     // 画面の横のここ（0〜1）より コトハ側で手をひらいたら、わたしたことになる
 const GIVE_WAIT = 4;         // わたしたのに、この秒数たってもコトハが食べ始めなければ、玉が戻ってくる
@@ -453,7 +455,7 @@ function drawShine(time) {             // 羽も、まわりも金色に。ゆ�
     g.restore();
     goldFeather(f, q, v, beat);
     g.save(); g.globalCompositeOperation = "lighter"; g.fillStyle = "#fff3c4";
-    for (let k = 0; k < 7; k++) {                                    // 羽から立ちのぼる、金の粒（金の玉の粒と同じ）
+    for (let k = 0; k < 7; k++) {                                    // 羽から立ちのぼる、金の粒（コトバのごはんの粒と同じ）
       const p = (time * 0.32 + hash(i * 9 + k)) % 1, along = hash(i * 5 + k * 3) - 0.5, side = hash(i * 3 + k * 7) - 0.5;
       g.globalAlpha = v * Math.sin(Math.PI * p);
       g.beginPath(); g.arc(cx + Math.sin(q.a) * q.L * along + side * 3 * U + Math.sin(time + k) * 0.4 * U, cy - Math.cos(q.a) * q.L * along - p * 6 * U, (0.14 + 0.18 * hash(k + i)) * U, 0, 7); g.fill();
@@ -467,7 +469,10 @@ function syncWing(words) {
   let order = 0;
   slots.forEach((index, slot) => {
     const f = feathers[index], w = bySlot.get(slot) || null;
-    if ((f.coming || (f.word && f.word.id) || null) === (w && w.id)) return;   // もうある・今飛んでくる途中
+    if ((f.coming || (f.word && f.word.id) || null) === (w && w.id)) {          // もうある・今飛んでくる途中
+      if (w && f.word && f.word.id === w.id) f.word.warm = w.warm;               // とどいた、ぬくもりの数
+      return;
+    }
     if (!wingReady) { f.word = w; f.born = now + 0.15 + slot * 0.018; return; }   // 開いたとき：付け根から順に生える
     if (!w) { f.word = null; f.coming = null; f.grow = 0; f.shineAt = 0; return; }
     f.coming = w.id;
@@ -478,7 +483,7 @@ function syncWing(words) {
 
 
 // =====================================================================
-//  4. 金の玉（話したことば → 玉になって浮かぶ → 「ばいばい」で画面の外のコトハへ → 食べ終わると、羽になって帰ってくる）
+//  4. コトバのごはん（話したことば → 玉になって浮かぶ → 「ばいばい」で画面の外のコトハへ → 食べ終わると、羽になって帰ってくる）
 // =====================================================================
 const BALL_R = 2.2;                    // 玉の大きさ（画面の高さの何%か）
 const motes = [];                      // { id, text, color, state: "wait"（浮かぶ）/"fly"（外へ飛ぶ）/"away"（外で食べられている）/"land"（羽で帰る）/"gone", x, y, r, a, L, W }
@@ -514,7 +519,7 @@ function syncMotes(plate, eating, asked) {
   guide = hands && asked && plate.length > 0 && !hold && !given;
   const say = eating.length || given ? "もうすぐ 羽になって かえってくるよ"
     : !plate.length ? "" : hold ? "コトハの ほうへ なげてみて" + (KOTOHA_SIDE > 0 ? " →" : "")
-    : hands ? "金の玉を つかんで、コトハに わたしてね<small>「ばいばい」でも いいよ</small>" : "「ばいばい」で コトハが たべるよ";
+    : hands ? "コトバのごはんを つかんで、コトハに わたしてね<small>「ばいばい」でも いいよ</small>" : "「ばいばい」で コトハが たべるよ";
   if (say && byeSay !== say) { byeSay = say; $("bye").innerHTML = say; }
   $("bye").classList.toggle("now", guide || !!hold);
   stage.classList.toggle("has-wait", !!say);
@@ -564,7 +569,7 @@ function moveMotes(dt, time) {
   for (let i = motes.length - 1; i >= 0; i--) if (motes[i].state === "end") motes.splice(i, 1);
 }
 
-// 金の玉：食べる動画（eat1）の玉に合わせて、光の粒でできた、まわる球
+// コトバのごはん：食べる動画（eat1）の玉に合わせて、光の粒でできた、まわる球
 const GRAINS = Array.from({ length: 64 }, (_, i) => { const y = 1 - 2 * (i + 0.5) / 64, q = Math.sqrt(1 - y * y), p = i * 2.39996; return [q * Math.cos(p), y, q * Math.sin(p)]; });
 let artGlow = null;
 function glowSprite() {
@@ -613,7 +618,7 @@ function drawMotes(time) {
     if (m.state === "away" || (m.state === "land" && (time < m.at || !m.from))) continue;
     if (m.state !== "land") { drawGold(m, m.state === "gone" ? Math.max(0, 1 - (time - m.at)) : m.state === "wait" ? 1 - Math.min(1, shade * 2.4) : 1, time); continue; }
     const b = m.blend || 0;
-    drawSprite(artLoose[0][goldKind(m.f)], m.x, m.y, m.a, m.L, m.W, 1 - b, 1.3 * (1 - b), FRESH);      // 金の玉だったので、金色のまま帰ってくる
+    drawSprite(artLoose[0][goldKind(m.f)], m.x, m.y, m.a, m.L, m.W, 1 - b, 1.3 * (1 - b), FRESH);      // コトバのごはんだったので、金色のまま帰ってくる
     drawSprite(artGold[m.f.kind][goldKind(m.f)], m.x, m.y, m.a, m.L, m.W, Math.min(1, b * 1.5), 1.3, FRESH);
   }
 }
@@ -788,7 +793,7 @@ function featherAt(p, time) {          // その場所の、いちばん手前�
   return null;
 }
 
-// 金の玉の近くでグーをすると、浮かんでいる玉が全部、手に集まる。コトハのほうへ投げる（または運ぶ）と、コトハが食べる
+// コトバのごはんの近くでグーをすると、浮かんでいる玉が全部、手に集まる。コトハのほうへ投げる（または運ぶ）と、コトハが食べる
 let hold = null, reach = false;        // hold：つかんでいる手 { x, y, path }、reach：手が玉の近くにある
 function nearMotes(p) {
   return !!p && !tripOn && motes.some(m => m.state === "wait" && performance.now() / 1000 - m.born > 0.3 && Math.hypot(p.x - m.x, p.y - m.y) < GIVE_NEAR * U);
@@ -813,7 +818,44 @@ function give() {                      // コトハにわたす。食べ始め�
   for (const m of motes) if (m.state === "wait") { m.state = "fly"; m.given = time; m.from = null; m.at = time + order++ * 0.08; }
   if (!order) return;
   if (DEMO) { demo.give(); return; }
-  fetch("/command", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ do: "give" }) }).catch(() => {});   // 届かなければ、玉が戻ってくる
+  send({ do: "give" });                // 届かなければ、玉が戻ってくる
+}
+function send(data) {                  // brain に知らせる（server.py の POST /command）
+  fetch("/command", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }).catch(() => {});
+}
+
+// 羽を押すと、そのことばに「ぬくもり」がとどく。何人からとどいたかは、brain（memory.py）が数えて覚える
+const warmFx = [];                     // 広がっている光 { f, at }
+function warm(f) {
+  const time = performance.now() / 1000;
+  f.word.warmAt = time;
+  warmFx.push({ f, at: time }); if (warmFx.length > 5) warmFx.shift();
+  if (DEMO) demo.warm(f.word.id); else send({ do: "warm", id: f.word.id });
+}
+function drawWarm(time) {
+  while (warmFx.length && time - warmFx[0].at > WARM_SECONDS) warmFx.shift();
+  if (warmFx.length && !artGlow) artGlow = glowSprite();
+  for (const { f, at } of warmFx) {
+    const q = pose(f, time), p = (time - at) / WARM_SECONDS, out = 1 - Math.pow(1 - p, 3), left = 1 - p;
+    const cx = q.x + Math.sin(q.a) * q.L * 0.5, cy = q.y - Math.cos(q.a) * q.L * 0.5, r = (5 + 17 * out) * U;
+    if (f.word) goldFeather(f, q, Math.min(1, left * 1.6), left);
+    g.save(); g.globalCompositeOperation = "lighter";
+    g.globalAlpha = 0.9 * left; g.drawImage(artGlow, cx - r, cy - r, r * 2, r * 2);
+    g.strokeStyle = "#ffdf8a";
+    for (const late of [0, 0.16]) {      // 水面のように広がる、2つの輪
+      const k = Math.max(0, p - late) / (1 - late);
+      if (k <= 0) continue;
+      g.globalAlpha = 0.7 * Math.pow(1 - k, 1.5); g.lineWidth = (0.5 - 0.35 * k) * U;
+      g.beginPath(); g.arc(cx, cy, (2 + 15 * (1 - Math.pow(1 - k, 3))) * U, 0, 7); g.stroke();
+    }
+    g.fillStyle = "#fff3c4";
+    for (let i = 0; i < 16; i++) {       // ふわっとのぼる、光の粒
+      const a = i / 16 * 6.283 + hash(i + at) * 0.6, d = (3 + 9 * hash(i * 3 + 1)) * out * U;
+      g.globalAlpha = left * (0.5 + 0.5 * hash(i + 9));
+      g.beginPath(); g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d - 5 * p * p * U, (0.18 + 0.25 * hash(i + 5)) * U, 0, 7); g.fill();
+    }
+    g.restore();
+  }
 }
 
 // グー（Leap）・マウスでつかんで動かすと、つばさが閉じたり開いたりする。はなすと羽ばたいて戻る
@@ -840,9 +882,11 @@ window.addEventListener("pointercancel", letGo);
 
 let reading = null;                    // 今読ませている { f, label, text, until, why }
 canvas.addEventListener("click", e => {
-  if (dragMoved) return;
-  const r = stage.getBoundingClientRect(), f = featherAt({ x: e.clientX - r.left, y: e.clientY - r.top }, performance.now() / 1000);
-  if (f) { read(f, "touch", READ_HOLD); f.glow = 1.6; }
+  if (dragMoved || tripOn) return;
+  const f = pointed || featherAt(onStage(e), performance.now() / 1000);   // 押す間に指が少しずれても、読んでいた羽を押したことにする
+  if (!f) return;
+  read(f, "touch", READ_HOLD); f.glow = 1.6;
+  if (f.word) warm(f);
 });
 
 function dayName({ day, future }) {
@@ -902,10 +946,22 @@ function chooseReading(now, time) {
   if (!talking && scene === "normal") pickNext();            // 話している間は、会話のじゃまをしない
 }
 
+function labelNow(r) {                 // 羽のことばの上に出す文。ぬくもりがとどいていれば、その数も
+  const w = r.f && r.f.word;
+  if (!w || r.why === "recall") return r.label;
+  const age = performance.now() / 1000 - (w.warmAt || -1e9), n = w.warm || 0;
+  if (age < 1.4) return "ぬくもりを おくったよ";
+  if (n && age < READ_HOLD) return `${n}人の ぬくもりが とどいた ことば`;
+  if (!n || r.why === "ate" || shineOf(r.f, performance.now() / 1000) > 0.3) return r.label;
+  return `${w.future ? "2127年への ことば" : dayName(w).replace("もらった ", "").replace(/^\d+年 /, "").replace("日に", "日の").replace("きょう", "きょうの")} ・ ${n}人の ぬくもり`;
+}
 let cardKey = "";
 function showCard() {                  // 変わったときだけ、ふわっと入れかえる
-  const key = reading ? reading.label + reading.text : "";
-  if (key === cardKey) return;
+  const key = reading ? reading.text + (reading.f ? reading.f.seed : "") + reading.why : "", label = reading ? labelNow(reading) : "";
+  if (key === cardKey) {
+    if (reading && !$("reading").classList.contains("fade") && $("r-label").textContent !== label) $("r-label").textContent = label;
+    return;
+  }
   cardKey = key;
   const card = $("reading"), now = reading;
   card.classList.add("fade");
@@ -914,7 +970,7 @@ function showCard() {                  // 変わったときだけ、ふわっ�
   setTimeout(() => {
     if (cardKey !== key) return;
     const n = [...now.text].length;
-    $("r-label").textContent = now.label;
+    $("r-label").textContent = labelNow(now);
     $("r-text").textContent = now.text;
     $("r-text").style.setProperty("--rs", (n <= 15 ? 3.3 : n <= 32 ? 2.7 : 2.2) + "cqh");
     card.classList.remove("fade");
@@ -968,7 +1024,8 @@ function showTalk(d) {
     if (!grewUntil) grewUntil = now + NOTICE_SECONDS * 1000;
     if (now > grewUntil) grew = null;
   }
-  const text = scene === "eat" ? "もぐもぐ…" : grew ? grew.text : hint ? "手をかざして、羽に さわってみて" : d.need || "コトハに 話しかけてみて";
+  const f = pointed && reading && reading.why === "touch" ? reading.f : null;
+  const text = scene === "eat" ? "もぐもぐ…" : f && f.word && !(now / 1000 - f.word.warmAt < READ_HOLD) ? "指で おすと、ぬくもりを おくれるよ" : grew ? grew.text : hint ? "手をかざして、羽に さわってみて" : d.need || "コトハに 話しかけてみて";
   if ($("idle").textContent !== text) $("idle").textContent = text;
 }
 
@@ -1100,6 +1157,7 @@ function drawFrame(now) {
     const v = lit.word ? shineOf(lit, time) : 0;
     if (v) goldFeather(lit, pose(lit, time), v, v);
   }
+  if (!tripOn) drawWarm(time);
   drawMotes(time);
   plain();
   drawFlying(dt, time);
@@ -1136,7 +1194,7 @@ const demo = (() => {
   const AT = [3, 7, 11, 15, 19, 32, 38], ASK_AT = 25;   // 話す時刻と、コトハが聞く時刻
   const count = fixed === "empty" ? 0 : fixed === "many" ? 88 : Number(params.get("n")) || 48;
   const pick = i => { const [lang, text, grow] = SEED[Math.floor(hash(i + 3) * SEED.length)]; return { lang, text, grow }; };
-  let wing = Array.from({ length: count }, (_, i) => ({ slot: i, id: "d" + i, day: DAYS[Math.floor(i / count * DAYS.length)], ...pick(i) }));
+  let wing = Array.from({ length: count }, (_, i) => ({ slot: i, id: "d" + i, day: DAYS[Math.floor(i / count * DAYS.length)], ...pick(i), warm: Math.floor(hash(i + 60) * 1.6) * Math.ceil(hash(i + 61) * 4) }));
   let people = count, next = count, plate = [], eating = [], heard = [], later = [], said = {}, id = 1, noticeId = 0, notice = null;
   let asking = null, sc = "normal", start = now(), loop = now();
   const nat = fixed === "empty" ? { trust: 0.3, sociability: 0.3, curiosity: 0.4, caution: 0.5 } : { trust: 0.54, sociability: 0.52, curiosity: 0.66, caution: 0.41 };
@@ -1170,6 +1228,8 @@ const demo = (() => {
     });
   }
   function give() { if (sc === "normal" && plate.length) { eating = plate; plate = []; sc = "eat"; start = now(); } }   // 玉をわたした
+  function warm(id) { const w = wing.find(w => w.id === id); if (w && t0(w)) w.warm = (w.warm || 0) + 1; }                       // ぬくもり
+  const t0 = w => { const again = now() - (w.pressed || -1e9) < 60; w.pressed = now(); return !again; };
   function state() {
     tick();
     const t = now();
@@ -1180,7 +1240,7 @@ const demo = (() => {
         .map(h => ({ id: h.id, text: h.text, lang: h.lang, reply: h.reply, reply_ago: t - h.rat })),
     };
   }
-  return { state, give };
+  return { state, give, warm };
 })();
 
 // ここから動き始める（全部の用意ができてから）

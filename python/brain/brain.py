@@ -39,6 +39,12 @@ TOGETHER_WAIT = 60   #一度喜んだら、この秒数は喜ばない（人数�
 together_since = None #2人以上になった時刻。1人以下のときは None
 together_at = -TOGETHER_WAIT
 
+#モニターの羽を押して、ことばに「ぬくもり」をおくってくれたとき、喜ぶ
+WARM_WAIT = 12       #一度喜んだら、この秒数は喜ばない（次々押されても、動きが切りかわり続けたり、鳴いて耳が休み続けたりしないように）
+WARM_LATE = 6        #たのまれた動きの途中なら、終わるのをこの秒数まで待って喜ぶ
+warm_until = 0       #この時刻までに喜ぶ
+warm_at = -WARM_WAIT
+
 
 def judge_play(motion, now, command_bool): #動いたら True
     global video, video_start, asked
@@ -133,6 +139,14 @@ while True:
     elif video is None and not meal.busy() and life.recall(now):
         react("etc", "RECALL", now)
     cry.update(now, video is None and not meal.busy()) #だれもいなくてさみしいとき、遠吠えする
+
+    #ぬくもり：前の人のことばに、だれかが羽を押して気持ちをとどけた
+    if memory.warm(now) and now - warm_at >= WARM_WAIT:
+        warm_until = now + WARM_LATE
+    if now < warm_until and v.state == "awake" and video is None and not meal.busy() and not (asked and unity.moving is not None):
+        warm_until = 0
+        warm_at = now
+        react("etc", "WARMED", now)
 
     #random（10秒に1回くじ引き。食べている間は judge_play が止める）
     if now - was > 10:

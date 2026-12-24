@@ -4,7 +4,9 @@
 #  python/messages/2027-01-10.jsonl（日付ごと。Git には入れない。展示が終わったら消す）
 #  1行の中身：{"no": 12, "time": "14:02", "text": "...", "lang": "ja", "feel": 0.3, "grow": "trust"}（feel は、やさしさの点数。grow は、このことばで育った性格＝羽の色。100年後の人へのことばには "future": true も付く）
 #  python/messages/2027-01-10_people.txt（今日来てくれた人の数。数字が 1つだけ）
+#  python/messages/nukumori.txt（羽を押して、ことばに「ぬくもり」がとどいた記録。1行が 1回。ことばそのものは書かず、しるしだけ）
 #文字だけを残す。声・顔・手は残さない
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -14,6 +16,8 @@ from brain.events import only_bye
 #つばさ（モニター）：全部の日のことばから、羽 1枚に 1つずつのせる。羽の数は index.html の PANELS の枚数の合計とそろえる
 WING_MAX = 88
 WING_NEW = 12     #新しいことばは、この数だけは必ず残す（来たばかりの人の羽が、すぐ消えないように）
+
+WARM_AGAIN = 60   #同じ羽を続けて押しても、この秒数の間は 1人と数える（だれが押したかは分からないので、人数はおよそ）
 
 FOLDER = Path(__file__).resolve().parent.parent / "messages"
 
@@ -31,6 +35,10 @@ class Memory:
         self.messages = self.load(self.path) #今日のことば（古い順）
         self.wing = [None] * WING_MAX #つばさの羽。何番目の羽に、どのことばがのっているか
         self.order = []               #つばさのことば（古い順）
+        self.warm_path = FOLDER / "nukumori.txt"
+        self.warmth = self.load_warmth() #ことばのしるし → とどいた、ぬくもりの数
+        self.pressed = []             #モニターで押された羽の id（server.py が入れる）
+        self.pressed_at = {}          #その羽が最後に押された時刻
         for path in sorted(FOLDER.glob("????-??-??.jsonl")): #昔の日から順にのせる（何度起動しても、同じつばさになる）
             for no, message in enumerate(self.load(path), 1):
                 self.put(path.stem, no, message)
@@ -84,6 +92,8 @@ class Memory:
         except ValueError:
             at = self.order[-1]["at"] if self.order else 0.0
         word = {"id": f"{day}-{no}", "day": day, "time": time_text, "text": message["text"], "lang": message.get("lang", ""), "grow": message.get("grow", ""), "future": message.get("future") is True, "at": at}
+        word["mark"] = hashlib.sha1(f"{day} {time_text} {message['text']}".encode("utf-8")).hexdigest()[:12] #番号で覚えると、記録から 1行消したときに、ほかのことばへずれる
+        word["warm"] = self.warmth.get(word["mark"], 0)
         if None in self.wing:
             word["slot"] = self.wing.index(None)
         else:
@@ -102,6 +112,42 @@ class Memory:
         def gap(i): #このことばがなくなると、どれだけ時間があくか。小さいほど、なくなっても困らない
             return self.order[i + 1]["at"] - (self.order[i - 1]["at"] if i else float("-inf"))
         return self.order[min(weak or old, key=gap)]
+
+    #----- ぬくもり（羽を押すと、前の人のことばにとどく） -----
+
+    def load_warmth(self):
+        warmth = {}
+        try:
+            for line in self.warm_path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    mark = line.split()[0]
+                    warmth[mark] = warmth.get(mark, 0) + 1
+        except (OSError, ValueError): #まだない・読めないときは 0 から
+            pass
+        return warmth
+
+    def warm(self, now): #0.1秒ごと。押された羽に、ぬくもりを足す。1つでも足したら True
+        added = False
+        while self.pressed:
+            id = self.pressed.pop(0)
+            word = next((w for w in self.wing if w and w["id"] == id), None)
+            if word is None: #押している間に、羽が入れかわった
+                continue
+            again = now - self.pressed_at.get(id, 0) < WARM_AGAIN
+            self.pressed_at[id] = now
+            if again:
+                continue
+            word["warm"] += 1
+            self.warmth[word["mark"]] = word["warm"]
+            added = True
+            print(f"(memory) ぬくもりが とどいた（{word['warm']}人）：{word['text']}")
+            try:
+                FOLDER.mkdir(exist_ok=True)
+                with open(self.warm_path, "a", encoding="utf-8") as f:
+                    f.write(f"{word['mark']} {time.strftime('%Y-%m-%d %H:%M')}\n")
+            except OSError as error: #書けなくても brain は止めない
+                print("(memory) ぬくもりをファイルに書けませんでした:", error)
+        return added
 
     #----- 今日来てくれた人の数 -----
 
