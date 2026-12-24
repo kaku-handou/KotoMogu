@@ -82,6 +82,8 @@
   .trip #title { opacity: 0; transition: opacity 0.3s; }     /* ひらく途中のつばさと重なるので、年が進む間は隠す */
   .trip #reading, .trip #talk, .trip #bye { opacity: 0 !important; transition: opacity 0.3s; }
   #trip-year { font-size: 8.4cqh; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .there #trip-year { animation: there 0.9s cubic-bezier(0.2, 0.8, 0.3, 1); }
+  @keyframes there { 0% { transform: scale(1); } 18% { transform: scale(1.16); color: #ffe9a8; text-shadow: 0 0 3cqh #ffc24acc; } }
   #trip-year small { font-size: 3cqh; margin-left: 0.6cqh; color: var(--ink-2); }
   #trip-say { white-space: nowrap; font-size: 2.5cqh; margin-top: 1.2cqh; color: var(--warm); }
   #trip-word { font-size: var(--ws, 3.6cqh); line-height: 1.35; margin-top: 0.8cqh; word-break: auto-phrase; overflow-wrap: anywhere;
@@ -153,7 +155,7 @@ const VOWS = {               // そのせりふ。もらったことばの言語
 };
 const TRIP_FROM = 3.2;       // 食べ始めて（玉が外へ出て）から、年が進み始めるまでの秒数
 const TRIP_SECONDS = 7;      // 2027 → 2127 と、年が進む秒数。残り（食べる動画は約15秒）で、2127年のことばを読ませる
-const SCATTER = 40;           // 2127年に着いたとき、舞い散る金色の羽の数（重いときは減らす）
+const SCATTER = 56;          // 2127年に着いたとき、舞い散る金色の羽の数（重いときは減らす）
 const NOTICE_SECONDS = 8;    // 「ひとを すこし 信じるようになった」「思い出している ことば」を読ませる秒数
 const REPLY_KEEP = 3;        // 返事が出てからこの秒数は、次のことばが聞こえても、返事を残す
 const TRAIT_KEEP = 4;         // 下の性格の羽を押したら、説明をこの秒数だけ出す
@@ -216,112 +218,120 @@ function showTitle(n) {
 // =====================================================================
 //  2. 羽の絵（先に 1枚ずつ描いておき、毎フレームはそれを回して並べるだけ）
 // =====================================================================
-const BEND = 0.3;            // 先が少し曲がる量（はばの半分の何倍か）
-
 function mix(a, b, k) {      // 2つの色をまぜる
   const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
   const A = p(a), B = p(b);
   return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, "0")).join("");
 }
 
-// 本物の羽らしく：根もとは毛のない細いじく、先は丸く、左右のはばがちがい、ふちに毛の割れ目がある
-const PLUME = { quill: 0.05, bend: BEND, down: 0, splits: [[1, 0.52, 0.5], [-1, 0.68, 0.55], [1, 0.8, 0.4]] };   // つばさの羽。splits は [どちら側, 場所, 深さ]
-const LOOSE = [                                            // 舞う羽。じくが見えて、根もとに綿毛がある
-  { quill: 0.17, bend: 0.75, down: 1, splits: [[1, 0.4, 0.7], [-1, 0.56, 0.6], [1, 0.7, 0.5]] },
-  { quill: 0.2, bend: -0.6, down: 1, splits: [[-1, 0.42, 0.7], [1, 0.62, 0.65]] },
-  { quill: 0.15, bend: 1.05, down: 1, splits: [[-1, 0.46, 0.6], [1, 0.5, 0.75], [-1, 0.76, 0.5]] },
+// コトハの体（骨・とげ）とそろえた、つるんとした羽。まん中のじくで、明るい面とかげの面に分かれ、ふちに毛の割れ目がある
+// quill：根もとの、毛のないじくの長さ　bend：先が曲がる量　wide：はば　tip：先のとがり方（大きいほど、とがる）　round：いちばん広い所（大きいほど、先のほう）
+const PLUMES = [                       // つばさの羽。外がわの列（0）は長くてするどく、体に近い列（3）は短くて丸い
+  { quill: 0.05, bend: 0.42, wide: 1.2, tip: 0.72, round: 2.5 },
+  { quill: 0.05, bend: 0.32, wide: 1.2, tip: 0.66, round: 2.9 },
+  { quill: 0.05, bend: 0.24, wide: 1.18, tip: 0.6, round: 3.3 },
+  { quill: 0.05, bend: 0.18, wide: 1.16, tip: 0.56, round: 3.6 },
 ];
-const TRAIT = { ...LOOSE[0], bend: 0.5, down: 0 };       // 性格の羽は、のびちぢみするので綿毛なし
+const SHAPES = 3;                      // 同じ列でも、割れ目の場所がちがう 3とおりを、まぜて使う
+const LOOSE = [                        // 舞う羽。じくが見えて、根もとに綿毛がある
+  { quill: 0.17, bend: 1.7, wide: 1.12, tip: 0.76, round: 2.4, down: 1 },
+  { quill: 0.2, bend: -1.3, wide: 1.05, tip: 0.72, round: 2.7, down: 1 },
+  { quill: 0.15, bend: 2.3, wide: 1.16, tip: 0.8, round: 2.2, down: 1 },
+];
+const TRAIT = { quill: 0.15, bend: 0.55, wide: 1.18, tip: 0.68, round: 2.7 };   // 性格の羽は、のびちぢみするので綿毛なし
 function plume(u, side, o) {           // 羽の面のはば（根もと u=0 〜 先 u=1）。絵も、さわったかの判定も、これを使う。左は細く、右は広い
   const t = (u - o.quill) / (1 - o.quill);
-  return t <= 0 || t >= 1 ? 0 : (side < 0 ? 0.8 : 1.12) * 1.17 * Math.pow(t, 0.42) * Math.pow(1 - Math.pow(t, 3.4), 0.55);
-}
-function outline(c, L, W, side, o) {   // side：0＝全体、-1＝左半分、1＝右半分
-  const N = 48, x = (u, s) => W * (o.bend * u * u + (s ? s * plume(u, s, o) : 0)), U = i => o.quill + (1 - o.quill) * (1 - Math.pow(1 - i / N, 2));   // 先のほうは細かく（まるく見えるように）
-  c.beginPath();
-  c.moveTo(x(o.quill, 0), -L * o.quill);
-  for (let i = 1; i <= N; i++) c.lineTo(x(U(i), side === 1 ? 0 : -1), -L * U(i));
-  for (let i = N - 1; i >= 0; i--) c.lineTo(x(U(i), side === -1 ? 0 : 1), -L * U(i));
-  c.closePath();
+  return t <= 0 || t >= 1 ? 0 : (side < 0 ? 0.82 : 1.1) * o.wide * Math.pow(t, 0.5) * Math.pow(1 - Math.pow(t, o.round), o.tip) * 1.08;
 }
 
+const SHADES = { "#fdeedd": "#7fa9b4", "#ffc766": "#cf7a2c", "#fb9fcb": "#b85a9c", "#4fd6bb": "#168279" };   // かげの色。にごらないように、色ごとに決める（クリームのかげは、すずしい青）
 const PAD = 6;
-function sprite(L, W, color, o = PLUME, dark = "#1c6a70", edge = "#06222a") {      // color が null のときは、線だけの羽。dark＝影の色、edge＝ふちの色
-  const s = document.createElement("canvas");
-  s.width = Math.ceil(W * 4.6) + PAD * 2; s.height = Math.ceil(L) + PAD * 2;
-  s.ox = W * 2.1 + PAD; s.oy = L + PAD;      // 根もとの場所
+function sprite(L, W, color, o, shape = 0, dark = SHADES[color], edge = "#0b4a50") {   // color が null のときは、線だけの羽。dark＝かげの色、edge＝ふちの色
+  const s = document.createElement("canvas"), pad = Math.ceil(PAD + W * 0.55);
+  s.width = Math.ceil(W * (3.4 + Math.abs(o.bend))) + pad * 2; s.height = Math.ceil(L) + pad * 2;
+  s.ox = W * (1.6 + Math.max(0, -o.bend)) + pad; s.oy = L + pad;      // 根もとの場所
   s.L = L; s.W = W;
   const c = s.getContext("2d");
   c.translate(s.ox, s.oy);
   c.lineJoin = c.lineCap = "round";
-  const mid = u => W * o.bend * u * u;
-  const shaft = (col, w) => { c.beginPath(); c.moveTo(0, 0); for (let u = 0.05; u <= 0.93; u += 0.04) c.lineTo(mid(u), -L * u); c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
-  const split = (side, u, deep) => {   // 毛の割れ目。ふちから、じくのほうへ細くなる切れこみ
-    const w = W * plume(u, side, o), y = -L * u, gap = L * 0.03;
-    const x0 = mid(u) + side * w * (1 - deep), x1 = mid(u) + side * w * 1.25, up = w * 0.95 * deep;
-    c.beginPath(); c.moveTo(x0, y + up * 0.5);
-    c.quadraticCurveTo((x0 + x1) / 2, y + up * 0.2, x1, y - up * 0.5 - gap);
-    c.lineTo(x1, y - up * 0.5 + gap);
-    c.quadraticCurveTo((x0 + x1) / 2, y + up * 0.32, x0, y + up * 0.5); c.closePath();
-    c.globalCompositeOperation = "destination-out"; c.fillStyle = "#000"; c.fill(); c.globalCompositeOperation = "source-over";
+  const r = k => hash(k * 7.3 + shape * 31 + 1), q0 = o.quill, mid = u => W * o.bend * u * u;
+  const at = (u, side, k) => [mid(u) + side * W * plume(u, side, o) * k, -L * u];
+  const flow = Math.min(0.2, 0.95 * W / L);  // 毛が、じくから先のほうへ流れる長さ
+  // 毛の割れ目：[どちら側, ふちの場所, 深さ, はば]
+  const notches = [[1, 0.6 + 0.12 * r(1), 0.42 + 0.2 * r(2), 0.016 + 0.01 * r(3)]];
+  if (shape !== 1) notches.push([-1, 0.66 + 0.14 * r(4), 0.36 + 0.2 * r(5), 0.014 + 0.01 * r(6)]);
+  if (shape === 2) notches.push([1, 0.36 + 0.08 * r(7), 0.34 + 0.12 * r(8), 0.014]);
+  const edgeLine = side => {                 // 根もとから先までの、ふちの線（割れ目つき）
+    const out = [], cuts = !color ? [] : notches.filter(n => n[0] === side).sort((a, b) => a[1] - b[1]);
+    let i = 0;
+    for (let n = 0; n <= 60; n++) {
+      const u = q0 + (1 - q0) * (1 - Math.pow(1 - n / 60, 1.7));
+      if (i < cuts.length && u >= cuts[i][1] - cuts[i][3]) {
+        const [, un, deep, gap] = cuts[i], a = at(un - gap, side, 0.98), b = at(un - flow * deep, side, 1 - deep), d = at(un + gap, side, 0.985);
+        const bow = (p, q, k) => { for (let t = 0; t <= 1; t += 0.2) { const m = [(p[0] + q[0]) / 2 + side * W * 0.07 * k, (p[1] + q[1]) / 2 + L * 0.004 * k]; out.push([0, 1].map(j => (1 - t) * (1 - t) * p[j] + 2 * t * (1 - t) * m[j] + t * t * q[j])); } };
+        bow(a, b, 1); bow(b, d, 1);
+        while (n < 60 && q0 + (1 - q0) * (1 - Math.pow(1 - (n + 1) / 60, 1.7)) <= un + gap) n++;
+        i++;
+      } else out.push(at(u, side, 1));
+    }
+    return out;
   };
-  if (!color) {
-    outline(c, L, W, 0, o);
-    c.fillStyle = "#1a4850"; c.fill();
-    c.strokeStyle = "#5e9c9e"; c.lineWidth = Math.max(1, W * 0.05); c.stroke();
-    if (o.quill > 0.1) shaft("#5e9c9e", Math.max(1, W * 0.06));
+  const left = edgeLine(-1), right = edgeLine(1), spine = []; for (let u = q0; u <= 1.0001; u += (1 - q0) / 40) spine.push([mid(u), -L * u]);
+  const path = (a, b) => { c.beginPath(); for (const p of a) c.lineTo(...p); for (const p of [...b].reverse()) c.lineTo(...p); c.closePath(); };
+  const along = stops => { const f = c.createLinearGradient(0, 0, mid(1), -L); for (const [t, v] of stops) f.addColorStop(t, v); return f; };
+  const quill = (col, w) => { c.beginPath(); for (let u = 0; u <= 0.9; u += 0.03) c.lineTo(mid(u) - w * (1 - u), -L * u); for (let u = 0.9; u >= 0; u -= 0.03) c.lineTo(mid(u) + w * (1 - u), -L * u); c.closePath(); c.fillStyle = col; c.fill(); };
+  if (!color) {                              // これから もらう羽：うすい線だけ
+    path(left, right); c.fillStyle = "#1a4850"; c.fill();
+    c.strokeStyle = "#6fb0b088"; c.lineWidth = Math.max(1, W * 0.045); c.stroke();
+    c.globalAlpha = 0.6; quill("#6fb0b0", Math.max(0.8, W * 0.04));
     return s;
   }
-  const along = (a, b, d) => { const f = c.createLinearGradient(0, 0, mid(1), -L); f.addColorStop(0, a); f.addColorStop(0.62, b); f.addColorStop(0.86, d); return f; };   // 上に重なる羽のかげになる所は、暗い
-  outline(c, L, W, 0, o);
-  c.fillStyle = along(mix(color, dark, o.quill > 0.1 ? 0.22 : 0.5), mix(color, dark, 0.08), mix(color, "#ffffff", 0.22)); c.fill();
-  outline(c, L, W, -1, o);           // 左半分に光が当たる
-  c.fillStyle = along("#ffffff00", "#ffffff30", "#ffffff4c"); c.fill();
-  // 細い毛の線
-  c.save(); outline(c, L, W, 0, o); c.clip();
-  c.lineWidth = Math.max(0.7, W * 0.022);
-  for (let u = o.quill; u < 0.97; u += 0.03) {
-    const x0 = mid(u), y0 = -L * u, r = W * 1.3;
-    c.strokeStyle = edge + "2c"; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(x0 + r * 0.5, y0 - r * 0.45, x0 + r, y0 - r * 1.15); c.stroke();
-    c.strokeStyle = "#ffffff34"; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(x0 - r * 0.5, y0 - r * 0.45, x0 - r, y0 - r * 1.15); c.stroke();
-  }
-  c.restore();
-  outline(c, L, W, 0, o);              // ふち（重なった羽が、1枚ずつ見えるように。濃いと葉っぱに見えるので、うすく）
-  c.strokeStyle = edge + (o.quill > 0.1 ? "38" : "80"); c.lineWidth = Math.max(0.8, W * 0.04); c.stroke();
-  for (const q of o.splits) split(...q);
-  if (o.down) {                        // 根もとの綿毛
-    c.lineWidth = Math.max(0.7, W * 0.035);
-    for (let i = 0; i < 34; i++) {
-      const u = o.quill * 0.72 + 0.16 * (i / 34), side = i % 2 ? 1 : -1, r = W * (0.4 + 0.45 * hash(i + 3)), x0 = mid(u), y0 = -L * u, h = r * (0.25 + 1.1 * hash(i + 40));
-      c.strokeStyle = mix(color, "#fffaf0", 0.45 + 0.3 * hash(i + 80)) + "b0";
-      c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(x0 + side * r * 0.75, y0, x0 + side * r, y0 - h); c.stroke();
+  if (o.down) {                              // 根もとの綿毛
+    c.lineWidth = Math.max(0.8, W * 0.055);
+    for (let i = 0; i < 90; i++) {
+      const u = q0 * 0.5 + 0.17 * i / 90, side = i % 2 ? 1 : -1, h = W * (0.2 + 0.5 * r(i + 20)) * (0.55 + 0.45 * i / 90), x = mid(u), y = -L * u, up = h * (0.35 + 0.9 * r(i + 90));   // 先のほうへ、ふわっと丸まる
+      c.strokeStyle = mix(color, "#fffaf0", 0.35 + 0.4 * r(i + 160)) + "70";
+      c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x + side * h * 0.7, y + h * 0.05, x + side * h * 1.05, y - up * 0.35, x + side * h * (0.7 + 0.3 * r(i + 7)), y - up); c.stroke();
     }
   }
-  shaft(mix(color, "#fffaf0", 0.65), Math.max(1, W * 0.07));                 // まん中のじく
+  c.save(); path(left, right);               // 下の羽に落ちるかげと、ふち
+  c.shadowColor = "rgba(3, 28, 36, 0.6)"; c.shadowBlur = W * 0.5; c.strokeStyle = edge; c.lineWidth = Math.max(1.4, W * 0.13); c.stroke();
+  c.restore();
+  path(spine, right); c.fillStyle = along([[0, mix(color, dark, 0.95)], [0.42, mix(color, dark, 0.52)], [0.8, mix(color, dark, 0.22)], [1, mix(color, dark, 0.1)]]); c.fill();
+  path(left, spine); c.fillStyle = along([[0, mix(color, dark, 0.8)], [0.4, mix(color, dark, 0.14)], [0.72, mix(color, "#ffffff", 0.2)], [1, mix(color, "#ffffff", 0.62)]]); c.fill();
+  const flowLine = (u, side, k0, k1) => { const a = at(u + flow * k0, side, k0), b = at(Math.min(0.99, u + flow * k1), side, k1); c.moveTo(...a); c.quadraticCurveTo((a[0] * 0.4 + b[0] * 0.6), (a[1] * 0.62 + b[1] * 0.38), ...b); };
+  c.save(); path(left, right); c.clip();     // 毛の流れ：数本だけの、やわらかいみぞ。かげの面は暗く、明るい面は白く
+  for (let u = q0 + 0.05, i = 0; u < 0.9; u += 0.055, i++) {
+    c.lineWidth = Math.max(0.8, W * 0.05);
+    c.beginPath(); flowLine(u + 0.02 * r(i + 30), 1, 0.25 + 0.3 * r(i + 40), 1); c.strokeStyle = mix(color, dark, 0.85) + "4a"; c.stroke();
+    c.beginPath(); flowLine(u + 0.02 * r(i + 50), -1, 0.35 + 0.3 * r(i + 60), 1); c.strokeStyle = mix(color, dark, 0.6) + "38"; c.stroke();
+  }
+  // つや：明るい面にそって、やわらかく
+  for (const [w, a] of [[0.34, "30"], [0.2, "4c"], [0.08, "78"]]) { c.beginPath(); for (let u = 0.3; u < 0.92; u += 0.03) c.lineTo(...at(u, -1, 0.52)); c.lineWidth = W * w; c.strokeStyle = along([[0.34, "#ffffff00"], [0.62, "#ffffff" + a], [0.9, "#ffffff00"]]); c.stroke(); }
+  c.restore();
+  quill(mix(color, dark, 0.7), Math.max(1.2, W * 0.1)); quill(mix(color, "#ffffff", 0.75), Math.max(0.8, W * 0.055));   // じく
   return s;
 }
 
 let U = 1, W0 = 1, H0 = 1, dpr = 1;    // U＝画面の高さの 1%
-// 金色は 6色。羽ごとに決まっていて、とちゅうで変わらない。影は、緑っぽくならないように こはく色
-const GOLDS = ["#ffe58a", "#ffd651", "#ffc52e", "#f5aa24", "#ffb961", "#f0c060"];
-const goldKind = f => Math.floor(hash(f.seed + 3) * GOLDS.length);
-const goldSprites = (l, w, o) => GOLDS.map(c => sprite(l, w, c, o, "#a8560f", "#7a3f08"));
+// 金色は 6色。羽ごとに決まっていて、とちゅうで変わらない（形も、もとの羽と同じ）。かげは、緑っぽくならないように こはく色
+const GOLDS = ["#ffeb9c", "#ffdc5c", "#ffd23f", "#fdc648", "#ffd77a", "#f8d982"];
+const goldKind = f => f.shape + SHAPES * Math.floor(hash(f.seed + 3) * 2);
+const goldSprites = (l, w, o, dark = "#dc9d30", edge = "#9c6114") => GOLDS.map((c, i) => sprite(l, w, c, o, i % SHAPES, dark, edge));
 let art = [], artEmpty = [], artNature = [], artNatureEmpty = null, artGold = [], artLoose = [], small = null;   // small は、2枚ならんだとき用の小さい羽の絵
 const FRESH = "#ffcb2e";                // 付いたばかりの羽の色。光が消えるにつれて、性格の色に戻る
 function resize() {
   dpr = Math.min(2, window.devicePixelRatio || 1);
   W0 = stage.clientWidth; H0 = stage.clientHeight; U = H0 / 100;
   canvas.width = Math.round(W0 * dpr); canvas.height = Math.round(H0 * dpr);
-  const k = U * dpr;
-  const sizes = [0, 1, 2, 3].map(kind => { const all = feathers.filter(f => f.kind === kind); return [Math.max(...all.map(f => f.len)) * SCALE * k, Math.max(...all.map(f => f.w)) * SCALE * k]; });
-  art = sizes.map(([l, w]) => COLORS.map(c => sprite(l, w, c)));
-  const z = PAIR * 1.25;
-  small = { art: sizes.map(([l, w]) => COLORS.map(c => sprite(l * z, w * z, c))), empty: sizes.map(([l, w]) => sprite(l * z, w * z, null)), gold: sizes.map(([l, w]) => goldSprites(l * z, w * z)) };
-  artGold = sizes.map(([l, w]) => goldSprites(l, w));
-  artLoose = LOOSE.map(o => goldSprites(6.4 * k, 1.35 * k, o));
-  artEmpty = sizes.map(([l, w]) => sprite(l, w, null));
+  const k = U * dpr, shapes = [...Array(SHAPES).keys()];
+  const sizes = [0, 1, 2, 3].map(kind => { const all = feathers.filter(f => f.kind === kind); return [Math.max(...all.map(f => f.len)) * SCALE * k, Math.max(...all.map(f => f.w)) * SCALE * k, PLUMES[kind]]; });
+  const set = z => ({ art: sizes.map(([l, w, o]) => COLORS.map(c => shapes.map(n => sprite(l * z, w * z, c, o, n)))), empty: sizes.map(([l, w, o]) => shapes.map(n => sprite(l * z, w * z, null, o, n))), gold: sizes.map(([l, w, o]) => goldSprites(l * z, w * z, o)) });
+  ({ art, empty: artEmpty, gold: artGold } = set(1));
+  small = set(PAIR * 1.25);
+  artLoose = LOOSE.map(o => goldSprites(8 * k, 1.05 * k, o, "#d9992e", "#a86c1c"));
   artNature = COLORS.map(c => sprite(9.5 * k, 1.95 * k, c, TRAIT));
-  artRise = sprite(9.5 * k, 1.95 * k, FRESH, TRAIT, "#a8560f", "#7a3f08");
+  artRise = sprite(9.5 * k, 1.95 * k, FRESH, TRAIT, 0, "#cf8a1e", "#94590f");
   artNatureEmpty = sprite(9.5 * k, 1.95 * k, null, TRAIT);
 }
 
@@ -399,7 +409,7 @@ PANELS.forEach(([b0, b1, edge, counts], panel) => counts.forEach((n, row) => {
     feathers.push({ kind: small ? row + 2 : row, panel, v, seed, b, t, w: Math.hypot(r[0] - l[0], r[1] - l[1]) * 0.5 * 1.42 });
   }
 }));
-for (const f of feathers) Object.assign(f, { len: Math.hypot(f.t[0] - f.b[0], f.t[1] - f.b[1]), word: null, grow: 0, glow: 0, lift: 0, born: 0 });
+for (const f of feathers) Object.assign(f, { shape: Math.floor(hash(f.seed + 21) * SHAPES), lean: (hash(f.seed + 234) - 0.5) * 0.06, long: 1 + (hash(f.seed + 244) - 0.5) * 0.08, len: Math.hypot(f.t[0] - f.b[0], f.t[1] - f.b[1]), word: null, grow: 0, glow: 0, lift: 0, born: 0 });
 
 // 羽がうまる順番：玉に近い羽から。どの数のときも、つばさの形に見える
 const slots = feathers.map((f, i) => i).sort((p, q) => {
@@ -408,22 +418,57 @@ const slots = feathers.map((f, i) => i).sort((p, q) => {
 });
 const drawOrder = feathers.map((f, i) => i).sort((p, q) => feathers[p].kind - feathers[q].kind || p - q);
 
-let fold = 0, foldV = 0, pull = 0;     // つばさの閉じぐあい（0＝ひらいている）。pull は、グーでつかんで動かした分
+// つばさの動き。fold＝閉じぐあい（0＝ひらいている、マイナス＝大きくひらく）、swing＝肩からのふり（マイナス＝上へ）、shut＝もう片方のつばさを、たたむ量
+// 先のほうほど少し前の動きをなぞるので、むちのように、しなる
+const LAG = 0.16;                      // つばさの先が、根もとより遅れて動く秒数
+const SHUT = 2.1;                      // もう片方のつばさが、すっかりたたまれているときの値
+let fold = 0, foldV = 0, pull = 0, swing = 0, swingV = 0, shut = SHUT, shutV = 0, shutAt = 0;
 let flapAt = -99, flapN = 0, flapSize = 0;
 function flap(n, size) { flapAt = performance.now() / 1000; flapN = n; flapSize = size; }
+const past = [], TAB = 32, LONG = 0.5; // 0.5秒前までの動きと、それを遅れごとにならべた表
+const mine = { fold: new Float32Array(TAB + 1), swing: new Float32Array(TAB + 1) }, other = { fold: new Float32Array(TAB + 1), swing: mine.swing };
+let limb = mine;                       // 今描いているつばさ
+const pick = (table, late) => { const x = Math.max(0, Math.min(TAB - 0.001, late / LONG * TAB)), i = Math.floor(x); return table[i] + (table[i + 1] - table[i]) * (x - i); };
+function moveWing(dt, time, gale) {    // gale は、2127年に着くときの大きな羽ばたき（下の 4）
+  const beat = time - flapAt < flapN * 1.15 ? flapSize * Math.pow(Math.sin(Math.PI * (time - flapAt) / 1.15), 2) : 0;
+  const to = gale || [beat + pull + 0.02 * Math.sin(time * 0.7), beat * 0.12 + 0.01 * Math.sin(time * 0.55)], k = gale ? 240 : 90, c = gale ? 21 : 13;   // ばねのように、行きすぎて戻る
+  for (let n = 0; n < 2; n++) {        // 半分ずつ 2回に分けて、ばねが暴れないようにする
+    foldV += ((to[0] - fold) * k - foldV * c) * dt / 2; fold += foldV * dt / 2;
+    swingV += ((to[1] - swing) * k - swingV * c) * dt / 2; swing += swingV * dt / 2;
+    const open = tripOn && time > shutAt;
+    shutV += (((open ? 0 : SHUT) - shut) * (open ? 26 : 60) - shutV * (open ? 6.6 : 15)) * dt / 2; shut += shutV * dt / 2;
+  }
+  if (back === 0) { shut = SHUT; shutV = 0; }
+  past.unshift({ t: time, fold, swing, shut });
+  while (past.length > 2 && time - past[past.length - 1].t > LONG + 0.1) past.pop();
+  let j = 0;
+  for (let i = 0; i <= TAB; i++) {
+    const t = time - i / TAB * LONG;
+    while (j < past.length - 2 && past[j + 1].t > t) j++;
+    const a = past[j], b = past[Math.min(past.length - 1, j + 1)], q = a.t > b.t ? Math.max(0, Math.min(1, (a.t - t) / (a.t - b.t))) : 0;
+    mine.fold[i] = a.fold + (b.fold - a.fold) * q; mine.swing[i] = a.swing + (b.swing - a.swing) * q; other.fold[i] = a.shut + (b.shut - a.shut) * q;
+  }
+  for (let i = 0; i <= TAB; i++) other.fold[i] = mine.fold[i] + pick(other.fold, Math.min(LONG, i / TAB * LONG * 1.5));   // ひらくときは、もっと先が遅れる
+}
 
-function spot(p, time) {               // 絵の中の場所 → 画面の場所。羽ばたくと、骨が玉のまわりに、うでのほうへ閉じる
-  const dx = p[0] - BALL[0], dy = p[1] - BALL[1], d = Math.hypot(dx, dy);
-  let a = Math.atan2(dy, dx); const arm = 2.05;
-  if (a < arm && a > -2.4) a = arm - (arm - a) * (1 - 0.42 * fold) + Math.sin(time * 0.9 - d * 0.012) * 0.00007 * d;
-  a += TURN;
-  const near = d * (1 - 0.18 * Math.max(0, fold));   // 閉じるときは少し手前にすぼまる（先が画面から出ないように）
+function spot(p, time, late = 0) {     // 絵の中の場所 → 画面の場所。羽ばたくと、骨が玉のまわりに、うでのほうへ閉じる
+  const dx = p[0] - BALL[0], dy = p[1] - BALL[1], d = Math.hypot(dx, dy), wait = late + d / 290 * LAG, f = pick(limb.fold, wait);
+  let a = Math.atan2(dy, dx); const arm = 2.05, w = 0.2 + 0.8 * Math.max(0, Math.min(1, (arm - a) / 0.6));   // うでは、あまりふらない
+  if (a < arm && a > -2.4) a = arm - (arm - a) * (1 - 0.42 * f) + Math.sin(time * 0.9 - d * 0.012) * 0.00007 * d;
+  a += TURN + pick(limb.swing, wait) * w;
+  const near = d * (1 - 0.18 * Math.max(0, f));   // 閉じるときは少し手前にすぼまる（先が画面から出ないように）
   return [(AT[0] + near * SCALE * Math.cos(a)) * U, (AT[1] + near * SCALE * Math.sin(a)) * U];
 }
-function pose(f, time) {               // 羽の今の場所・向き・長さ（画面の座標）
-  const b = spot(f.b, time), t = spot(f.t, time), dx = t[0] - b[0], dy = t[1] - b[1];
-  const a = Math.atan2(dx, -dy) + Math.sin(time * 1.6 + f.seed * 1.3) * 0.008;
-  return { x: b[0], y: b[1], a, L: Math.hypot(dx, dy) * (1 + 0.06 * f.lift), W: f.w * SCALE * U * (1 - 0.3 * Math.max(0, fold)) * (1 + 0.18 * f.lift) };
+function pose(f, time) {               // 羽の今の場所・向き・長さ（画面の座標）。羽は、骨より少しだけ遅れてついてくる
+  const b = spot(f.b, time), t = spot(f.t, time, 0.006), dx = t[0] - b[0], dy = t[1] - b[1], shutting = Math.max(0, pick(limb.fold, 0.1));
+  const a = Math.atan2(dx, -dy) + f.lean + Math.sin(time * 1.6 + f.seed * 1.3) * 0.008;
+  return { x: b[0], y: b[1], a, L: Math.hypot(dx, dy) * f.long * (1 + 0.06 * f.lift), W: f.w * SCALE * U * (1 - 0.3 * shutting) * (1 + 0.18 * f.lift) };
+}
+// 羽がのびて生える（v：0〜1）。根もとから、少し行きすぎてから、おさまる
+function sprout(q, v) {
+  if (v >= 1) return q;
+  const e = 1 + 2.2 * Math.pow(v - 1, 3) + 1.2 * Math.pow(v - 1, 2);
+  return { x: q.x, y: q.y, a: q.a + 0.5 * (1 - v) * (1 - v), L: q.L * (0.12 + 0.88 * e), W: q.W * (0.4 + 0.6 * v) };
 }
 
 let wingReady = false;
@@ -568,10 +613,12 @@ function moveMotes(dt, time) {
       const da = Math.atan2(Math.sin(q.a - o.a), Math.cos(q.a - o.a));           // 近いほうに回る
       m.x = o.x + (q.x - o.x) * e; m.y = o.y + (q.y - o.y) * e - Math.sin(Math.PI * k) * 6 * U + Math.sin(k * 11) * 1.6 * U * (1 - k);
       m.a = o.a + da * e + Math.sin(k * 11 + 1) * 0.3 * (1 - k);
-      m.L = o.L + (q.L - o.L) * e * e; m.W = o.W + (q.W - o.W) * e * e; m.blend = e;
+      m.L = o.L + (q.L - o.L) * e * e; m.W = (o.W + (q.W - o.W) * e * e) * (1 - 0.5 * (1 - k) * Math.pow(Math.sin(k * 10), 2));   // ひらひら裏返りながら
+      if (back < 0.01 && Math.random() < dt * 16) dust.push({ x: m.x + Math.sin(m.a) * m.L * Math.random(), y: m.y - Math.cos(m.a) * m.L * Math.random(), vx: 0, vy: 1.5 * U, r: (0.2 + 0.35 * Math.random()) * U, born: time, life: 0.8 + 0.7 * Math.random(), seed: Math.random() * 9 });
       if (k >= 1) {
         m.f.word = m.word; if (m.f.coming === m.word.id) m.f.coming = null; m.f.grow = 1; m.f.born = 0; m.f.glow = 1.6; m.state = "end";
         startShine(m.f, time);
+        if (back < 0.01) for (let i = 0; i < 9; i++) { const a = Math.random() * 6.3, v = (4 + 9 * Math.random()) * U, l = Math.random() * m.L; dust.push({ x: m.x + Math.sin(m.a) * l, y: m.y - Math.cos(m.a) * l, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: (0.25 + 0.4 * Math.random()) * U, born: time, life: 0.8 + 0.8 * Math.random(), seed: i }); }   // おさまった瞬間のきらめき
         ateQueue.push(m.f); while (ateQueue.length > ATE_MAX) ateQueue.shift();
         if (!motes.some(x => x.state === "land" && x !== m)) flap(2, 0.34);       // 全部おさまったら、うれしくて羽ばたく
       }
@@ -629,9 +676,7 @@ function drawMotes(time) {
     if (m.state === "land") view(false); else plain();       // 帰ってきた羽は、つばさの座標で描く
     if (m.state === "away" || (m.state === "land" && (time < m.at || !m.from))) continue;
     if (m.state !== "land") { drawGold(m, m.state === "gone" ? Math.max(0, 1 - (time - m.at)) : m.state === "wait" ? 1 - Math.min(1, shade * 2.4) : 1, time); continue; }
-    const b = m.blend || 0;
-    drawSprite(artLoose[0][goldKind(m.f)], m.x, m.y, m.a, m.L, m.W, 1 - b, 1.3 * (1 - b), FRESH);      // コトバのごはんだったので、金色のまま帰ってくる
-    drawSprite(artGold[m.f.kind][goldKind(m.f)], m.x, m.y, m.a, m.L, m.W, Math.min(1, b * 1.5), 1.3, FRESH);
+    drawSprite(artGold[m.f.kind][goldKind(m.f)], m.x, m.y, m.a, m.L, m.W, Math.min(1, (time - m.at) * 5), 1.3, FRESH);      // コトバのごはんだったので、金色のまま帰ってくる
   }
 }
 
@@ -641,9 +686,10 @@ function drawMotes(time) {
 // 今のつばさ＝今までに もらったことば、もう片方＝これからの 100年で もらうことば。羽が全部うまっていても、同じように育って見える
 const PAIR = 0.52, PAIR_Y = 37;        // 2枚ならんだときの、つばさの大きさ（今の何倍か）と、玉の高さ（画面の高さの何%か）
 let back = 0;                          // 画面の引きぐあい（0＝今のつばさだけ、1＝両方のつばさ）
-function view(mirror) {                // つばさを描くときの座標。mirror は、もう片方（左右が逆。体のほうから、ひらいて出てくる）
-  const s = 1 - (1 - PAIR) * back, x = AT[0] * U + (W0 / 2 + 1.7 * U - AT[0] * U) * back, y = (AT[1] + (PAIR_Y - AT[1]) * back) * U;
-  const sx = mirror ? -s * back : s, bx = mirror ? x - 3.4 * U * back : x;   // もう片方の玉は、今の玉のすぐ左
+let kick = 0;                          // バサッとした瞬間の、画面のゆれ（0〜1）
+function view(mirror) {                // つばさを描くときの座標。mirror は、もう片方（左右が逆。画面が引くと、左からたたまれたまま入ってくる）
+  const s = (1 - (1 - PAIR) * back) * (1 + 0.05 * kick), x = AT[0] * U + (W0 / 2 + 1.7 * U - AT[0] * U) * back, y = (AT[1] + (PAIR_Y - AT[1]) * back) * U;
+  const sx = mirror ? -s : s, bx = mirror ? x - (3.4 + 7 * (1 - back)) * U : x;   // もう片方の玉は、今の玉のすぐ左
   g.setTransform(dpr * sx, 0, 0, dpr * s, dpr * (bx - AT[0] * U * sx), dpr * (y - AT[1] * U * s));
 }
 const plain = () => g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -653,21 +699,22 @@ function drawBody(time) {              // 骨・とげ・玉
   for (const q of SPIKES) drawSpike(q, time);
   drawBall(BALL, 13.5, time);
 }
+let twins = false;                     // 2枚が、ぴったり同じ動きをしている（もう片方が、ひらき終わった）
 let bodyLayer = null;                   // 2枚ならぶ間は、骨を 1回だけ別の紙に描いて、左右で使う（軽くするため）
 function drawBodyLayer(time) {
   const s = PAIR * 1.25;                // 紙の細かさ
-  const w = Math.ceil(W0 * 1.1 * dpr * s), h = Math.ceil(68 * U * dpr * s);
+  const w = Math.ceil((W0 * 1.1 + 5 * U) * dpr * s), h = Math.ceil(90 * U * dpr * s);   // ふり上げても切れないように、左と上に余白
   if (!bodyLayer) bodyLayer = document.createElement("canvas");
   if (bodyLayer.width !== w || bodyLayer.height !== h) { bodyLayer.width = w; bodyLayer.height = h; }
   const main = g;
   g = bodyLayer.getContext("2d");
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
-  g.setTransform(dpr * s, 0, 0, dpr * s, 0, 0);
+  g.setTransform(dpr * s, 0, 0, dpr * s, 5 * U * dpr * s, 18 * U * dpr * s);
   drawBody(time);
   g = main;
 }
-function putBody() { g.drawImage(bodyLayer, 0, 0, W0 * 1.1, 68 * U); }
-// まん中の玉から羽先へ、つばさが金色に染まる（2077年ごろから）
+function putBody() { g.drawImage(bodyLayer, -5 * U, -18 * U, W0 * 1.1 + 5 * U, 90 * U); }
+// まん中の玉から羽先へ、つばさが金色に染まる（羽がそろってから。およそ2090年ごろ）
 let wave = 0, gilt = 0;                // 金色がどこまで広がったか（0〜1.3）と、金色の濃さ（食べ終わると消える）
 const FAR = Math.max(...feathers.map(f => Math.hypot(f.t[0] - BALL[0], f.t[1] - BALL[1])));
 function goldOf(f) {
@@ -675,67 +722,139 @@ function goldOf(f) {
   const d = Math.hypot((f.b[0] + f.t[0]) / 2 - BALL[0], (f.b[1] + f.t[1]) / 2 - BALL[1]) / FAR, v = Math.max(0, Math.min(1, (wave - d) / 0.28));
   return v * v * (3 - 2 * v) * gilt;
 }
-function drawGilded(s, q, v, c) {      // 金色の羽。もう一度重ねて、まぶしくする（着いた瞬間は、もっと明るい）
-  const L = q.L * (0.35 + 0.65 * v), W = q.W * (0.35 + 0.65 * v), t = trip && trip.burst ? performance.now() / 1000 - trip.burst - 0.3 : -1;
-  drawSprite(s, q.x, q.y, q.a, L, W, c, 0);
-  g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = c * (0.16 + (t > 0 ? 0.5 * Math.exp(-1.6 * t) : 0));
-  g.translate(q.x, q.y); g.rotate(q.a); g.scale(W / s.W, L / s.L);
+function drawGilded(s, q, v, c) {      // 金色の羽。染まっていく境目と、バサッとした瞬間だけ、もう一度重ねてまぶしくする（いつも重ねると、羽の形が見えなくなる）
+  q = sprout(q, v);
+  drawSprite(s, q.x, q.y, q.a, q.L, q.W, c, 0);
+  const t = trip && trip.burst ? performance.now() / 1000 - trip.burst : -1, light = c * (t > 0 ? 0.45 * Math.exp(-2.4 * t) : 0) + (tripOn ? 1.6 * c * (1 - c) : 0);
+  if (light < 0.03) return;
+  g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = Math.min(0.8, light);
+  g.translate(q.x, q.y); g.rotate(q.a); g.scale(q.W / s.W, q.L / s.L);
   g.drawImage(s, -s.ox, -s.oy);
   g.restore();
 }
-// 羽ばたいたときに舞い散る、金色の羽。つばさの羽は減らない（光の羽を、別に足している）
-const flying = [];                     // { x, y（羽のまん中）, vx, vy, a, rest（落ちるときの向き）, L, art, born, life }
+
+// 2127年に着くときの、大きな羽ばたき。[時刻（着いた瞬間が 0）, 閉じぐあい, ふり]：高く持ち上げて、ためて、一気にふり下ろし、大きくひらいて、おさまる
+const GALE = [[-1.15, 0, 0], [-0.55, 0.16, -0.44], [-0.24, 0.2, -0.56], [-0.12, 0.12, 0.5], [0.06, 0.05, 0.42], [0.26, -0.34, -0.1], [0.85, -0.3, -0.1], [1.5, 0.12, 0.08], [2.2, -0.05, -0.02], [3, 0, 0]];
+function galeOf(time) {
+  if (!tripOn) return null;
+  const t = time - trip.at - TRIP_FROM - TRIP_SECONDS;
+  if (t < GALE[0][0] || t > 3) return null;
+  let i = 0; while (i < GALE.length - 2 && GALE[i + 1][0] < t) i++;
+  const [a, b] = [GALE[i], GALE[i + 1]], k = Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))), e = k * k * (3 - 2 * k), rest = 0.02 * Math.sin(time * 0.7);
+  return [a[1] + (b[1] - a[1]) * e + rest, a[2] + (b[2] - a[2]) * e];
+}
+
+// 羽ばたきで飛び出す、金色の羽。つばさの羽は減らない（光の羽を、別に足している）
+const flying = [];                     // { at（つばさを離れる時刻）, f・side（どの羽から）, z（近さ：小さいほど奥、大きいほど手前）, x, y（羽のまん中）, vx, vy, a, ... }
+const dust = [];                       // 光の粒
+function wingPoint(f, side, along, time) {   // 2枚ならんだときの、羽の上の場所（画面の座標）と、羽の向き
+  limb = mine;
+  const q = pose(f, time), s = 1 - (1 - PAIR) * back, x = q.x + Math.sin(q.a) * q.L * along, y = q.y - Math.cos(q.a) * q.L * along;
+  return { x: W0 / 2 + side * (1.7 * U + (x - AT[0] * U) * s), y: (PAIR_Y - AT[1]) * back * U + AT[1] * U + (y - AT[1] * U) * s, a: side * q.a };
+}
 function scatter(time) {
-  const s = 1 - (1 - PAIR) * back, cx = W0 / 2, cy = PAIR_Y * U;
   for (let i = 0; i < SCATTER; i++) {
-    const q = pose(feathers[Math.floor(Math.random() * feathers.length)], time), side = i % 2 ? 1 : -1, r = Math.random();
-    const x = cx + side * (1.7 * U + (q.x + Math.sin(q.a) * q.L * r - AT[0] * U) * s), y = cy + (q.y - Math.cos(q.a) * q.L * r - AT[1] * U) * s;
-    const a = Math.atan2(y - cy, x - cx) + (Math.random() - 0.5) * 0.9, v = (16 + 34 * Math.random()) * U;
-    const rest = (Math.random() < 0.5 ? 1 : -1) * (1.15 + 0.6 * Math.random());      // 横に寝て、ゆれながら落ちる
-    flying.push({ rest, sway: 1.5 + 0.7 * Math.random(), art: artLoose[Math.floor(Math.random() * artLoose.length)][Math.floor(Math.random() * GOLDS.length)], x, y, vx: Math.cos(a) * v * 0.55, vy: Math.sin(a) * v - (8 + 40 * Math.random()) * U, a: Math.atan2(Math.sin(a + Math.PI / 2), Math.cos(a + Math.PI / 2)), L: (4.4 + 3.6 * Math.random()) * U, born: time, life: 4.4 + 1.6 * Math.random(), seed: Math.random() * 9 });
+    const f = feathers[Math.floor(Math.random() * feathers.length)], far = Math.hypot(f.t[0] - BALL[0], f.t[1] - BALL[1]) / FAR, r = Math.random();
+    const z = i % 9 === 0 ? 1.7 + 0.8 * r : i % 2 ? 0.55 + 0.25 * r : 0.9 + 0.4 * r;
+    flying.push({ at: time + (1 - far) * 0.28 + 0.3 * Math.random() * Math.random(), f, side: i % 4 < 2 ? 1 : -1, z, seed: Math.random() * 9, sway: 1.35 + 0.6 * Math.random(),
+      rest: (Math.random() < 0.5 ? 1 : -1) * (1.2 + 0.5 * Math.random()), spin: (Math.random() - 0.5) * 11, roll: Math.random() * 6.3, turn: 0.7 + 0.8 * Math.random(),
+      art: artLoose[Math.floor(Math.random() * artLoose.length)][Math.floor(Math.random() * GOLDS.length)], L: (5.6 + 2 * Math.random()) * z * U, life: 4.8 + 1.8 * Math.random() });
+  }
+  for (let i = 0; i < 70; i++) {
+    const side = i % 2 ? 1 : -1, p = wingPoint(feathers[Math.floor(Math.random() * feathers.length)], side, Math.random(), time), a = Math.atan2(p.y - PAIR_Y * U, p.x - W0 / 2), v = (14 + 46 * Math.random()) * U;
+    dust.push({ x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 6 * U, r: (0.25 + 0.5 * Math.random()) * U, born: time, life: 1.2 + 2.2 * Math.random(), seed: Math.random() * 9 });
   }
 }
-function drawFlying(dt, time) {
-  if (!flying.length) return;
-  if (!artGlow) artGlow = glowSprite();
+const overWords = y => Math.max(0, Math.min(1, (y / U - 55) / 5));   // 文字のあたりでは、薄くする
+function moveFlying(dt, time) {
   for (let i = flying.length - 1; i >= 0; i--) {
-    const f = flying[i], age = time - f.born, drag = Math.exp(-2.1 * dt);
-    if (!tripOn) f.life = Math.min(f.life, age + 0.7);          // 2027年に戻ったら、早めに消す（帰ってくる羽とまぎれないように）
+    const f = flying[i], age = time - f.at;
+    if (!tripOn) f.life = Math.min(f.life, Math.max(0, age) + 0.8);   // 2027年に戻ったら、早めに消す（帰ってくる羽とまぎれないように）
     if (age > f.life) { flying.splice(i, 1); continue; }
-    f.vx *= drag; f.vy = f.vy * drag + 8.5 * U * dt;             // はじめは勢いよく、そのあとは、ゆらゆら落ちる
-    const w = age * f.sway + f.seed, calm = Math.min(1, age / 1.2);           // ゆりかごのように、左右にゆれる。はしでは少しうき、まん中で落ちる
-    f.x += (f.vx + Math.cos(w) * 7 * U * calm) * dt; f.y += (f.vy + Math.cos(2 * w) * 2.4 * U * calm) * dt;
-    f.a += (f.rest + Math.sin(w) * 0.5 - f.a) * (1 - Math.exp(-2.4 * dt));
-    const words = Math.max(0, Math.min(1, (f.y / U - 57) / 4));   // 文字のあたりでは、薄くする
-    const v = Math.min(1, age * 6, (f.life - age) / 0.9) * (1 - 0.72 * words);
-    g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = 0.5 * v;
-    const r = f.L * 0.75; g.drawImage(artGlow, f.x - r, f.y - r, r * 2, r * 2);
-    g.restore();
-    drawSprite(f.art, f.x - Math.sin(f.a) * f.L / 2, f.y + Math.cos(f.a) * f.L / 2, f.a, f.L, f.L * 0.2 * (0.82 + 0.18 * Math.cos(w)), v, 0);
+    if (age < 0) continue;
+    if (f.x === undefined) {             // つばさから、はがれて飛び出す：外と上へ
+      const p = wingPoint(f.f, f.side, 0.5, time), a = Math.atan2(p.y - PAIR_Y * U, p.x - W0 / 2) + (Math.random() - 0.5) * 0.7, v = (38 + 62 * Math.random()) * (0.55 + 0.5 * f.z) * U;
+      f.x = p.x; f.y = p.y; f.a = p.a; f.vx = Math.cos(a) * v * (0.3 + 0.4 * Math.random()); f.vy = Math.sin(a) * v * 0.55 - (16 + 52 * Math.random()) * U;
+    }
+    const drag = Math.exp(-2.9 * dt), calm = 1 - Math.exp(-1.1 * age), w = age * f.sway + f.seed;   // 風の勢いが落ちると、ゆりかごのようにゆれながら、ゆっくり落ちる
+    f.vx *= drag; f.vy *= drag;
+    f.x += (f.vx + Math.cos(w) * 6.5 * U * f.z * calm) * dt;
+    f.y += (f.vy + (4.4 + 2.2 * Math.cos(2 * w)) * U * (0.6 + 0.5 * f.z) * calm) * dt;
+    const want = f.rest + 0.5 * Math.sin(w), gap = Math.atan2(Math.sin(want - f.a), Math.cos(want - f.a));
+    f.a += (f.spin * Math.exp(-1.9 * age) + gap * 2.2 * calm) * dt;
+    f.roll += (f.turn + 5 * Math.exp(-1.6 * age)) * dt;
+  }
+  for (let i = dust.length - 1; i >= 0; i--) {
+    const p = dust[i], age = time - p.born, drag = Math.exp(-2.4 * dt);
+    if (age > p.life) { dust.splice(i, 1); continue; }
+    p.vx *= drag; p.vy = p.vy * drag - 1.6 * U * dt;
+    p.x += (p.vx + Math.sin(age * 1.7 + p.seed) * 1.2 * U) * dt; p.y += p.vy * dt;
   }
 }
-function drawFlash(time) {             // 2127年に着いた瞬間の、つばさの後ろの光
+function drawFlying(time, near) {      // near：つばさより手前の羽か、奥の羽か
+  if (!flying.length && !dust.length) return;
+  if (!artGlow) artGlow = glowSprite();
+  for (const f of flying) {
+    const age = time - f.at;
+    if (age < 0 || f.x === undefined || (f.z >= 0.85) !== near) continue;
+    const v = Math.min(1, age * 9, (f.life - age) / 1.1) * (1 - (f.z > 1.5 ? 0.88 : 0.74) * overWords(f.y + f.L * 0.3)) * (f.z < 0.85 ? 0.8 : 1), face = Math.cos(f.roll), grown = Math.min(1, 0.45 + age * 3);
+    if (v <= 0.01) continue;
+    const L = f.L * grown, W = L * 0.135 * (0.3 + 0.7 * Math.abs(face));     // くるっと裏返るように、はばが変わる
+    const halo = 0.42 * Math.exp(-1.1 * age) * v;
+    if (halo > 0.04) {                   // 飛び出したばかりは、まわりも光る
+      g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = halo;
+      const r = L * 0.8; g.drawImage(artGlow, f.x - r, f.y - r, r * 2, r * 2);
+      g.restore();
+    }
+    drawSprite(f.art, f.x - Math.sin(f.a) * L / 2, f.y + Math.cos(f.a) * L / 2, f.a, L, W, v, 0);
+  }
+  if (!near) return;
+  g.save(); g.globalCompositeOperation = "lighter";
+  for (const p of dust) {
+    const age = time - p.born, r = p.r * (1 + 0.35 * Math.sin(age * 9 + p.seed));
+    g.globalAlpha = Math.min(1, age * 8, (p.life - age) * 1.4) * (1 - 0.7 * overWords(p.y));
+    g.drawImage(artGlow, p.x - r, p.y - r, r * 2, r * 2);
+  }
+  g.restore();
+}
+let artRing = null;
+function ringSprite() {                // バサッとした瞬間に広がる、光の輪
+  const c = document.createElement("canvas"), h = c.getContext("2d"); c.width = c.height = 256;
+  const f = h.createRadialGradient(128, 128, 0, 128, 128, 128);
+  for (const [t, v] of [[0.3, "rgba(255,206,110,0)"], [0.72, "rgba(255,214,130,0.2)"], [0.84, "rgba(255,232,180,0.34)"], [1, "rgba(255,206,110,0)"]]) f.addColorStop(t, v);
+  h.fillStyle = f; h.fillRect(0, 0, 256, 256);
+  return c;
+}
+function drawFlash(time) {             // つばさの後ろの光。2127年に着いた瞬間に、いちばん明るい
   if (gilt < 0.01) return;
   if (!artGlow) artGlow = glowSprite();
-  const t = trip && trip.burst ? time - trip.burst - 0.45 : -1, a = (0.22 * Math.min(1, wave) + (t > 0 ? 0.75 * Math.exp(-1.5 * t) : 0)) * gilt, r = (30 + (t > 0 ? 14 * (1 - Math.exp(-2 * t)) : 0)) * U;
+  const t = trip && trip.burst ? time - trip.burst : -1, a = (0.26 * Math.min(1, wave) + (t > 0 ? 0.7 * Math.exp(-1.7 * t) : 0)) * gilt, r = (30 + (t > 0 ? 16 * (1 - Math.exp(-3 * t)) : 0)) * U;
   g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha = Math.min(1, a);
   g.drawImage(artGlow, W0 / 2 - r, PAIR_Y * U - r, r * 2, r * 2);
+  if (t > 0 && t < 1.1) {
+    if (!artRing) artRing = ringSprite();
+    const q = (6 + 44 * (1 - Math.pow(1 - t / 1.1, 2.4))) * U;
+    g.globalAlpha = 0.8 * Math.pow(1 - t / 1.1, 1.6) * gilt; g.drawImage(artRing, W0 / 2 - q, PAIR_Y * U - q, q * 2, q * 2);
+  }
   g.restore();
 }
 function drawOther(time) {             // もう片方のつばさ
   if (back < 0.02) return;
-  drawBodyLayer(time);
-  view(true);
+  if (twins) drawBodyLayer(time);
+  limb = other; view(true);
   drawMembrane(time);
   for (const i of drawOrder) {
     const f = feathers[i], q = pose(f, time), v = f.other || 0;
-    if (v < 0.98) drawSprite(small.empty[f.kind], q.x, q.y, q.a, q.L, q.W, 1, 0);
-    const c = goldOf(f) * Math.min(1, v * 2);
-    if (v > 0.01 && c < 0.98) drawSprite(small.art[f.kind][Math.floor(hash(f.seed + 9) * 4)], q.x, q.y, q.a, q.L * (0.35 + 0.65 * v), q.W * (0.35 + 0.65 * v), Math.min(1, v * 2), 0);
-    if (c > 0.01) drawGilded(small.gold[f.kind][(goldKind(f) + 2) % GOLDS.length], q, v, c);
+    if (v < 0.98) drawSprite(small.empty[f.kind][f.shape], q.x, q.y, q.a, q.L, q.W, 1, 0);
+    if (v < 0.01) continue;
+    const c = goldOf(f), p = sprout(q, v);
+    if (c < 0.98) drawSprite(small.art[f.kind][Math.floor(hash(f.seed + 9) * 4)][f.shape], p.x, p.y, p.a, p.L, p.W, Math.min(1, v * 4), 0);
+    if (c > 0.01) drawGilded(small.gold[f.kind][(goldKind(f) + SHAPES) % GOLDS.length], q, v, c * Math.min(1, v * 4));
   }
-  putBody();
+  if (twins) putBody(); else drawBody(time);
+  limb = mine;
 }
+let ghosts = 0;                        // 今のつばさの空いた所に生えた、これからの羽の濃さ
 let trip = null;                       // { at（食べ始めた時刻）, words, over（食べ終わった時刻） }
 let tripOn = false, dawn = 0;
 function syncTrip(d) {
@@ -754,19 +873,34 @@ function moveTrip(dt, time) {
   dawn += ((tripOn ? k : 0) - dawn) * (1 - Math.exp(-3 * dt));
   $("dawn").style.opacity = dawn.toFixed(3);
   const q = Math.min(1, p / 0.4);
-  back += ((tripOn ? q * q * (3 - 2 * q) : 0) - back) * (1 - Math.exp(-(tripOn ? 6 : 3.5) * dt));
+  back += ((tripOn ? q * q * (3 - 2 * q) : trip && time - trip.over < 0.45 ? back : 0) - back) * (1 - Math.exp(-(tripOn ? 6 : 3.5) * dt));
   if (!tripOn && back < 0.002) back = 0;
+  if (tripOn && !trip.opened) { trip.opened = true; shutAt = time + 1.15; }   // もう片方がひらくのに合わせて、今のつばさも、いっしょに羽ばたく
+  if (tripOn && !trip.waved && time > shutAt - 0.25) { trip.waved = true; flap(1, 0.34); }
+  twins = back > 0.97 && tripOn && time > shutAt && Math.abs(shut) < 0.004 && Math.abs(past[past.length - 1].shut) < 0.02;
   gilt += ((tripOn ? 1 : 0) - gilt) * (1 - Math.exp(-(tripOn ? 20 : 3) * dt));
-  if (tripOn) wave = Math.max(0, (k - 0.5) / 0.5) * 1.28;
-  if (tripOn && p >= 1) {              // 2127年に着いた：バサッと羽ばたいて、金色の羽が舞い散る
-    if (!trip.burst) { trip.burst = time; flap(1, 0.6); }
-    if (!trip.thrown && time > trip.burst + 0.45) { trip.thrown = true; scatter(time); }
+  if (tripOn) wave = Math.max(0, (k - 0.64) / 0.36) * 1.28;
+  if (tripOn && p >= 1 && !trip.burst) { trip.burst = time; scatter(time); }   // 2127年に着いた：ふり下ろした瞬間に、金色の羽が飛び出す
+  kick = tripOn && trip.burst ? Math.exp(-5 * (time - trip.burst)) * Math.min(1, (time - trip.burst) * 20) : 0;
+  stage.classList.toggle("there", tripOn && p >= 1);
+  if (tripOn && wave > 0 && !trip.burst && Math.random() < dt * 34) {           // 金色に染まる境目から、光の粒がこぼれる
+    const f = feathers[Math.floor(Math.random() * feathers.length)], c = goldOf(f);
+    if (c > 0.08 && c < 0.95) { const o = wingPoint(f, Math.random() < 0.5 ? 1 : -1, 0.3 + 0.7 * Math.random(), time); dust.push({ x: o.x, y: o.y, vx: 0, vy: -4 * U, r: (0.25 + 0.35 * Math.random()) * U, born: time, life: 1.1 + Math.random(), seed: Math.random() * 9 }); }
   }
+  moveFlying(dt, time);
   const all = slots.map(i => feathers[i]), empty = all.filter(f => !f.word);
-  const grow = (f, key, want) => { f[key] = (f[key] || 0) + (want - (f[key] || 0)) * (1 - Math.exp(-(want ? 5 : 3) * dt)); };
-  // 付け根から順に、これからもらう羽が生える（今のつばさの空いた所と、もう片方）。食べ終わると、元に戻る
-  empty.forEach((f, i) => grow(f, "ghost", tripOn && k * empty.length > i ? 1 : 0));
-  all.forEach((f, i) => grow(f, "other", tripOn && (k - 0.12) / 0.86 * all.length > i ? 1 : 0));
+  // 付け根から順に、これからもらう羽が生える（今のつばさの空いた所と、もう片方）。2027年に戻ると、もう片方は、羽が付いたままたたまれて、画面の外へ帰る
+  const grow = (f, key, on) => { f[key] = Math.min(1, (f[key] || 0) + (on ? dt / 0.6 : 0)); };
+  ghosts += ((tripOn ? 1 : 0) - ghosts) * (1 - Math.exp(-(tripOn ? 30 : 5) * dt));
+  if (ghosts < 0.02) for (const f of empty) f.ghost = 0;
+  if (back === 0) for (const f of all) f.other = 0;
+  if (tripOn) {
+    empty.forEach((f, i) => grow(f, "ghost", k / 0.7 * empty.length > i));
+    all.forEach((f, i) => {
+      if (!f.other && i % 3 === 0 && (k - 0.2) / 0.46 * all.length > i) { const o = wingPoint(f, -1, 0.6, time); dust.push({ x: o.x, y: o.y, vx: 0, vy: -3 * U, r: 0.4 * U, born: time, life: 1.1, seed: i }); }   // 生えた瞬間の、小さなきらめき
+      grow(f, "other", (k - 0.2) / 0.46 * all.length > i);
+    });
+  }
   if (!tripOn) return;
   setText($("trip-year").firstElementChild, String(2027 + Math.round(100 * k)));
   const word = trip.words.filter(w => w.future).pop() || trip.words[trip.words.length - 1], there = p >= 1;   // 100年後へのことばがなければ、ふだんのことばを思い出す
@@ -799,8 +933,8 @@ function featherAt(p, time) {          // その場所の、いちばん手前�
     const f = feathers[drawOrder[i]], q = pose(f, time);
     const dx = p.x - q.x, dy = p.y - q.y, c = Math.cos(q.a), s = Math.sin(q.a);
     const lx = dx * c + dy * s, u = (dx * s - dy * c) / q.L;
-    const d = lx - q.W * BEND * u * u;
-    if (Math.abs(d) < q.W * plume(u, d < 0 ? -1 : 1, PLUME)) return f;
+    const o = PLUMES[f.kind], d = lx - q.W * o.bend * u * u;
+    if (Math.abs(d) < q.W * plume(u, d < 0 ? -1 : 1, o)) return f;
   }
   return null;
 }
@@ -1178,12 +1312,9 @@ function drawFrame(now) {
   if (leap && leap.hand) lastHand = now;
   hint = !!leap && now - leap.at < 3000 && now - lastHand > HINT_AFTER * 1000 && Math.floor(now / 8000) % 2 === 0;
 
-  // 羽ばたき（ばねのように、行きすぎて戻る）
   if (!talking && !drag && !pointed && scene === "normal" && time - lastFlap > FLAP_EVERY) { flap(2, 0.16); }
   if (flapAt > lastFlap) lastFlap = flapAt;
-  const beat = time - flapAt < flapN * 1.15 ? flapSize * Math.pow(Math.sin(Math.PI * (time - flapAt) / 1.15), 2) : 0;
-  foldV += ((beat + pull + 0.02 * Math.sin(time * 0.7)) - fold) * 90 * dt - foldV * 13 * dt;
-  fold += foldV * dt;
+  moveWing(dt, time, galeOf(time));
 
   chooseReading(now, time);
   showCard();
@@ -1194,6 +1325,7 @@ function drawFrame(now) {
   g.clearRect(0, 0, W0, H0);
   const lit = reading && !tripOn ? reading.f : null;
   drawFlash(time);
+  drawFlying(time, false);
   drawOther(time);
   view(false);
   drawMembrane(time);
@@ -1212,7 +1344,7 @@ function drawFrame(now) {
     g.globalCompositeOperation = "source-over";
   }
   drawShine(time);
-  if (back > 0.97) putBody(); else drawBody(time);   // 骨ととげは体の一部なので、暗くしない
+  if (twins) putBody(); else drawBody(time);   // 骨ととげは体の一部なので、暗くしない
   if (lit) {                           // 読ませている羽は、いちばん手前に出す
     drawFeather(lit, time);
     const v = lit.word ? shineOf(lit, time) : 0;
@@ -1221,17 +1353,18 @@ function drawFrame(now) {
   if (!tripOn) drawWarm(time);
   drawMotes(time);
   plain();
-  drawFlying(dt, time);
+  drawFlying(time, true);
   drawNature(dt, now, time);
 }
 function drawFeather(f, time) {
   const q = pose(f, time);
   const A = back > 0.97 ? small.art : art, E = back > 0.97 ? small.empty : artEmpty;
-  if (f.grow < 0.98) drawSprite(E[f.kind], q.x, q.y, q.a, q.L, q.W, 1, f.word ? 0 : f.glow * 0.6);
-  if (!f.word && f.ghost > 0.01) drawSprite(A[f.kind][Math.floor(hash(f.seed + 5) * 4)], q.x, q.y, q.a, q.L * (0.35 + 0.65 * f.ghost), q.W * (0.35 + 0.65 * f.ghost), f.ghost * 0.85, 0);
-  if (f.word && f.grow > 0.01) drawSprite(A[f.kind][colorOf(f.word)], q.x, q.y, q.a, q.L * (0.35 + 0.65 * f.grow), q.W * (0.35 + 0.65 * f.grow), Math.min(1, f.grow * 2), f.glow, "#fff0c8");
-  const c = goldOf(f), v = f.word ? f.grow : f.ghost || 0;
-  if (c * v > 0.01) drawGilded((back > 0.97 ? small.gold : artGold)[f.kind][goldKind(f)], q, v, c * v);
+  if (f.grow < 0.98) drawSprite(E[f.kind][f.shape], q.x, q.y, q.a, q.L, q.W, 1, f.word ? 0 : f.glow * 0.6);
+  const v = f.word ? f.grow : f.ghost || 0;
+  if (v < 0.01) return;
+  const c = goldOf(f) * (f.word ? 1 : ghosts), p = sprout(q, v), alpha = Math.min(1, v * 3) * (f.word ? 1 : ghosts);
+  if (c < 0.98) drawSprite(A[f.kind][f.word ? colorOf(f.word) : Math.floor(hash(f.seed + 5) * 4)][f.shape], p.x, p.y, p.a, p.L, p.W, alpha, f.word ? f.glow : 0, "#fff0c8");
+  if (c > 0.01) drawGilded((back > 0.97 ? small.gold : artGold)[f.kind][goldKind(f)], q, v, c);
 }
 
 
