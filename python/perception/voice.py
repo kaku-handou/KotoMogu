@@ -39,7 +39,12 @@ MIN_VOICED_SECONDS = 0.21  #録音全体で、声がこれより短ければ Ope
 #---- 文字にする AI への説明 ----
 MODEL = "gpt-transcribe"
 WAIT_SECONDS = 8.0 #AI の答えをこれ以上は待たない。待つ間は声を聞けないので、ネットが切れたら早くあきらめる（ふだんは 0.5〜3秒で返る）
-KEYWORDS = ["コトハ", "Kotoha", "未来ペット"] #聞き取ってほしい、特別なことば
+KEYWORDS = [ #聞き取ってほしい、特別なことば
+    "コトハ", "Kotoha", "未来ペット",
+    "バイバイ", "またね", "さようなら", "bye bye", #食べる合図。短い一言だけだと、教えておかないと空の答えがよく返ってくる
+]
+#話されそうな言語。これも伝えると、短い一言を聞き逃しにくい（ミャンマー語 "my" を入れると AI がエラーを返すので、入れない）
+LANGUAGES = ["ja", "en", "zh", "fr", "tr", "ko", "vi"]
 PROMPT = (
     "This recording is from a multilingual interactive virtual pet exhibition at a Japanese school. "
     "Visitors may speak Japanese, Mandarin Chinese, English, French, Turkish, Korean, Vietnamese, "
@@ -115,7 +120,7 @@ def transcribe(client, audio):
         model=MODEL,
         file=("visitor.wav", to_wav(audio)),
         prompt=PROMPT,
-        extra_body={"keywords": KEYWORDS},
+        extra_body={"keywords": KEYWORDS, "languages": LANGUAGES},
     )
     text = (getattr(result, "text", "") or "").strip()
 

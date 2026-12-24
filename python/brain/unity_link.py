@@ -41,7 +41,7 @@ class UnityLink:
                 finished.append(Finished(motion=message.get("motion", "")))
         return finished
 
-    def cry(self, kind): #鳴く。kind は鳴き声の種類（happy・sad・howl・cold）
+    def cry(self, kind): #鳴く。kind は鳴き声の種類（happy・sad・howl・cold・idle・sleep）
         message = {"type": "cry", "kind": kind}
         data = json.dumps(message).encode("utf-8")
         self.sock.sendto(data, self.address)
