@@ -57,7 +57,7 @@
   #bye small { display: block; font-size: 1.6cqh; }
   #bye.now { color: var(--warm); font-size: 2.2cqh; animation: bye-now 1.6s ease-in-out infinite; }   /* 今、わたしてほしいとき */
   @keyframes bye-now { 50% { opacity: 0.55; } }
-  .has-wait.is-read #bye { opacity: 0; }
+  .has-wait.is-read #bye { opacity: 0; animation: none; }   /* 点滅したままだと、読んでいることばに重なる */
 
   /* 会話 */
   #talk { top: 72cqh; height: 12cqh; }
@@ -93,6 +93,7 @@
   /* 性格の羽の名前（羽の絵は canvas） */
   #nature { bottom: 2.2cqh; display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-size: 1.9cqh; white-space: nowrap; }
   #nature div { transition: color 1.5s; }
+  #nature .touched { color: var(--warm); transition: color 0.2s; }
   #nature .changed { color: var(--warm); transition: color 0.2s; }
 
   /* スタッフ用：brain とつながっていないときだけ、右下に出る */
@@ -159,6 +160,14 @@ const CHANGED = 0.003;       // 性格がこれより変わったら、その羽
 const FLAP_EVERY = 14;       // だれも話していないとき、この秒数ごとにゆっくり羽ばたく
 
 const NATURE = [["trust", "信頼"], ["sociability", "人なつっこさ"], ["curiosity", "好奇心"], ["caution", "慎重さ"]];
+
+// 下の羽にさわると出る説明：[羽の意味, 何でそだつか]。本当のしくみ（brain の life.py と、llm.py の grow）に合わせてある
+const TRAITS = {
+  trust: ["ひとを 信じる きもち", "「かわいいね」「ありがとう」と ほめてもらうと、そだつよ"],
+  sociability: ["ひとと いるのが すきな きもち", "あいさつしたり、みんなで 会いにきたりすると、そだつよ"],
+  curiosity: ["しりたい、やってみたい きもち", "しつもんしたり、「おどって」と たのんだりすると、そだつよ"],
+  caution: ["よく かんがえて うごく きもち", "「むりしないでね」と 気づかってもらうと、そだつよ"],
+};
 
 // コトハの体の色：水色・オレンジ・ピンク・クリーム
 const COLORS = ["#4fd6bb", "#ffc766", "#fb9fcb", "#fdeedd"];   // 信頼＝水色、人なつっこさ＝オレンジ、好奇心＝ピンク、慎重さ＝クリーム
@@ -919,6 +928,11 @@ function pickNext() {                  // ひとりでに読ませる羽。前�
   read(f, "auto", READ_SECONDS);
 }
 
+let trait = null, traitMaybe = null, traitMaybeAt = 0;   // さわっている性格の羽（下の 4枚）
+function traitAt(p) {                  // 小さい羽にも当たるように、羽の上から名前の字までの、広い所でさわれる
+  if (p.y < 84.5 * U || p.y > H0 || p.x < 4 * U || p.x > W0 - 4 * U) return null;
+  return natures[Math.min(3, Math.floor((p.x - 4 * U) / (W0 - 8 * U) * 4))];
+}
 let pointed = null, maybe = null, maybeAt = 0;
 function chooseReading(now, time) {
   reach = nearMotes(finger());
@@ -927,6 +941,14 @@ function chooseReading(now, time) {
   if (hit !== maybe) { maybe = hit; maybeAt = time; }
   if (!p || time - maybeAt > TOUCH_STEADY) pointed = maybe;  // さかい目で、手のふるえや羽のゆれのために、ちらちら入れかわらないように
   canvas.toggleAttribute("data-leap-click", !!pointed);      // 羽の上でだけ、Leap のカーソルが「押せる」形になる
+  const under = p && !hit ? traitAt(p) : null;
+  if (under !== traitMaybe) { traitMaybe = under; traitMaybeAt = time; }
+  if (!p || time - traitMaybeAt > TOUCH_STEADY) trait = traitMaybe;
+  if (trait && !(reading && reading.trait === trait)) {
+    const [mean, how] = TRAITS[trait.key];
+    reading = { f: null, trait, why: "touch", until: now + TOUCH_KEEP * 1000, label: `${NATURE[trait.color][1]}：${mean}`, text: how };
+  } else if (trait) reading.until = now + TOUCH_KEEP * 1000;
+  for (const q of natures) $("n-" + q.key).classList.toggle("touched", !!reading && reading.trait === q);
   if (pointed && !(reading && reading.why === "touch" && reading.f === pointed)) read(pointed, "touch", TOUCH_KEEP);
   else if (pointed) reading.until = Math.max(reading.until, now + TOUCH_KEEP * 1000);
   if (reading && reading.why === "touch" && now < reading.until) return;
@@ -1025,7 +1047,7 @@ function showTalk(d) {
     if (now > grewUntil) grew = null;
   }
   const f = pointed && reading && reading.why === "touch" ? reading.f : null;
-  const text = scene === "eat" ? "もぐもぐ…" : f && f.word && !(now / 1000 - f.word.warmAt < READ_HOLD) ? "指で おすと、ぬくもりを おくれるよ" : grew ? grew.text : hint ? "手をかざして、羽に さわってみて" : d.need || "コトハに 話しかけてみて";
+  const text = scene === "eat" ? "もぐもぐ…" : reading && reading.trait ? "コトハが コトバのごはんを たべると、羽が 大きくなるよ" : f && f.word && !(now / 1000 - f.word.warmAt < READ_HOLD) ? "指で おすと、ぬくもりを おくれるよ" : grew ? grew.text : hint ? "手をかざして、羽に さわってみて" : d.need || "コトハに 話しかけてみて";
   if ($("idle").textContent !== text) $("idle").textContent = text;
 }
 
@@ -1043,7 +1065,7 @@ function drawNature(dt, now, time) {
   natures.forEach((q, i) => {
     q.now += ((q.value || 0) - q.now) * (1 - Math.exp(-1.2 * dt));
     const x = 4 * U + (W0 - 8 * U) * (i + 0.5) / 4 - 0.8 * U, y = 94.6 * U, a = 0.08 + Math.sin(time * 0.8 + i * 1.7) * 0.03;
-    const glow = now < q.until ? 0.65 + 0.35 * Math.sin(now / 260) : 0;
+    const glow = now < q.until ? 0.65 + 0.35 * Math.sin(now / 260) : reading && reading.trait === q ? 0.7 : 0;   // 変わったとき・さわっているとき
     drawSprite(artNatureEmpty, x, y, a, 9.5 * U, 1.95 * U, 0.8, 0);
     drawSprite(artNature[q.color], x, y, a, 9.5 * U * q.now, 1.95 * U * (0.35 + 0.65 * q.now), 1, glow, COLORS[q.color]);
   });
@@ -1144,7 +1166,7 @@ function drawFrame(now) {
     if (!on) drawFeather(f, time);
   }
   const fresh = talking ? 0 : Math.max(...feathers.map(f => shineOf(f, time)));   // 付いたばかりの羽が光っている間も、ほかの羽を暗くする（次の会話が始まったら戻す）
-  const want = tripOn ? 0 : Math.max(!lit ? 0 : reading.why === "touch" ? 0.42 : 0.16, SHINE_DARK * fresh);
+  const want = tripOn ? 0 : Math.max(!lit ? (reading && reading.trait ? 0.42 : 0) : reading.why === "touch" ? 0.42 : 0.16, SHINE_DARK * fresh);
   shade += (want - shade) * (1 - Math.exp(-5 * dt));
   if (shade > 0.01) {                  // 読ませている羽が目立つように、ほかの羽を少し暗くする
     g.globalCompositeOperation = "source-atop"; g.fillStyle = `rgba(8, 36, 43, ${shade})`; plain(); g.fillRect(0, 0, W0, H0); view(false);
