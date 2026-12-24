@@ -72,7 +72,7 @@
   /* これからの 100年（食べている間）：年が進み、2127年のコトハが、あずかったことばを伝える */
   .stage > #dawn { left: 0; right: 0; top: 0; height: 100%; opacity: 0;
     background: radial-gradient(85% 42% at 50% 74%, #ffc06a99 0, #e88a5a55 45%, transparent 100%), linear-gradient(#25506a88, #6d587255 60%, transparent); }
-  #trip { top: 60cqh; height: 25cqh; display: flex; flex-direction: column; align-items: center; text-align: center; opacity: 0; transition: opacity 0.5s; }
+  #trip { top: 57cqh; height: 28cqh; display: flex; flex-direction: column; align-items: center; text-align: center; opacity: 0; transition: opacity 0.5s; }
   .trip #trip { opacity: 1; }
   #title { transition: opacity 0.8s 0.4s; }
   .trip #title { opacity: 0; transition: opacity 0.3s; }     /* ひらく途中のつばさと重なるので、年が進む間は隠す */
@@ -83,6 +83,8 @@
   #trip-word { font-size: var(--ws, 3.6cqh); line-height: 1.35; margin-top: 0.8cqh; word-break: auto-phrase; overflow-wrap: anywhere;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   #trip-word.in { animation: in 0.8s ease-out; }
+  #trip-vow { white-space: nowrap; font-size: 2.3cqh; line-height: 1.3; margin-top: 1.3cqh; color: #ffd75e; text-shadow: 0 0 1.6cqh #ffb52e99; opacity: 0; }
+  #trip-vow.in { opacity: 1; transition: opacity 0.9s; }
 
   /* 性格の羽の名前（羽の絵は canvas） */
   #nature { bottom: 2.2cqh; display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-size: 1.9cqh; white-space: nowrap; }
@@ -105,7 +107,7 @@
     <div id="t-box"><div id="t-you"></div><div id="t-reply"></div></div>
     <div id="idle"></div>
   </div>
-  <div id="trip"><div id="trip-year"><span></span><small>年</small></div><div id="trip-say"></div><div id="trip-word"></div></div>
+  <div id="trip"><div id="trip-year"><span></span><small>年</small></div><div id="trip-say"></div><div id="trip-word"></div><div id="trip-vow"></div></div>
   <div id="nature"></div>
   <div id="link"></div>
 </div>
@@ -131,6 +133,14 @@ const SHINE_FADE = 30;       // そのあと、この秒数をかけて少しず
 const SHINE_POWER = 1;       // 光の強さ（0〜1。大きいほど、まぶしい）
 const SHINE_DARK = 0.68;      // そのとき、ほかの羽をどれだけ暗くするか（0〜1）
 const SHINE_NEXT = 3;        // 次の人の羽が付いたら、前の人の羽の光は、この秒数で消える
+const VOW_AFTER = 1.1;       // 2127年に着いて、もらったことばを出してから、コトハのせりふを出すまでの秒数
+const VOWS = {               // そのせりふ。もらったことばの言語で出す（ここにない言語は英語）
+  ja: "100年たっても、あなたのことばを わすれないよ",
+  en: "Even in 100 years, I'll remember your words",
+  fr: "Même après 100 ans, je n'oublie pas tes mots",
+  zh: "就算过了100年，我也不会忘记你的话",
+  tr: "100 yıl geçse de sözlerini unutmam",
+};
 const TRIP_FROM = 3.2;       // 食べ始めて（玉が外へ出て）から、年が進み始めるまでの秒数
 const TRIP_SECONDS = 7;      // 2027 → 2127 と、年が進む秒数。残り（食べる動画は約15秒）で、2127年のことばを読ませる
 const SCATTER = 40;           // 2127年に着いたとき、舞い散る金色の羽の数（重いときは減らす）
@@ -712,11 +722,14 @@ function moveTrip(dt, time) {
   if (!tripOn) return;
   setText($("trip-year").firstElementChild, String(2027 + Math.round(100 * k)));
   const word = trip.words.filter(w => w.future).pop() || trip.words[trip.words.length - 1], there = p >= 1;   // 100年後へのことばがなければ、ふだんのことばを思い出す
-  setText($("trip-say"), !there ? (p < 0.5 ? "コトハは これから 100年 いきるよ" : "もらった ことばは ずっと わすれない")
+  setText($("trip-say"), !there ? (p < 0.5 ? "コトハは これから 100年 いきるよ" : "みんなの ことばと いっしょに")
     : word.future ? "2127年の ひとに つたえる ことば" : "2127年も おぼえている ことば");
   const el = $("trip-word"), n = [...word.text].length;
-  el.style.setProperty("--ws", (n <= 13 ? 4 : n <= 30 ? 3.1 : 2.4) + "cqh");
+  el.style.setProperty("--ws", (n <= 13 ? 3.4 : n <= 30 ? 3 : 2.4) + "cqh");
   if (setText(el, there ? `「${word.text}」` : "")) { el.className = ""; if (there) { void el.offsetWidth; el.className = "in"; } }
+  const vow = $("trip-vow");           // もらったことばを読んだころに、コトハのせりふ
+  setText(vow, VOWS[(word.lang || "").slice(0, 2).toLowerCase()] || VOWS.en);
+  vow.className = there && time > trip.burst + VOW_AFTER ? "in" : "";
 }
 
 
