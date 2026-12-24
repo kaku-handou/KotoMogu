@@ -6,7 +6,7 @@ from brain.cry import Cry
 from monitor.server import start_monitor
 from brain.unity_link import UnityLink
 from brain.receiver import Receiver
-from brain.events import Face, FacePos, Speech, Llm, Hand, KEYWORDS, only_bye, short
+from brain.events import Face, FacePos, Speech, Llm, Hand, Hearing, find_word, only_bye
 import time
 
 v = Variable()
@@ -30,6 +30,9 @@ VIDEO_TIMEOUT = 30  #流し始めてこの秒数たっても「終わったよ�
 video = None        #今流している動画の名前。流していないときは None
 video_start = 0
 
+LISTEN = "listen"   #だれかが話している間の動き（首をかしげて聞く。6秒。HeadLook が、話している人のほうへ顔も向ける）
+asked = False       #今の動きは、反応か（True）、ひまなときのくじ・聞くポーズか（False）
+
 #2人以上でいっしょに来てくれたら、コトハがいちばん喜ぶ（みんなとみんなをつなぐペット）
 TOGETHER_HOLD = 1.5  #近くに 2人以上いるのが、この秒数続いたら喜ぶ（顔が一瞬だけ多く見えたのでは喜ばない）
 TOGETHER_WAIT = 60   #一度喜んだら、この秒数は喜ばない（人数が 1↔2 と行き来しても、喜び続けないように）
@@ -37,16 +40,8 @@ together_since = None #2人以上になった時刻。1人以下のときは Non
 together_at = -TOGETHER_WAIT
 
 
-def find_word(text):
-    text = short(text)
-    for action, words in KEYWORDS.items():
-        for word in words:
-            if word in text:
-                return word, action
-    return text, None
-
 def judge_play(motion, now, command_bool): #動いたら True
-    global video, video_start
+    global video, video_start, asked
 
     if video is not None: #動画は最後まで流す。その間は反応もランダム行動もしない
         return False
@@ -63,12 +58,27 @@ def judge_play(motion, now, command_bool): #動いたら True
         if unity.moving is not None and now - unity.last_play <= VIDEO_TIMEOUT: #長い動きは、最後までしてから（「終わったよ」が来なくても、30秒で次へ）
             return False
 
+    if motion == LISTEN and unity.moving == LISTEN: #もう首をかしげて聞いている。「コトハ！」と呼ばれたら、もっとうれしそうに聞く
+        motion = "happyEar"
+
     if motion in VIDEOS:
         video = motion
         video_start = now
 
     unity.play(motion)
+    asked = command_bool
     return True
+
+def hear(now): #だれかが話している。文字になるまでの間、聞くポーズをする（鳴かない。鳴くと耳が休んで、声を聞けない）
+    global asked
+    if visitors == 0 or v.state != "awake": #遠くのおしゃべりには反応しない。眠っていたら起こさない
+        return
+    if unity.moving is not None and now - unity.last_play <= VIDEO_TIMEOUT:
+        if asked or unity.moving == LISTEN: #たのまれた動き・反応は、最後までする。もう聞いているなら、そのまま
+            return
+    if judge_play(LISTEN, now, True):
+        asked = False
+        print("(brain) 話し声がする。聞くポーズ")
 
 def react(kind, what, now): #反応のくじを引いて動く。動いたら、それに合った鳴き声も出す
     motion = v.random_command_motion(kind, what)
@@ -159,6 +169,10 @@ while True:
             looking = (visitors > 0 and v.state != "sleeping" and video is None and not meal.busy())
             x, y, dare = life.look(event.x, event.y, now) #人になれていないと、ちらちら見る
             unity.look(x, y, looking and dare)
+
+        #Hearing（話し始めた・まだ話している）
+        if isinstance(event, Hearing):
+            hear(now)
 
         #Speech
         if isinstance(event, Speech):

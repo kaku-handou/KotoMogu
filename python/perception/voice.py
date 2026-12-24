@@ -1,6 +1,7 @@
 #コトハの耳。マイクで声を聞いて、OpenAI で文字にして、brain と llm.py に送る
 #  マイク → 0.3秒ずつ「人の声？」（PC の中で判定、無料）→ 話し終わったら文字に（OpenAI、有料）
 #        → 5007（brain）と 5008（llm.py）に {"type":"speech","text":..,"lang":..}
+#  声が続いている間は、0.3秒ごとに {"type":"hearing"} を 5007 に送る（コトハが聞くポーズをする）
 #  コトハが鳴いている間は聞かない（Unity の VoicePlayer.cs が 5009 に知らせてくる）
 #起動：python -m perception.voice（Ctrl+C で終了）
 import io
@@ -185,11 +186,14 @@ def listen(stream, client, crying):
                 speaking = True
                 sentence = list(before) #少し前から録り始めたことにする
                 silence = 0.0
+                send({"type": "hearing"}, BRAIN) #だれかが話し始めた。コトハが首をかしげて聞く（文字になるまでの間をうめる）
             continue
 
         #話している最中
         sentence.append(chunk)
         silence = 0.0 if voice else silence + CHUNK_SECONDS
+        if voice:
+            send({"type": "hearing"}, BRAIN) #まだ話している
         too_long = len(sentence) * CHUNK_SECONDS >= MAX_SECONDS
 
         if silence >= SILENCE_SECONDS or too_long:

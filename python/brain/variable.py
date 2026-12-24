@@ -46,6 +46,8 @@ EFFECTS = {
 SHY = {"base": 0.6, "trust": -5, "caution": +1, "wary": +4}                 #人になれていないほど、ひかえめ
 JOY = {"base": 0.8, "affection": +1, "tension": -0.2, "energy": +1, "fullness": +0.5, "trust": +3, "wary": -2} #なつくほど、跳んで喜ぶ
 HELLO = {"base": 1, "affection": +0.5, "tension": -0.2, "energy": +0.5, "sociability": +1}
+YES = {"base": 1}                                                          #たのまれたこと。だいたいやってくれる
+NOPE = {"base": 0.4, "trust": -2, "energy": -1, "wary": +2}                  #なついていない・眠い・ひどいことばのあとは、たまに首をふる
 NO = {"base": 0, "affection": -2, "tension": +0.5, "energy": -0.5, "fullness": -0.5, "trust": -1}
 
 COMMAND_MOTIONS = {
@@ -74,6 +76,24 @@ COMMAND_MOTIONS = {
             "non": {"base": 0, "trust": -2, "energy": -1, "wary": +2},
         },
         "HURT": {"non": {}, "SHY": {}, "lieDownStart": {}},                         #ひどいことば
+
+        #--- たのまれたこと（events.py の KEYWORDS。YES は、足して 3 くらいになるようにそろえる）---
+        "DO_JUMP": {"jumpV1": YES, "jumpV2": YES, "jumpV3": YES, "non": NOPE},
+        "DO_FLAP": {"flap": {"base": 3}, "non": NOPE},
+        "DO_DANCE": {"danceLittle": {"base": 1.5}, "danceGroovy": {"base": 1.5}, "non": NOPE},
+        "DO_SIT": {"sitV1": YES, "sitV2": YES, "sitV3": YES, "non": NOPE},
+        "DO_LIE": {"lieDownStart": {"base": 3}, "non": NOPE},
+        "DO_ROLL": {"rollBack": {"base": 3}, "non": NOPE},
+        "DO_DEAD": {"die": {"base": 1.5}, "dieJump": {"base": 1.5}},
+        "DO_BOW": {"bow": {}},
+        "DO_TAIL": {"tailBiteV1": {"base": 1.5}, "tailBiteV2": {"base": 1.5}, "non": NOPE},
+        "DO_SNIFF": {"sniffWing": {}},
+        "DO_SCRATCH": {"scratchV1": {}, "scratchV2": {}},
+        "DO_YES": {"oui": {}},
+        "DO_NO": {"non": {}},
+        "DO_SULK": {"sulkV1": {}, "sulkV2": {}},
+        "DO_PLAY": {"waku": {"base": 2}, "flap": {"base": 0.5}, "danceLittle": {"base": 0.5}, "non": NOPE},
+        "DO_LISTEN": {"happyEar": {}, "listen": {}},
 
         #--- できごと ---
         "WELCOME": {                                                                #人が来た

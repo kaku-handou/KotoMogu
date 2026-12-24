@@ -19,6 +19,8 @@ HOWL_WAIT = 180     #一度遠吠えしたら、この秒数はしない
 IDLE_ALONE = 20       #だれもいない時間が、この秒数より長いとき
 IDLE_WAIT = (45, 75)  #最後に鳴いてから、この秒数（この間でくじ）あける
 
+HAPPY = {"DO_JUMP", "DO_FLAP", "DO_DANCE", "DO_PLAY"} #たのまれて、うれしい声を出すもの（variable.py の COMMAND_MOTIONS）
+
 SLEEP_WAIT = (4, 7)   #眠っている間、この秒数（この間でくじ）おきに寝息をたてる。人が来たら、次は鳴らさない
 
 class Cry:
@@ -38,7 +40,7 @@ class Cry:
             return None
         if "REJECT" in route or "BORED" in route or motion == "non": #いやがる・あきた
             return "cold"
-        if "JUMP" in route or "PRAISED" in route or "FLYING" in route: #喜ぶ・ほめられた
+        if "JUMP" in route or "PRAISED" in route or "FLYING" in route or any(r in HAPPY for r in route): #喜ぶ・ほめられた・楽しいことをたのまれた
             return "happy"
         if "SALUT" in route and self.life.stage() == 2: #あいさつ。なついている人にだけ鳴く
             return "happy"

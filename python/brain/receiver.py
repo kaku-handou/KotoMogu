@@ -3,7 +3,7 @@
 #brain.pyに渡して、その中で動かす
 import json
 import socket
-from brain.events import Face, FacePos, Speech, Llm, Hand
+from brain.events import Face, FacePos, Speech, Llm, Hand, Hearing
 
 class Receiver:
     def __init__(self): #selfはインスタンスそのもの
@@ -56,6 +56,9 @@ class Receiver:
                 text=message.get("text", ""),
                 lang=message.get("lang", "")
             )
+
+        if kind == "hearing":
+            return Hearing()
 
         if kind == "llm":
             return  Llm(
