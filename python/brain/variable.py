@@ -66,8 +66,8 @@ COMMAND_MOTIONS = {
     "etc": {
 
         #--- ことば（events.py の KEYWORDS と、AI の採点）---
-        "PRAISED": {"oui": {"base": 1, "trust": +1}, "JUMP": JOY, "SHY": SHY},      #かわいい・やさしいことば
-        "GREETED": {"SALUT": HELLO, "JUMP": JOY, "SHY": SHY},                       #こんにちは
+        "PRAISED": {"oui": {"base": 1, "trust": +1}, "LISTEN": {"base": 0.8, "trust": +1}, "JUMP": JOY, "SHY": SHY},      #かわいい・やさしいことば
+        "GREETED": {"SALUT": HELLO, "LISTEN": {"base": 0.5, "curiosity": +1}, "JUMP": JOY, "SHY": SHY},                       #こんにちは
         "FLYING": {                                                                 #飛んで
             "fly": {"base": 1.2, "trust": +2, "energy": +1, "curiosity": +1},
             "jumpV3": {"base": 0.5},
@@ -86,20 +86,26 @@ COMMAND_MOTIONS = {
 
         #--- 気持ち ---
         "SHY": {"scratchV1": {}, "sitV3": {}, "bow": {}},
-        "CURIOUS": {"oui": {}, "jumpV3": {}},
+        "CURIOUS": {"oui": {}, "jumpV3": {}, "tailBiteV1": {}, "tailBiteV2": {}, "sniffWing": {}},
+        "LISTEN": {"happyEar": {}, "listen": {}},                                   #うれしそうに聞く
 
         "REJECT": {
             "non": {},
             "SCRATCH": {},
             "lieDownStart": {},
-            "MEURS": {}
+            "MEURS": {},
+            "SULK": {}
         },
 
         "JUMP": {
             "jumpV1": {},
             "jumpV2": {},
             "jumpV3": {},
-            "fly": {"energy": +0.5, "trust": +1}
+            "fly": {"energy": +0.5, "trust": +1},
+            "danceLittle": {},
+            "danceGroovy": {"energy": +0.5, "trust": +1},
+            "waku": {},
+            "flap": {}
         },
 
         "SALUT": {
@@ -107,7 +113,12 @@ COMMAND_MOTIONS = {
             "bow": {"energy": -0.5, "trust": -0.5}
         },
 
-        "MEURS": {
+        "SULK": { #後ろを向いて、すねる（約17秒。途中で話しかけたり手を出したりすれば、そちらに反応する）
+            "sulkV1": {},
+            "sulkV2": {}
+        },
+
+        "MEURS": { #死んだふり（笑ってもらうため）
             "die": {},
             "dieJump": {}
         },
@@ -142,7 +153,15 @@ IDLE_MOTIONS = {
     "sitV3": {"base": 0.5, "energy": -1.5, "fullness": -1.5, "loneliness": +1},
     "lieDownStart": {"base": 0.5, "energy": -1.5, "fullness": -3, "loneliness": +2},
     "fly": {"base": 0.5, "energy": +2, "fullness": +2, "curiosity": +2},
+    "tailBiteV1": {"base": 0.3, "energy": +1, "curiosity": +2},
+    "tailBiteV2": {"base": 0.3, "energy": +1, "curiosity": +2},
+    "sniffWing": {"base": 0.3, "curiosity": +2, "caution": +1},
+    "inspectWing": {"base": 1.5, "curiosity": +2, "caution": +1},
+    "rollBack": {"base": 1.5, "energy": -0.5, "tension": -1.5, "loneliness": +1},
 }
+
+#長いので、近くにだれもいないときだけする動き（約17秒と約21秒）
+ALONE_MOTIONS = {"inspectWing", "rollBack"}
 
 #くじの重みに使う値（今の状態 5つ・性格 4つ・wary）
 variables_list = [
@@ -290,6 +309,8 @@ class Variable: #KOTOHAのステータスの設計図
         tmp_dict = {}
         now = self.now()
         for mot, pro in IDLE_MOTIONS.items():
+            if self.near and mot in ALONE_MOTIONS:
+                continue
             tmp = 0
             for v in variables_list:
                 tmp += pro.get(v, 0) * (now[v] - 0.5)

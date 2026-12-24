@@ -13,6 +13,7 @@ class UnityLink:
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.address = ("127.0.0.1", 5005)
         self.last_play = 0
+        self.moving = None #今している動きの名前。「終わったよ」が届いたら None
 
         #受け取る用の口。送る用と分ける（Windows では、Unity がいないときに送ると、同じ口の受け取りがエラーになる）
         self.finished_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -24,6 +25,7 @@ class UnityLink:
             data = json.dumps(message).encode("utf-8")
             self.sock.sendto(data, self.address)
             self.last_play = time.time()
+            self.moving = motion
 
     def poll(self): #Unity から届いた「終わったよ」を全部取り出す
         finished = []
@@ -39,6 +41,8 @@ class UnityLink:
                 continue
             if isinstance(message, dict) and message.get("type") == "finished":
                 finished.append(Finished(motion=message.get("motion", "")))
+                if message.get("motion") == self.moving:
+                    self.moving = None
         return finished
 
     def cry(self, kind): #鳴く。kind は鳴き声の種類（happy・sad・howl・cold・idle・sleep）

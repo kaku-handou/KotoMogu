@@ -33,7 +33,8 @@ PYTHON_DIR = Path(__file__).resolve().parent
 LOG_DIR = PYTHON_DIR / "logs"
 
 # --- Unity のビルドした exe。見つからなければ飛ばす（PC ごとに場所がちがえば書き換える） ---
-UNITY_EXE = r"C:\kotoha exe\Kotomogu.exe"
+# 2026-12-25 から新しいコトハ（new2 は、新しい動き 12種類つき）。戻し方は CLAUDE.md の「新しいコトハ」の章
+UNITY_EXE = r"C:\kotoha exe new2\Kotomogu.exe"
 
 # --- 起動するもの（上から順に）。2台の PC に分けるときは、その PC で動かさない行の頭に # を付ける ---
 PROGRAMS = [

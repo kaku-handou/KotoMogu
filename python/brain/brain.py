@@ -57,8 +57,11 @@ def judge_play(motion, now, command_bool): #動いたら True
     if v.state == "sleeping" or motion is None:
         return False
 
-    if not command_bool and now - unity.last_play <= 10: #ランダム行動は、最後の動きから10秒待つ
-        return False
+    if not command_bool:
+        if now - unity.last_play <= 10: #ランダム行動は、最後の動きから10秒待つ
+            return False
+        if unity.moving is not None and now - unity.last_play <= VIDEO_TIMEOUT: #長い動きは、最後までしてから（「終わったよ」が来なくても、30秒で次へ）
+            return False
 
     if motion in VIDEOS:
         video = motion
